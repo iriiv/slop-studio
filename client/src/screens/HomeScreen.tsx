@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { ROADMAP, roadmapIndex } from '@shared/stages';
+import { engineNames } from '@shared/types';
 import { DEPARTMENTS, HIRABLE_ROLES, roleById, type RoleDef } from '@shared/roles';
 import type { Project } from '@shared/types';
 import { act, employeesOf, tasksOf, useApp } from '../lib/store';
@@ -96,11 +97,11 @@ function ProjectRow({ project }: { project: Project }) {
     <Link to={'/p/' + project.id} className="hub-open">
       {icon && icon !== missing && <img width="50" height="50" src={referenceFileUrl(project.id, icon)} alt="" onError={() => setMissing(icon)} />}
       <div className="hub-game"><strong title={project.name}>{project.name}</strong>
-        <span>{({ roblox: 'Roblox', unity: 'Unity', unreal: 'Unreal Engine' })[project.engine]} · {team.length} {team.length === 1 ? 'agent' : 'agents'} · {tasks.filter(t => t.status === 'done').length}/{tasks.length} tasks done</span>
+        <span>{engineNames[project.engine]} · {team.length} {team.length === 1 ? 'agent' : 'agents'} · {tasks.filter(t => t.status === 'done').length}/{tasks.length} tasks done</span>
       </div>
       <span className="hub-stage" title={stage.hint}>{stage.title}</span>
       <time dateTime={project.updatedAt} title={fmtWhen(project.updatedAt)}>{relWhen(project.updatedAt)}</time>
-      <b>Open office <Icon name="arrowRight" px={1.5} /></b>
+      <b>{project.workspace === 'plan' ? 'Continue plan' : 'Open office'} <Icon name="arrowRight" px={1.5} /></b>
     </Link>
     <button type="button" disabled={busy} onClick={download} aria-label={'Export ' + project.name + ' as ZIP'}
       title="Download plans, agent profiles, references, project assets and all gallery versions">

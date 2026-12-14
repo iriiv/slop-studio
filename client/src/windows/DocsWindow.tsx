@@ -13,11 +13,6 @@ import { RunMode } from './TasksWindow';
 import { taskRoute } from '@shared/models';
 import { ModelBadge } from '../ui/ModelBadge';
 
-interface CollectResult {
-  created: Task[];
-  missingRoles: string[];
-}
-
 function DocumentRuns({ project, doc, task, ownerId, busy, setBusy }: {
   project: Project;
   doc: DocInfo;
@@ -72,7 +67,7 @@ function DocumentRuns({ project, doc, task, ownerId, busy, setBusy }: {
 }
 
 const keyOf = (entry: DocumentEntry) => (entry.template ? 'template=' : 'file=') + encodeURIComponent(entry.path);
-const statusLabel = (doc: DocInfo) => doc.status === 'review' ? 'Review ready' : DOC_STATUS_LABEL[doc.status];
+const statusLabel = (doc: DocInfo) => doc.status === 'empty' ? 'Not started' : doc.status === 'draft' ? 'To review' : doc.status === 'review' ? 'Review ready' : DOC_STATUS_LABEL[doc.status];
 
 function DocumentIndex({ groups, active, library, disabled, choose }: {
   groups: DocumentGroup[];
@@ -210,7 +205,9 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
   const groups = documentGroups(list, templates, tasks, library);
   const entries = groups.flatMap(([, items]) => items);
   const entry = entries.find((item) => requestedTemplate
-    ? item.template && item.path === requestedTemplate : item.path === requested) ?? entries[0];
+    ? item.template && item.path === requestedTemplate : item.path === requested)
+    ?? (!library ? entries.find(item => item.document?.required && item.document.status !== 'approved') : undefined)
+    ?? entries[0];
   const active = entry ? keyOf(entry) : '';
   const selected = entry?.path;
   const current = entry?.document;
@@ -253,20 +250,13 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
   const read = (path: string) => navigate(base + 'files?file=' + encodeURIComponent(path));
   const cancel = () => { if (!busy && discard()) setEditing(false); };
 
-  const collect = async () => {
+  const next = list.find(d => d.required && d.status !== 'approved' && d.path !== selected);
+  const prepare = async () => {
     setBusy(true);
-    const result = await act(() => api.post<CollectResult>(`${P(project.id)}/docs/collect`));
+    const result = await act(() => api.post<{ updated: string[] }>(P(project.id) + '/docs/prepare'));
     if (result) {
-      let started = 0;
-      for (const created of result.created) {
-        if (created.assigneeId && (await act(() => api.post(`${P(project.id)}/tasks/${created.id}/run`, { useCodex: false })))) started++;
-      }
-      const missing = result.missingRoles.length ? ' Visit Team to hire missing roles.' : '';
-      const count = result.created.length;
-      const message = count
-        ? `Created ${count} ${count === 1 ? 'task' : 'tasks'} and queued ${started}.${missing}`
-        : 'No new drafts needed. Check Tasks for existing assignments.';
-      toast(message, missing || !count ? 'info' : 'ok');
+      toast(result.updated.length ? 'Your plan is ready to review.' : 'Your existing documents were kept.', 'ok');
+      if (result.updated.length) setParams({ file: result.updated[0]! }, { replace: true });
     }
     setBusy(false);
   };
@@ -287,8 +277,9 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
 
   const approve = async () => {
     setBusy(true);
-    await act(() => api.post(P(project.id) + '/docs/approve', { path: selected, approved: !locked }),
+    const saved = await act(() => api.post(P(project.id) + '/docs/approve', { path: selected, approved: !locked }),
       locked ? 'Approval removed' : 'Document approved');
+    if (saved && selected) setParams({ file: !locked && current?.required && next ? next.path : selected }, { replace: true });
     setBusy(false);
   };
 
@@ -308,19 +299,14 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
   ) : (
     <>
       <div className="document-progress">
-        <span><strong>{gate.approved} of {gate.required}</strong> required documents approved</span>
+        <span><strong>{gate.approved} of {gate.required}</strong> approved for development</span>
         <Progress value={gate.required ? gate.approved / gate.required : 0} label="Approved documents" />
       </div>
       <span className="spacer" />
-      <Button size="sm" onClick={() => navigate(base + 'tasks')}>View tasks</Button>
-      {project.stage === 'preproduction' && (
-        <>
-          <Button size="sm" variant="teal" onClick={() => void collect()} disabled={busy}>
-            Draft documents (demo)
-          </Button>
-          {gate.open && <Button size="sm" variant="carpet" onClick={() => void advance()} disabled={busy}>Start development</Button>}
-        </>
-      )}
+      <Button size="sm" onClick={() => navigate(base + 'export')}>Export plan</Button>
+      {project.workspace === 'plan' && state.interviews[project.id]?.status === 'done' && <Button size="sm" variant="carpet" onClick={() => navigate(base + 'build')}>Set up office</Button>}
+      {project.workspace !== 'plan' && project.stage === 'preproduction' && gate.open &&
+        <Button size="sm" variant="carpet" onClick={() => void advance()} disabled={busy}>Start development</Button>}
       {(project.stage === 'pitch' || project.stage === 'interview') && (
         <Button size="sm" variant="teal" onClick={() => navigate(base + 'interview')}>Open interview</Button>
       )}
@@ -361,25 +347,41 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
                     <Badge tone={docTone(current.status)}>{statusLabel(current)}</Badge>
                   </div>
                   <p>{current.fromTemplate ? current.summary : 'A project note. Read the file or edit it to record decisions for your team.'}</p>
+                  {current.required && !locked && current.status === 'empty' && (
+                    <div className="plan-intro">
+                      {state.interviews[project.id]?.status === 'done' ? <>
+                        <p>Turn your interview into a game plan. This fills untouched documents locally and keeps your edits.</p>
+                        <Button variant="carpet" disabled={busy || Boolean(running)} onClick={prepare}>Build plan from answers</Button>
+                      </> : <>
+                        <p>Answer a few questions to fill in the plan automatically, or write this section yourself.</p>
+                        <Button variant="carpet" onClick={() => navigate(base + 'interview')}>Open interview</Button>
+                      </>}
+                    </div>
+                  )}
+                  {current.required && current.status !== 'empty' && !locked && (
+                    <p className="plan-intro">Export at any time. For development, check this section against your idea. Edit anything you want to change, then approve it to {next ? 'review ' + next.title : 'finish preparation'}. You can reopen it later.</p>
+                  )}
+                  {gate.open && current.required && <strong>Plan complete. Export it for another tool or start development here.</strong>}
+                  {current.status !== 'empty' && currentRecord?.interviewHash && (
+                    <div className="plan-preview"><MarkdownView text={content} /></div>
+                  )}
                   <div className="row">
-                    {!locked && <Button variant="carpet" size="sm" onClick={() => { setDraft(content); setEditing(true); }}
-                      disabled={busy || Boolean(running)}>Edit</Button>}
-                    <Button size="sm" onClick={() => read(current.path)}>{current.status === 'empty' ? 'View template' : 'Read document'}</Button>
-                    {current.reviewPath && <Button size="sm" onClick={() => read(current.reviewPath!)}>Read review</Button>}
                     {current.status !== 'empty' && (
                       <Button size="sm" variant={locked ? 'default' : 'teal'} onClick={() => void approve()} disabled={busy || Boolean(running)}>
-                        {locked ? 'Reopen' : 'Approve'}
+                        {locked ? 'Reopen' : current.required && next ? 'Approve & continue' : 'Approve'}
                       </Button>
                     )}
+                    {!locked && <Button size="sm" onClick={() => { setDraft(content); setEditing(true); }}
+                      disabled={busy || Boolean(running)}>{current.status === 'empty' ? 'Write manually' : 'Edit'}</Button>}
+                    {current.status !== 'empty' && !currentRecord?.interviewHash &&
+                      <Button size="sm" onClick={() => read(current.path)}>Read document</Button>}
+                    {current.reviewPath && <Button size="sm" onClick={() => read(current.reviewPath!)}>Read review</Button>}
+                    {locked && next && <Button size="sm" variant="carpet" onClick={() => setParams({ file: next.path }, { replace: true })}>Review {next.title}</Button>}
                   </div>
-                  {current.required && !locked && (
-                    <p className="document-hint">{current.status === 'empty'
-                      ? 'Write a draft and approve it before starting development.'
-                      : 'Read the draft before approving. Approval locks the file until you reopen it.'}</p>
-                  )}
                 </header>
-                {(ownerRole || running || (!locked && current.status !== 'empty')) && (
-                  <section className="document-owner">
+                {project.workspace !== 'plan' && (ownerRole || running || (!locked && current.status !== 'empty')) && (
+                  <details className="document-owner" open={Boolean(running)}>
+                    <summary>Agent assistance (optional)</summary>
                     <div className="row">
                       {ownerRole && <span><strong>{ownerRole.title}</strong>{owner ? ' · ' + owner.name : ' · Unassigned'}</span>}
                       {!locked && !owner && ownerRole && !task?.assigneeId && (
@@ -393,9 +395,11 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
                     </div>
                     {!locked && !running && <DocumentRuns key={active} project={project} doc={current} task={task}
                       ownerId={owner?.id} busy={busy} setBusy={setBusy} />}
-                  </section>
+                  </details>
                 )}
+                <details className="plan-guide"><summary>Writing tips and references</summary>
                 <DocumentGuide doc={current} template={template || (current.status === 'empty' ? content : '')} base={base} />
+                </details>
               </article>
             )}
         </div>

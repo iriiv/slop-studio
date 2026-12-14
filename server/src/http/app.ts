@@ -22,6 +22,7 @@ import { MODEL_TIERS, MODEL_GROUPS, MODEL_ID } from '../../../shared/models';
 import { registerCrew, ensureRoleProfile } from '../services/crew';
 import { registerExport } from '../services/export';
 import { pickProjectsFolder } from '../services/folderPicker';
+import { preparePlan } from '../services/preparePlan';
 import { finishInterview, interviewOf, nextInterviewRound, saveAnswers, startInterview, writeInterviewFile, type AnswerInput } from '../services/interview';
 import * as projects from '../services/projects';
 import * as gallery from '../services/gallery';
@@ -75,7 +76,7 @@ const S = {
   }),
   createProject: z.object({
     name: z.string().trim().min(1, 'Enter a game title.').max(80),
-    engine: z.enum(['roblox', 'unity', 'unreal']),
+    engine: z.enum(['none', 'roblox', 'unity', 'unreal', 'godot']).default('none'),
     globalPrompt: z.string().max(20000),
     docLanguage: z.enum(['ru', 'en']).optional(),
   }),
@@ -276,6 +277,13 @@ export function createApp(selectFolder = pickProjectsFolder) {
   app.delete('/api/projects/:id', (req, res) => {
     projects.removeProject(projects.getProject(req.params.id));
     res.json({ ok: true });
+  });
+
+  app.post('/api/projects/:id/office', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    const { engine } = parse(z.object({ engine: z.enum(['roblox', 'unity', 'unreal', 'godot']) }), req.body);
+    await projects.openOffice(project, engine);
+    res.json(project);
   });
 
   app.post('/api/projects/:id/stage', async (req, res) => {
@@ -500,8 +508,15 @@ export function createApp(selectFolder = pickProjectsFolder) {
     res.json(nextInterviewRound(projects.getProject(req.params.id)));
   });
 
-  app.post('/api/projects/:id/interview/finish', (req, res) => {
-    res.json(finishInterview(projects.getProject(req.params.id)));
+  app.post('/api/projects/:id/interview/finish', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    await writeInterviewFile(project);
+    await preparePlan(project);
+    res.json(finishInterview(project));
+  });
+
+  app.post('/api/projects/:id/docs/prepare', async (req, res) => {
+    res.json(await preparePlan(projects.getProject(req.params.id)));
   });
 
   // Team

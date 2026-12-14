@@ -50,7 +50,7 @@ export function ProjectChecklist({ project, go }: { project: Project; go: (path:
         className={step.done ? 'done' : i === steps.findIndex(s => !s.done) ? 'next' : ''}>
         <i aria-hidden="true">{step.done && <Icon name="check" px={1.2} />}</i>{step.title}
       </button>)}
-      {ready && stage < 2 && <button className="next" onClick={() => go('reception')}>Start development →</button>}
+      <button className="next" onClick={() => go('build')}>{stage < 2 ? 'Build setup' : 'Build with Codex'} →</button>
       <button className="todo-heading" onClick={() => go('roadmap')}>Production ↗</button>
       {['Development', 'Testing', 'Release'].map((name, i) =>
         <button key={name} onClick={() => go(['tasks', 'team/qa', 'docs?file=docs/14-store-listing.md'][i]!)}

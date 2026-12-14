@@ -154,3 +154,14 @@
   .document-reader > code, .document-reader header .grow, .document-editor strong, .document-progress .progress { display: none; }
   .document-index { padding-block: 4px; }
 }
+
+.document-brief .plan-intro {
+  display: grid; justify-items: start; gap: 12px; padding: 14px 16px;
+  border-left: 4px solid var(--carpet); background: var(--putty-1); color: var(--ink);
+}
+.plan-preview { padding: 15px 18px; background: var(--paper); overflow-wrap: anywhere; }
+.plan-preview h1 { display: none; }
+.plan-preview h2 { font-size: 18px; margin: 14px 0 4px; }
+.document-brief summary { cursor: pointer; font-weight: 600; }
+.document-owner[open] summary { margin-bottom: 12px; }
+.plan-guide { margin-top: 16px; }

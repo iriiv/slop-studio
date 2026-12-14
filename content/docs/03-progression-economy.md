@@ -20,7 +20,7 @@ summary: How players earn, spend, level up, and unlock rewards.
 <!-- List each item's name, rarity, price or unlock condition, and effect. -->
 
 ## 5. Purchases
-<!-- For each pass and developer product, record the price in Robux, the benefit, and any competitive advantage. -->
+<!-- If the game has purchases, record the price, the benefit, and any competitive advantage. -->
 
 ## 6. Economy safeguards
 <!-- Explain how the game prevents duplicate rewards after a rejoin, reinstall, or server error. -->

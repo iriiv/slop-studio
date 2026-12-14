@@ -1,0 +1,17 @@
+.planning-desk {
+  height: 100%; overflow: auto; color: #fff3dd; font: 500 18px/1.35 var(--font-ui);
+  background: radial-gradient(ellipse at top, #3a3058, transparent 73%), #211d37;
+}
+.planning-desk > div { max-width: 720px; margin: auto; padding: 36px 22px 70px; }
+.planning-desk a, .planning-desk button { display: flex; align-items: center; gap: 12px; color: #dbceff; }
+.planning-desk h1 { margin: 32px 0 4px; font-size: 36px; overflow-wrap: anywhere; }
+.planning-desk h2 { margin: 32px 0 14px; font-size: 23px; }
+.planning-desk p { color: #b0a6ce; margin: 0 0 20px; }
+.planning-desk button {
+  justify-content: space-between; text-align: left; padding: 15px 10px;
+  width: 100%; font: inherit; cursor: pointer; background: none; border: 0; border-top: 2px solid #51476a;
+}
+.planning-desk button span { min-width: 0; }
+.planning-desk button small { display: block; color: #c5bddc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planning-desk button.suggested, .planning-desk button:hover { color: #ffda71; background: #ffffff08; }
+.planning-desk button:disabled { opacity: .55; cursor: default; }

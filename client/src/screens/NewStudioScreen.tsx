@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import type { DocLanguage, Project, Reference } from '@shared/types';
+import { engineNames, type Engine, type DocLanguage, type Project, type Reference } from '@shared/types';
 import { P, api } from '../lib/api';
 import { act, toast, useApp } from '../lib/store';
 import { Button, Field } from '../ui/kit';
@@ -28,6 +28,7 @@ export default function NewStudioScreen() {
   const meta = useApp((s) => s.meta);
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
+  const [engine, setEngine] = useState<Engine>('none');
   const [language, setLanguage] = useState<DocLanguage>(settings.docLanguage);
   const [folder, setFolder] = useState<string>();
   const target = folder ?? settings.projectsFolder ?? meta?.defaultProjectsFolder ?? '';
@@ -51,7 +52,7 @@ export default function NewStudioScreen() {
         await api.put('/api/settings', { projectsFolder: target.trim(), onboardingDone: true });
       }
       return await api.post<Project>('/api/projects', {
-        name: name.trim() || 'Untitled game', engine: 'roblox', globalPrompt: prompt, docLanguage: language,
+        name: name.trim() || 'Untitled game', engine, globalPrompt: prompt, docLanguage: language,
       });
     });
     if (project) {
@@ -73,11 +74,22 @@ export default function NewStudioScreen() {
       <PageHeader />
       <main className="newpage__grid">
         <form className="panel newform" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-          <div className="row"><h1>New project</h1><span className="spacer" /><span className="engine-name"><i className="tool-icon tool-icon--studio" /> Roblox</span></div>
+          <h1>New project</h1>
           <Field label="Game title">
             <span className="px px--sunken">
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Untitled game" maxLength={80} autoFocus />
             </span>
+          </Field>
+          <Field label="Game engine (optional)">
+            <span className="px px--sunken">
+              <select className="input" value={engine} onChange={e => setEngine(e.target.value as Engine)}>
+                {Object.entries(engineNames).map(([id, label]) =>
+                  <option key={id} value={id}>{id === 'none' ? 'Decide later' : label}</option>)}
+              </select>
+            </span>
+            <small className="soft">{engine === 'none' ? 'Make a portable plan for any engine.' : engine === 'roblox'
+              ? 'Includes Roblox skills. You can connect Studio later.'
+              : 'Planning only. Live integration is coming later.'}</small>
           </Field>
           <div className="stack" style={{ gap: 8 }}>
             <div className="row">
@@ -126,10 +138,10 @@ export default function NewStudioScreen() {
           <h2>What happens next?</h2>
           <ol>
             <li>Explore gameplay and art in a short interview. Skip any question.</li>
-            <li>Choose your agents and review their design drafts.</li>
+            <li>Review Markdown files built from your answers.</li>
             <li>Download your plan and references as a ZIP at any point.</li>
           </ol>
-          <p>Creating a project uses no AI tokens.</p>
+          <p>Plan locally without Codex or an engine connection. AI assistance is optional.</p>
         </aside>
       </main>
     </div>

@@ -10,7 +10,7 @@ options: English | Russian | English and Russian | Other languages
 
 How will players discover the game?
 hint: Think about where players will first see the title, icon, or a clip of the game.
-options: Roblox search and recommendations | Friends and invites | Videos and social media | Paid ads
+options: Store search and recommendations | Friends and invites | Videos and social media | Paid ads
 
 What would success look like a month after launch?
 hint: Pick one result you want to improve, such as how many players return the next day.

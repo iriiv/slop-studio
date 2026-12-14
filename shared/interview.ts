@@ -20,7 +20,7 @@ export function computeCoverage(interview: Interview): Record<Area, number> {
 }
 
 // Older saved interviews can still contain audience answers.
-const topics = AREAS.filter((area) => area.id !== 'audience');
+const topics = AREAS.filter((area) => area.id !== 'audience' && area.id !== 'monetization');
 
 export function isComplete(interview: Interview): boolean {
   const coverage = computeCoverage(interview);

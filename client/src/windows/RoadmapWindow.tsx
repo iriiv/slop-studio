@@ -167,7 +167,15 @@ function ExportWindow({ project, onClose }: ProjectWindow) {
       </>}>
       <div className="handoff">
         <h2>{project.name}</h2>
-        <p>Copy the brief into another chat, or download the project files with your interview, Markdown documents, references and agent skills. Review the files before sharing.</p>
+        <div>
+          <h3>Continue with another agent</h3>
+          <ol>
+            <li>Download the ZIP and check the included references before sharing.</li>
+            <li>Attach it to your agent or extract it into a new project folder.</li>
+            <li>Ask the agent to read START-HERE.md and HANDOFF.md, then propose the first playable milestone.</li>
+          </ol>
+          <p>For a text-only chat, use Copy handoff. You can return to this local project at any time.</p>
+        </div>
         <textarea className="input" aria-label="Handoff preview" readOnly value={fallback || preview}
           placeholder="Preparing the handoff…" onFocus={e => e.target.select()}
           ref={node => { if (node && fallback) { node.focus(); node.select(); } }} />

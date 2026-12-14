@@ -11,6 +11,7 @@ import { GALLERY_RULE } from './galleryInstructions';
 import { gateStatus, type GateStatus } from '../../../shared/pipeline';
 import { nextStage } from '../../../shared/stages';
 import { autoTiers } from '../../../shared/models';
+import { engineNames } from '../../../shared/types';
 import type { DocInfo, DocLanguage, DocRecord, Engine, Project, Settings } from '../../../shared/types';
 
 export function listProjects(): Project[] {
@@ -68,6 +69,8 @@ function agentsMd(project: Project): string {
   return `# ${project.name} agent guide
 
 This game project belongs to Slop Studio. Each agent works on an assigned task and saves the results in this folder.
+
+${project.engine === 'none' ? 'Keep the plan portable. Ask the director before choosing a game engine.' : 'Target engine: ' + engineNames[project.engine] + '.'}
 
 ## Before you start
 
@@ -131,6 +134,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
     slug,
     name: input.name.trim(),
     engine: input.engine,
+    workspace: 'plan',
     folder,
     stage: 'pitch',
     stageForced: false,
@@ -329,4 +333,29 @@ export async function advanceStage(project: Project, force: boolean, skipQA = fa
     touch(project);
   });
   return project;
+}
+
+// Old projects already open in the office. New projects enter it explicitly.
+export async function openOffice(project: Project, engine: Exclude<Engine, 'none'>) {
+  if (project.engine !== 'none' && project.engine !== engine) {
+    throw new ApiError(409, 'This project already has an engine. Export the plan to target a different engine.');
+  }
+  if (project.workspace === 'plan' && store.state.interviews[project.id]?.status !== 'done') {
+    throw new ApiError(409, 'Finish the interview first. Every question is optional.');
+  }
+  if (engine === 'roblox' && project.engine === 'none') {
+    const { installOfficeSkills } = await import('./crew');
+    await installOfficeSkills(project);
+  }
+  if (project.engine !== engine) {
+    const guide = path.join(project.folder, 'AGENTS.md');
+    if (await readFileText(guide) === agentsMd(project)) {
+      await writeFileAtomic(guide, agentsMd({ ...project, engine }));
+    }
+  }
+  store.mutate(() => {
+    project.engine = engine;
+    project.workspace = 'office';
+    touch(project);
+  });
 }

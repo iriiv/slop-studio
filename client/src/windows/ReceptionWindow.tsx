@@ -118,7 +118,7 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
                 {dirty ? 'Save and open interview' : interviewAction}
               </Button>
             </div>
-            {project.stage === 'preproduction' && gate && (
+            {project.workspace !== 'plan' && project.stage === 'preproduction' && gate && (
               <div className="stack">
                 <div className="row" style={{ justifyContent: 'space-between' }}>
                   <span>
@@ -153,7 +153,7 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
                 )}
               </div>
             )}
-            {project.stage !== 'pitch' && project.stage !== 'preproduction' && nextStage(project.stage) && (
+            {project.workspace !== 'plan' && project.stage !== 'pitch' && project.stage !== 'preproduction' && nextStage(project.stage) && (
               <div className="row">
                 <Button variant="carpet" icon="play" onClick={() => advance(false)}>
                   {project.stage === 'interview' ? 'Skip to Docs' : `Move to ${STAGES[stageIndex(project.stage) + 1]!.title}`}
@@ -166,8 +166,8 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
           <section className="stack reception__manage">
             <h2>Manage studio</h2>
             <div className="reception__links">
-              <Button icon="checklist" onClick={() => open('roadmap')}>Game roadmap</Button>
-              <Button icon="image" onClick={() => open('artwork')}>Store artwork</Button>
+              {project.workspace !== 'plan' && <Button icon="checklist" onClick={() => open('roadmap')}>Game roadmap</Button>}
+              {project.workspace !== 'plan' && <Button icon="image" onClick={() => open('artwork')}>Store artwork</Button>}
               <Button icon="folder" onClick={() => void act(() => api.post('/api/reveal', { path: project.folder }))}>
                 Open project folder
               </Button>

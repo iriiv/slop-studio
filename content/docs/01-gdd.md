@@ -23,7 +23,7 @@ summary: The gameplay loop, mechanics, controls, game modes, and ways to win or 
 <!-- Define each outcome and what players keep or lose. -->
 
 ## 6. Game modes
-<!-- Describe solo, co-op, and competitive modes. Include the player count per server for each. -->
+<!-- Describe solo, co-op, and competitive modes. For multiplayer modes, include the group size. -->
 
 ## 7. The first five minutes
 <!-- Walk through what players see when they join, how they learn the rules, and when they first succeed. -->

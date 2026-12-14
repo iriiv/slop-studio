@@ -69,7 +69,7 @@ function buildDraft(ctx: TaskContext, template: DocTemplate | undefined): string
 
 const PLAN_BY_KIND: Record<string, string[]> = {
   research: ['Define the research question', 'Check the supplied evidence', 'Compare alternatives', 'List assumptions to validate'],
-  dev: ['Read the technical spec and interview notes', 'Write the Luau code in the project folder', 'Test on mobile and desktop', 'List the changed files'],
+  dev: ['Read the technical spec and interview notes', 'Write the game code in the project folder', 'Test on mobile and desktop', 'List the changed files'],
   art: ['Review the art guide and references', 'Create the asset to match the brief', 'Check it against existing artwork', 'Save the asset in the agreed folder'],
   audio: ['Review the audio guide', 'Create the sound or music track', 'Check levels and file format', 'Save it in the agreed folder'],
   copy: ['Check the tone and interview notes', 'Write the requested text', 'Check that each string fits the interface', 'Save the copy in the document'],

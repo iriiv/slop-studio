@@ -3,7 +3,7 @@ title: Technical specification
 owner: gameplay-developer
 required: true
 areas: tech mechanics content
-summary: Roblox project structure, networking, saved data, and build steps.
+summary: Target platforms, game systems, saved data and build steps.
 ---
 # {{name}} — Technical specification
 
@@ -11,19 +11,19 @@ summary: Roblox project structure, networking, saved data, and build steps.
 <!-- Map out each module, what it owns, and which other modules it calls. -->
 
 ## 2. Project structure
-<!-- List the scripts and modules in ServerScriptService, ReplicatedStorage, and StarterPlayerScripts. -->
+<!-- Group files by feature and explain dependencies. -->
 
-## 3. Server and client
-<!-- List decisions the server makes and what it needs to verify before acting on client input. -->
+## 3. Game modes
+<!-- Describe single-player behavior and any shared state for multiplayer. -->
 
-## 4. Remote events and functions
-<!-- For each remote, list its name, direction, parameters, and server validation. -->
+## 4. Game events
+<!-- List triggers, inputs and outcomes for each event. -->
 
 ## 5. Saved data
 <!-- Describe data store fields, schema versions, and handling of overlapping sessions. -->
 
 ## 6. Performance
-<!-- Set frame rate targets for slower phones and resource limits for the server. -->
+<!-- Set frame rate targets for target devices and memory limits. -->
 
 ## 7. Third-party libraries
 <!-- List each dependency, its license, and why the project needs it. -->
@@ -34,4 +34,4 @@ summary: Roblox project structure, networking, saved data, and build steps.
 Before importing or spawning any new visual object or 3D model, verify its Gallery ID and the director’s explicit approval of the exact version shown in the image or video preview and detailed description. Stop integration if the decision is missing or the version has changed.
 
 ## 9. Build and publish
-<!-- Explain how to build the place file and publish it to Roblox. -->
+<!-- Explain how to package and distribute the game. -->

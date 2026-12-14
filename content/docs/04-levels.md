@@ -8,7 +8,7 @@ summary: Map layouts, player routes, landmarks, and performance limits.
 # {{name}} — Levels and maps
 
 ## 1. Map list
-<!-- List each map's name, purpose, size in studs, and supported game modes. -->
+<!-- List each map's name, purpose, dimensions, and supported game modes. -->
 
 ## 2. Player route
 <!-- Trace the path from spawn to the goal, including key decisions and checkpoints. -->

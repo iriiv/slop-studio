@@ -170,7 +170,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'read-only',
     prop: 'hardhat',
     persona:
-      'You design levels. Describe the player route, key landmarks, dimensions in studs and mood of each map. Make essential objects easy to spot on small screens.',
+      'You design levels. Describe the player route, key landmarks, dimensions in project units and mood of each map. Make essential objects easy to spot on small screens.',
   },
   {
     id: 'art-director',
@@ -218,7 +218,7 @@ export const ROLES: RoleDef[] = [
     room: 'art',
     duties: [
       'Builds models from the asset list',
-      'Assembles assets in Studio or with scripts',
+      'Assembles assets in the editor or with scripts',
       'Tracks part and polygon counts',
     ],
     writes: [`${D}07-models.md`],
@@ -227,7 +227,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'workspace-write',
     prop: 'hardhat',
     persona:
-      'You build Roblox models. Use parts or meshes according to the asset brief. Follow naming rules, stay within the geometry budget and report each model’s dimensions in studs.',
+      'You build game models. Use parts or meshes according to the asset brief. Follow naming rules, stay within the geometry budget and report each model’s dimensions in project units.',
   },
   {
     id: 'ui-designer',
@@ -270,7 +270,7 @@ export const ROLES: RoleDef[] = [
   {
     id: 'gameplay-developer',
     title: 'Gameplay developer',
-    tagline: 'Implements game rules and mechanics in Luau',
+    tagline: 'Implements game rules and mechanics',
     department: 'dev',
     room: 'dev',
     duties: [
@@ -284,7 +284,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'workspace-write',
     prop: 'cap',
     persona:
-      'You lead Roblox gameplay development. Write modular, typed Luau and explain tricky logic in comments. Keep the server authoritative and validate every gameplay decision there.',
+      'You lead gameplay development. Write modular code for the chosen engine. For multiplayer games, validate gameplay decisions on the server.',
   },
   {
     id: 'client-developer',
@@ -303,7 +303,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'workspace-write',
     prop: 'headset',
     persona:
-      'You develop the Roblox client. Adapt input, camera and interface behavior to each platform. Keep the server in charge of gameplay outcomes.',
+      'You develop the game client. Adapt input, camera and interface behavior to each platform. Keep the server in charge of gameplay outcomes.',
   },
   {
     id: 'server-developer',
@@ -322,7 +322,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'workspace-write',
     prop: 'glasses',
     persona:
-      'You develop the Roblox server. Prevent concurrent sessions from overwriting saved data. Treat client input as untrusted and check the type, range and rate of each remote request.',
+      'You develop the game server. Prevent concurrent sessions from overwriting saved data. Treat client input as untrusted and check the type, range and rate of each remote request.',
   },
   {
     id: 'release-engineer',
@@ -331,7 +331,7 @@ export const ROLES: RoleDef[] = [
     department: 'dev',
     room: 'dev',
     duties: [
-      'Builds Roblox place files',
+      'Prepares engine builds',
       'Tracks versions and changes',
       'Prepares releases',
     ],
@@ -398,7 +398,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'workspace-write',
     prop: 'glasses',
     persona:
-      'You implement Roblox audio. Route playback through a shared audio manager with volume groups, pooled sources and smooth transitions between scene tracks.',
+      'You implement game audio. Route playback through a shared audio manager with volume groups, pooled sources and smooth transitions between scene tracks.',
   },
   {
     id: 'copywriter',
@@ -428,7 +428,7 @@ export const ROLES: RoleDef[] = [
     duties: [
       'Collects strings for translation',
       'Preserves meaning within UI limits',
-      'Prepares CSV files for Roblox LocalizationService',
+      'Prepares CSV files for localization',
     ],
     writes: [],
     takes: ['copy'],
@@ -455,7 +455,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'read-only',
     prop: 'clipboard',
     persona:
-      'You test Roblox games. Give every case a platform, steps and an expected result. Include the actual result and enough detail in bug reports for a developer to reproduce the issue.',
+      'You test games. Give every case a platform, steps and an expected result. Include the actual result and enough detail in bug reports for a developer to reproduce the issue.',
   },
   {
     id: 'code-reviewer',
@@ -493,7 +493,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'read-only',
     prop: 'cap',
     persona:
-      'You review the safeguards for a Roblox game. Check data handling, permissions and server validation. Explain the impact on players and suggest defensive changes in order of priority.',
+      'You review the safeguards for a game. Check data handling, permissions and server validation. Explain the impact on players and suggest defensive changes in order of priority.',
   },
   {
     id: 'market-researcher',
@@ -503,7 +503,7 @@ export const ROLES: RoleDef[] = [
     room: 'marketing',
     duties: [
       'Identifies what attracts target players',
-      'Compares similar Roblox experiences',
+      'Compares similar games',
       'Suggests titles that explain the game',
     ],
     writes: [],
@@ -512,7 +512,7 @@ export const ROLES: RoleDef[] = [
     sandbox: 'read-only',
     prop: 'clipboard',
     persona:
-      'You research the Roblox audience. Support claims with observations and data. Explain why each proposed title or positioning choice fits the intended players.',
+      'You research the target audience. Support claims with observations and data. Explain why each proposed title or positioning choice fits the intended players.',
   },
   {
     id: 'community-manager',
@@ -576,12 +576,12 @@ export const ROOMS: Record<RoomId, string> = {
 const legacyAutomation: RoleDef = {
   id: 'test-automation',
   title: 'Test automation engineer',
-  tagline: 'Catches regressions with repeatable Luau tests',
+  tagline: 'Catches regressions with repeatable tests',
   department: 'qa',
   room: 'qa',
   duties: [
     'Tests gameplay logic',
-    'Sets up Luau static analysis',
+    'Sets up static analysis',
     'Adds automated checks to builds',
   ],
   writes: [],

@@ -26,6 +26,6 @@ summary: Screens, navigation, and interaction states on phones and PC.
 <!-- List each text style, font, and size on phones and PC. -->
 
 ## 5. Implementation
-<!-- Choose Roblox GUI, Fusion, or React Lua. Document conventions for the developer. -->
+<!-- Choose the UI framework when the engine is known. Document conventions for the developer. -->
 
 Submit screenshots or video of each new visual element to Gallery with a detailed description of its layout and behavior. Record the exact version the director approved before integration. Submit each revision for a fresh decision.

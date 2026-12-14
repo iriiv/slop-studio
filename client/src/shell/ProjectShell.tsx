@@ -6,6 +6,7 @@ import type { Project } from '@shared/types';
 import { api, P } from '../lib/api';
 import type { IconName } from '../pixel/icons';
 import { act, pendingReviews, useApp } from '../lib/store';
+import { PlanningDesk, BuildSetup } from './PlanningDesk';
 import { OfficeView } from '../office/OfficeView';
 import { Icon } from '../ui/PixelArt';
 import { Loading } from '../ui/kit';
@@ -23,7 +24,7 @@ import { ReferencesDrawer } from '../windows/References';
 import { OfficeToolbar } from './OfficeToolbar';
 import { CreatorDialog } from '../office/CreatorDialog';
 
-export const WINDOWS = ['roadmap', 'references', 'gallery', 'files', 'export', 'artwork', 'reception', 'interview', 'team', 'docs', 'tasks', 'server', 'settings', 'creator'] as const;
+export const WINDOWS = ['plan', 'build', 'roadmap', 'references', 'gallery', 'files', 'export', 'artwork', 'reception', 'interview', 'team', 'docs', 'tasks', 'server', 'settings', 'creator'] as const;
 export type WindowId = (typeof WINDOWS)[number];
 
 const ROOMS: Record<RoomId, string> = {
@@ -47,6 +48,8 @@ const ROOMS: Record<RoomId, string> = {
 const MENU: { group: string; items: [string, IconName, string][] }[] = [
   { group: 'Project', items: [
     ['', 'office', 'Office'],
+    ['plan', 'bulb', 'Game plan'],
+    ['build', 'play', 'Build setup'],
     ['roadmap?chat=1', 'chat', 'Ask the Boss'],
     ['roadmap', 'checklist', 'Game roadmap'],
     ['interview', 'bulb', 'Interview'],
@@ -129,19 +132,23 @@ export default function ProjectShell() {
   const back = () => trail.current.length > 1 ? navigate(-1) : close();
   const valid = win && (WINDOWS as readonly string[]).includes(win) ? (win as WindowId) : null;
   const windowProps = { project, onClose: close };
+  const planning = project.workspace === 'plan' || valid === 'plan';
 
   return (
     <div className="app">
-      <Hud key={project.id} project={project} active={active} go={shortcut} />
+      {!planning && <Hud key={project.id} project={project} active={active} go={shortcut} />}
       <WindowBack.Provider value={back}>
         <ShortcutGuard.Provider value={beforeShortcut}>
           <main className="main" key={'main-' + project.id}>
-            {!win && <OfficeToolbar project={project} go={go} />}
-            <OfficeView projectId={project.id} onOpenRoom={openRoom} />
+            {planning ? <PlanningDesk project={project} go={go} /> : <>
+              {!win && <OfficeToolbar project={project} go={go} />}
+              <OfficeView projectId={project.id} onOpenRoom={openRoom} />
+            </>}
             {win && !valid && <Navigate to={`/p/${project.id}`} replace />}
             {valid === 'creator' && <CreatorDialog onClose={back} />}
-            {valid && valid !== 'references' && valid !== 'gallery' && valid !== 'creator' && <div className="panel-stack">
+            {valid && valid !== 'plan' && valid !== 'references' && valid !== 'gallery' && valid !== 'creator' && <div className="panel-stack">
               {(valid === 'roadmap' || valid === 'export') && <RoadmapWindow {...windowProps} />}
+              {valid === 'build' && <BuildSetup {...windowProps} />}
               {valid === 'files' && <DocsWindow library {...windowProps} />}
               {valid === 'artwork' && <ArtworkWindow {...windowProps} />}
               {valid === 'reception' && <ReceptionWindow {...windowProps} />}

@@ -12,9 +12,9 @@ import { touch } from './projects';
 // Question IDs are persisted with answers. Keep existing IDs stable when adding to the question bank.
 const ROUNDS = [
   { title: 'Game idea and core loop', ids: ['core-0', 'core-1', 'core-2'] },
-  { title: 'Mechanics and controls', ids: ['mechanics-0', 'mechanics-2', 'controls-0', 'content-0'] },
+  { title: 'Mechanics and controls', ids: ['mechanics-0', 'mechanics-1', 'controls-0', 'content-0'] },
   { title: 'Art, sound and story', ids: ['art-5', 'art-0', 'art-1', 'audio-0', 'story-0'] },
-  { title: 'Scope, technology and monetization', ids: ['scope-0', 'scope-1', 'tech-0', 'tech-1', 'monetization-0'] },
+  { title: 'Scope and platforms', ids: ['scope-0', 'scope-1', 'tech-0', 'tech-2', 'tech-1'] },
 ];
 const bank = new Map(Object.values(content.questions).flat().map((question) => [question.id, question]));
 
@@ -69,7 +69,7 @@ export function renderInterviewMd(project: Project, iv: Interview, refs: Referen
   const coverage = computeCoverage(iv);
   lines.push('## Progress by topic', '');
   for (const area of AREAS) {
-    if (area.id !== 'audience') lines.push(`- ${area.title}: ${Math.round(coverage[area.id] * 100)}%`);
+    if (area.id !== 'audience' && area.id !== 'monetization') lines.push(`- ${area.title}: ${Math.round(coverage[area.id] * 100)}%`);
   }
   lines.push('');
   for (const round of iv.rounds) {

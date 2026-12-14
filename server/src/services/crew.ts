@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
+import { ROOT } from '../config';
 import type { Express } from 'express';
 import { z } from 'zod';
 import { POWER_LEVELS } from '../../../shared/power';
@@ -111,6 +113,18 @@ async function agentFile(project: Project, relative: string, create = false) {
 function ignoreMissing(error: NodeJS.ErrnoException) {
   if (error.code !== 'ENOENT') throw error;
   return null;
+}
+
+export async function installOfficeSkills(project: Project) {
+  for (const id of BUNDLED_SKILLS) {
+    const target = await agentFile(project, '.agents/skills/' + id + '/SKILL.md', true);
+    const source = await fs.readFile(path.join(ROOT, 'agent-skills', id, 'SKILL.md'));
+    try {
+      await fs.writeFile(target, source, { flag: 'wx' });
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    }
+  }
 }
 
 function forHire(roleId: string) {

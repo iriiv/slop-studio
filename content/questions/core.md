@@ -11,7 +11,7 @@ What brings players back the next day?
 hint: Think about what a player might want to finish, improve, or share with a friend.
 options: Leveling up | Competing with others | Daily events and rewards | Playing with friends | Completing a collection
 
-What sets your game apart from similar experiences on Roblox?
+What sets your game apart from similar games?
 hint: Describe one or two things players can only do in your game.
 
 How long should a satisfying session last?

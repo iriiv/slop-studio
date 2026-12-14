@@ -14,7 +14,7 @@ What does the main character look like?
 hint: Describe the silhouette, colors, and details players will recognize from a distance.
 
 How many custom models do you need?
-hint: Roblox parts and existing assets can speed up a prototype. Allow extra time for custom models.
+hint: Simple shapes and existing assets can speed up a prototype. Allow extra time for custom models.
 options: Only existing parts and assets | A few custom models | All custom models and meshes
 
 Should players see the world in 2D, 3D, or a mix of both?

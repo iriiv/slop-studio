@@ -1,11 +1,11 @@
 ---
-title: Roblox experience page
+title: Store listing
 owner: copywriter
 required: false
 areas: audience monetization story
-summary: The title, description, icon, and thumbnails players see on Roblox.
+summary: The title, description, icon, and thumbnails players see on the store page.
 ---
-# {{name}} — Roblox experience page
+# {{name}} — Store listing
 
 ## 1. Title
 <!-- Suggest three to five options and mark the final choice. Check that it's easy to spell, clear to the audience, and distinctive. -->
@@ -19,7 +19,7 @@ summary: The title, description, icon, and thumbnails players see on Roblox.
 ## 4. Thumbnails
 <!-- Plan three to six images and specify the scene and text for each. -->
 
-## 5. Experience settings
+## 5. Game details
 <!-- List the genre, supported devices, content maturity, and available languages. -->
 
 ## 6. Badges

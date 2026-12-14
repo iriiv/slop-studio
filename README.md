@@ -1,6 +1,6 @@
 # Slop Studio
 
-A local game planning workspace for Roblox. The React client renders an interactive isometric office. An Express server manages project files, team profiles, task queues, integration checks and optional Codex requests.
+A local game planning workspace with optional Codex tasks and Roblox Studio connection checks. The React client renders an interactive isometric office. An Express server manages project files, team profiles, task queues, integration checks and optional Codex requests.
 
 ## Run locally
 
@@ -56,11 +56,11 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 ## Use the office
 
-1. Choose **New project**. The name, game idea and references are optional. You can change the idea later in **Reception**.
-2. Open **Interview** and describe the game in your own words. Each of the four rounds lets you skip questions, leave notes or delegate decisions. Select the current stage in the header to see your answers together in **Game roadmap**.
-3. Click the **Boss** in the center of the office. **Add to brief** saves your text locally. **Ask Codex** sends a message for feedback or a follow-up question. Save useful responses to the Markdown library.
+1. Choose **New project**. Leave the engine on **Decide later** for a portable plan or select Roblox, Unity, Unreal Engine or Godot. The name, game idea and references are optional.
+2. Open **Interview** and describe the game in your own words. Each of the four rounds lets you skip questions, leave notes or delegate decisions. Choose **Finish interview** to save interview.md and seven editable Markdown documents locally. Repeating the interview updates untouched generated drafts and keeps manual edits and approvals.
+3. Choose **Export plan** for a portable ZIP. Open **START-HERE.md** for the handoff prompt. To continue locally, choose **Set up office**, confirm the target engine and enter the office. Click the **Boss** in the center of the office. **Add to brief** saves your text locally. **Ask Codex** sends a message for feedback or a follow-up question. Save useful responses to the Markdown library.
 4. Click a department to hire specialists or use **Team & hiring** to adjust your team size. QA is optional. Open **Details** to see a role, its skills and its work. The map shows up to nine people per department, prioritizing working and selected agents. The department lists everyone.
-5. Open **Documents** to learn what each document covers. Choose **Edit** to draft it. The studio menu has a separate **Markdown library** for reading files.
+5. In **Documents**, use **Edit** and **Approve & continue** to review the plan. Approval is optional for export. In **Build setup**, choose Agent Power, hire a developer, and review the required documents. **Plan with Codex** generates a task proposal. **Start build with Codex** queues the selected assignments. Each request uses tokens. Reopen a project from the hub to resume. The browser stores unfinished interview entries and task previews. Submitted answers, documents, team settings and task records live on the local server.
 6. Open **References** in the header to add, caption and browse images. Other files are listed separately. In **Tasks**, use the gallery to attach visual references to an art assignment.
 7. In **Store artwork**, write a prompt or ask Codex to draft one. Copy it to your image generator and upload the result, or choose an image from References. The selected icon appears in the studio list. **Export & handoff** previews your brief and lets you copy it or download the project ZIP.
 
@@ -105,7 +105,7 @@ Lowering power keeps your team and lets active tasks finish. Each agent handles 
 - Project folders default to the sibling directory `slop-studio-projects`. To change the folder for new projects, enter a path in **Settings** or use **Browse** on Windows. Settings and the project index are in `data/db.json`. Set `SLOP_DATA_DIR` for a separate index. Back up both the index and the game folders.
 - New Roblox projects receive the eight Markdown workflows in `agent-skills/` under `.agents/skills/`. **Agent profiles** edits project-specific `.agents/roles/<role-id>.md` files and skill assignments. Employees with the same role share that profile.
 - Hiring and demo runs are local. **Ask Codex**, **Draft with Codex** and Codex document drafts and reviews use the signed-in Codex CLI and can consume tokens. Chat history lives in this browser. A chat request includes recent messages. In Settings, choose the model and whether to include the game idea, interview answers, team and reference names and captions. Images stay local. Turning off Codex cancels queued Codex tasks and lets active requests finish. Document tasks also use the selected document, template, role and assigned skills.
-- **Tools & connections** checks Codex, Roblox Studio and its Windows MCP server. The MCP check lists open Studio sessions. The current version does not modify a Roblox place, publish games or run autonomous playtests. For tasks outside document editing, Codex writes Markdown work notes. Demo runs use a local simulation.
+- **Tools & connections** checks Codex, Roblox Studio and its Windows MCP server. The MCP check lists open Studio sessions. The current version does not modify a Roblox place, publish games or run autonomous playtests. For tasks outside document editing, Codex writes Markdown work notes. In configured offices, development tasks also save recognized code blocks as versioned source files in `docs/worknotes/`. The app does not execute generated source, automatically import it into an engine, or compile a playable build. Review the files before use. Demo runs use a local simulation.
 - The handoff includes `HANDOFF.md`, project guidance, the interview, Markdown documents, eligible reference files, artwork and agent configuration. Review the archive before sharing it. Export limits are 1,500 files, 32 MiB per file and 500 MiB total.
 - Background reading for the role library includes [Roblox development skills](https://github.com/emiliancristea/roblox-dev-skills) and [Game development agent skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills). Bundled workflows are local Markdown.
 

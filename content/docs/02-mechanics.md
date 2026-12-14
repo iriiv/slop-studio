@@ -24,7 +24,7 @@ summary: Rules, tuning values, edge cases, and multiplayer behavior for each mec
 <!-- Explain what happens if a player falls, leaves, repeats an input rapidly, or disconnects. -->
 
 ### Multiplayer behavior
-<!-- Describe what other players see and what the server and client each calculate. -->
+<!-- For multiplayer only, describe how players share this action. -->
 
 ### Player feedback
 <!-- List the sounds, visual effects, prompts, and interface changes that confirm the action. -->

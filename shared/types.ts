@@ -2,7 +2,10 @@ import type { Area } from './areas';
 import type { Stage } from './stages';
 import type { ModelGroup, ModelRoute, ModelTier, TierModels } from './models';
 
-export type Engine = 'roblox' | 'unity' | 'unreal';
+export const engineNames = {
+  none: 'No engine selected', roblox: 'Roblox', unity: 'Unity', unreal: 'Unreal Engine', godot: 'Godot',
+} as const;
+export type Engine = keyof typeof engineNames;
 export type DocLanguage = 'ru' | 'en';
 
 export interface Project {
@@ -10,6 +13,7 @@ export interface Project {
   slug: string;
   name: string;
   engine: Engine;
+  workspace?: 'plan' | 'office';
   folder: string;
   stage: Stage;
   /** The director skipped required approvals to start development. */
@@ -152,6 +156,7 @@ export interface DocRecord {
   status: DocStatus;
   /** A document is empty while its contents match the initial template hash. */
   templateHash: string | null;
+  interviewHash?: string;
   updatedAt: string;
   reviewPath: string | null;
 }

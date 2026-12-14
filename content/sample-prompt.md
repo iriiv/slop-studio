@@ -1,1 +1,1 @@
-Four friends build a tower out of blocks and defend it against waves of monsters. Between waves, they get one minute to repair the tower and build higher. Use a bright cartoon style with controls for phones and PC. Offer cosmetic skins and a Builder pass. Start with one map and three types of monsters.
+Four friends build a tower out of blocks and defend it against waves of monsters. Between waves, they get one minute to repair the tower and build higher. Use a bright cartoon style with controls for phones and PC. Start with one map and three types of monsters.

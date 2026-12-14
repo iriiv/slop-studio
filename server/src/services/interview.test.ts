@@ -36,7 +36,7 @@ test('four focused rounds cover every topic and preserve the latest answer on di
     ['core'],
     ['mechanics', 'controls', 'content'],
     ['art', 'audio', 'story'],
-    ['scope', 'tech', 'monetization'],
+    ['scope', 'tech'],
   ];
   for (const [i, areas] of expected.entries()) {
     const round = i ? nextInterviewRound(project).round : first;

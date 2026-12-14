@@ -351,6 +351,11 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
             {task.files.map((file) => (
               <div key={file} className="row">
                 <code>{file}</code>
+                {file.startsWith('docs/worknotes/') && !file.endsWith('.md') && (
+                  <Button size="sm" icon="folder" onClick={() => void act(() => api.post('/api/reveal', { path: project.folder + '/' + file }))}>
+                    Show in folder
+                  </Button>
+                )}
                 {file.startsWith('docs/') && file.endsWith('.md') && (
                   <Button size="sm" icon="doc" onClick={() => navigate(`/p/${project.id}/files?file=${encodeURIComponent(file)}`)}>
                     Open in Files

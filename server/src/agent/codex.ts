@@ -42,7 +42,7 @@ const assignments: Record<TaskKind, string> = {
   research: 'Analyze the supplied evidence, separate verified findings from hypotheses, compare alternatives, and specify what to validate next. No web access. Never fabricate sources, metrics or quotes.',
   doc: 'Write a complete draft of the selected design document. Follow the template sections, preserve existing decisions and replace demo placeholders with actionable specifications.',
   review: 'Review the selected document against the template, game idea and interview. Cite concrete sections and propose fixes. Separate blockers from suggestions. Leave approval to the director.',
-  dev: 'Provide a concrete implementation draft with source code in fenced blocks, proposed file locations, integration steps and checks for the developer. Use Luau for Roblox. The code is untested.',
+  dev: 'Implement the assigned feature using the selected engine. Provide complete source files in separate Markdown fenced code blocks with a language tag (luau, csharp, gdscript, cpp or h), proposed file locations, integration steps and checks. Use Luau for Roblox. The code is untested.',
   qa: 'Design executable test cases with preconditions, devices, steps, expected results and edge cases. Mark every unexecuted case as pending. Never invent observed results.',
   art: 'Draft a production art specification with composition, dimensions, palette and acceptance checks. For 3D work include geometry, scale, materials and assembly details. No asset has been generated.',
   audio: 'Draft an audio production brief with cues, durations, levels, loop points, implementation notes and listening checks. No sound files have been generated.',
@@ -86,7 +86,17 @@ async function draft(
     .filter(r => r.projectId === project.id && r.kind === 'image' && paths.has('docs/references/' + r.filename))
     .slice(0, 20)
     .map(r => ({ name: r.filename, note: r.caption.slice(0, 500) }));
+  const build = project.workspace === 'office' && task.kind === 'dev';
+  const design: Record<string, string> = {};
+  if (build && store.state.settings.codexProjectContext !== false) {
+    for (const [file, record] of Object.entries(store.state.docs[project.id] ?? {})) {
+      if (record.status !== 'approved' || !/^docs\/(00|01|02|06|11|12|15)-[\w-]+\.md$/.test(file)) continue;
+      const text = await projectFile(project, file);
+      if (text) design[file] = text.slice(0, 5000);
+    }
+  }
   const prompt = JSON.stringify({
+    ...(build && { approvedDesign: design }),
     ...projectContext(project, store.state, task.id),
     assignment: { kind: task.kind, title: task.title, description: task.description, role: roleName, profile: profile.content.slice(0, 12000) },
     skills,
@@ -165,7 +175,26 @@ export async function runCodexTask(
   await writeFileAtomic(assertDocPath(project, output), markdown);
   markDocStatus(project, output, 'draft');
   emit('file', `Saved ${output}`);
-  return { status: 'review', files: [output], summary: 'Review the Markdown draft in Files. No game changes or playtests were performed.' };
+  const files = [output];
+  if (project.workspace === 'office' && task.kind === 'dev') {
+    const extensions = new Map(Object.entries({
+      luau: 'luau', lua: 'luau', csharp: 'cs', cs: 'cs', 'c#': 'cs', cpp: 'cpp', 'c++': 'cpp', h: 'h', gdscript: 'gd', gd: 'gd',
+    }));
+    for (const block of markdown.matchAll(/^`{3}([\w+#]+)[^\n]*\n([\s\S]*?)^`{3}[ \t]*\r?$/gm)) {
+      const ext = extensions.get(block[1].toLowerCase());
+      if (!ext || !block[2].trim()) continue;
+      // The model supplies text only. Never use model-proposed file paths or execute output.
+      const file = output.slice(0, -3) + '-' + files.length + '.' + ext;
+      signal.throwIfAborted();
+      if (await projectFile(project, file) !== null) throw new ApiError(409, 'Source destination already exists.');
+      await fs.writeFile(safeJoin(project.folder, file), block[2], { flag: 'wx' });
+      files.push(file);
+      emit('file', 'Saved ' + file);
+    }
+  }
+  return { status: 'review', files, summary: files.length > 1
+    ? 'Review the source files and integration notes before importing them. Code has not been run.'
+    : 'Review the Markdown draft in Files. No game changes or playtests were performed.' };
 }
 
 export const codexBackend: AgentBackend = { id: 'codex', title: 'Codex CLI', run: runCodexTask };

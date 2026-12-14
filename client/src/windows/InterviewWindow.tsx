@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { areaById, type Area } from '@shared/areas';
-import type { Project } from '@shared/types';
+import { engineNames, type Project } from '@shared/types';
 import { P, api } from '../lib/api';
 import { act, interviewOf, refreshAdvice, useApp } from '../lib/store';
 import { Button, Empty } from '../ui/kit';
@@ -19,7 +19,7 @@ interface RoundResult {
   complete: boolean;
 }
 
-const roundTitles = ['Game idea and core loop', 'Mechanics and controls', 'Art, sound and story', 'Scope, technology and monetization'];
+const roundTitles = ['Game idea and core loop', 'Mechanics and controls', 'Art, sound and story', 'Scope and platforms'];
 
 type Outcome = 'complete' | 'exhausted' | null;
 
@@ -34,10 +34,23 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const savedRound = interview.rounds[current];
   const round = useMemo(() => savedRound && {
     ...savedRound,
-    questions: savedRound.questions.filter(q => q.area !== 'audience'),
+    questions: savedRound.questions.filter(q => q.area !== 'audience' && q.area !== 'monetization'),
   }, [savedRound]);
   const previous = current < interview.rounds.length - 1;
-  const [draft, setDraft] = useState<Record<string, Draft>>({});
+  const draftKey = 'interview-draft-' + project.id;
+  const [draft, setDraft] = useState<Record<string, Draft>>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(draftKey) || 'null');
+      if (saved && interview.status === 'active') return saved;
+    } catch { /* Load saved server answers instead. */ }
+    return {};
+  });
+  useEffect(() => {
+    try {
+      if (interview.status === 'active') localStorage.setItem(draftKey, JSON.stringify(draft));
+      else localStorage.removeItem(draftKey);
+    } catch { /* Server saves remain available. */ }
+  }, [draft, draftKey, interview.status]);
   const [busy, setBusy] = useState(false);
   const [outcome, setOutcome] = useState<Outcome>(null);
   const questionsPanel = useRef<HTMLDivElement>(null);
@@ -111,8 +124,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
     const done = saved && await act(() => api.post(`${base}/finish`), 'Interview complete');
     setBusy(false);
     if (done) {
-      void refreshAdvice(project.id);
-      navigate(`/p/${project.id}/team`);
+      if (project.workspace !== 'plan') void refreshAdvice(project.id);
+      navigate(`/p/${project.id}/docs`);
     }
   };
 
@@ -145,9 +158,9 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
               {answeredThisRound} of {round.questions.length} answered
             </span>
             <div className="iv-actions">
-              <Button onClick={() => saveThen(() => navigate(`/p/${project.id}/roadmap?chat=1&interview=1`))} disabled={busy}>
+              {project.workspace !== 'plan' && <Button onClick={() => saveThen(() => navigate(`/p/${project.id}/roadmap?chat=1&interview=1`))} disabled={busy}>
                 Save &amp; discuss
-              </Button>
+              </Button>}
               <Button variant={outcome || current === 3 ? 'carpet' : 'default'} onClick={finish} disabled={busy}>
                 Finish interview
               </Button>
@@ -169,6 +182,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
             if (active) void saveThen(edit); else edit();
           }}>Edit idea</Button>
         </div>
+        <small className="soft">{engineNames[project.engine]}</small>
         <p className="soft iv-idea">
           {expanded ? idea : longIdea ? preview.slice(0, 130).replace(/\s+\S*$/, '') + '…' : preview}
           {longIdea && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
@@ -198,8 +212,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         {interview.status === 'idle' && (
           <Empty
             icon="chat"
-            title="Plan your Roblox game"
-            text="Answer a few questions about gameplay, controls, art and more. You can leave decisions to the team or finish at any time. Your answers go into the design documents."
+            title="Plan your game"
+            text="Describe the game you want to make. Skip anything you have not decided. Finish to create editable Markdown files locally, without using AI."
             action={
               <Button variant="carpet" icon="play" onClick={start} disabled={busy}>
                 Start interview
@@ -214,8 +228,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
               <strong>Interview complete.</strong> You saved {answered} {answered === 1 ? 'answer' : 'answers'} in <code>interview.md</code>.
             </div>
             <div className="row">
-              <Button variant="carpet" icon="team" onClick={() => navigate(`/p/${project.id}/team`)}>
-                Open Team
+              <Button variant="carpet" icon="checklist" onClick={() => navigate(`/p/${project.id}/docs`)}>
+                Review game plan
               </Button>
               <Button icon="refresh" onClick={start} disabled={busy}>
                 Resume interview
@@ -231,7 +245,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
             <p className="soft fine">Every question is optional. Leave it open, pick an answer or let your team decide.</p>
             {outcome === 'complete' && (
               <div className="sticky px px--sticky">
-                <strong>All topics covered.</strong> Finish the interview to choose your team.
+                <strong>All topics covered.</strong> Finish to review your game plan.
               </div>
             )}
             {outcome === 'exhausted' && (

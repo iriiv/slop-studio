@@ -104,6 +104,8 @@ body:has(.home[inert]) { overflow: hidden; }
 .hub-return a:hover { color: var(--sticky); }
 .newpage .newpage__grid { padding-block: 0; }
 .newpage .newform { padding: 0; background: transparent; border: 0; box-shadow: none; }
+.newpage .newform .btn--carpet { color: #fffaf0; --px-fill: #6944bc; filter: drop-shadow(0 4px #141027); }
+.newpage .newform .btn--carpet:hover { --px-fill: #7957cb; }
 .newpage .settings-page { margin: 0 auto; }
 .newpage .newform h1 { font: 700 36px/1.15 var(--font-ui); }
 .newpage .newsteps { color: var(--ink-soft); background: #332c4b; border: 0; box-shadow: none; }

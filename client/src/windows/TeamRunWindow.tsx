@@ -1,4 +1,4 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { modelRoute, taskRoute, type ModelRoute } from '@shared/models';
 import { roleById } from '@shared/roles';
@@ -20,9 +20,34 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
   const navigate = useNavigate();
   const back = useContext(WindowBack) ?? onClose;
   const { state: fromChat } = useLocation();
-  const [goal, setGoal] = useState<string>(() => fromChat?.goal || '');
-  const [plan, setPlan] = useState<Plan>();
-  const [checked, setChecked] = useState<string[]>([]);
+  const goalKey = 'build-goal-' + project.id;
+  const [goal, setGoal] = useState<string>(() => {
+    try { return fromChat?.goal || localStorage.getItem(goalKey) || ''; }
+    catch { return fromChat?.goal || ''; }
+  });
+  const proposalKey = 'build-proposal-' + project.id;
+  const [saved] = useState(() => {
+    try {
+      const data = JSON.parse(localStorage.getItem(proposalKey) || 'null');
+      if (data?.goal === goal && Array.isArray(data.plan?.suggestions) && Array.isArray(data.checked)) {
+        return data as { plan: Plan; checked: string[] };
+      }
+    } catch { /* A new proposal is always available. */ }
+    return undefined;
+  });
+  const [plan, setPlan] = useState<Plan | undefined>(saved?.plan);
+  const [checked, setChecked] = useState<string[]>(saved?.checked ?? []);
+  useEffect(() => {
+    if (!plan) return;
+    try {
+      localStorage.setItem(goalKey, goal);
+      localStorage.setItem(proposalKey, JSON.stringify({ goal, plan, checked }));
+    } catch { /* Keep the preview in memory. */ }
+  }, [goalKey, goal, proposalKey, plan, checked]);
+  const clearProposal = () => {
+    try { localStorage.removeItem(proposalKey); } catch { /* No persistent storage. */ }
+    setPlan(undefined);
+  };
   const [busy, setBusy] = useState<'plan' | 'run'>();
   const team = employeesOf(state, project.id).filter(person => person.status !== 'error');
   const canPlan = team.some(e => roleById(e.roleId)?.takes.some(k => k !== 'doc' && k !== 'review'));
@@ -43,7 +68,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
   const selected = [...proposed, ...existing].filter(row => checked.includes(row.key));
   const enabled = settings.codexEnabled;
   const leaving = (proceed: () => void) => {
-    if (!busy && (!plan || window.confirm('Leave without saving the proposed tasks?'))) proceed();
+    if (!busy) proceed();
   };
   useBeforeShortcut(leaving);
 
@@ -64,7 +89,10 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
     const items = selected.map(({ item, model }) => ({ ...item, tier: model.tier, model: model.model }));
     const result = await act(() => api.post<{ tasks: Task[] }>(base + '/dispatch', { useCodex: true, items }), 'Codex tasks queued');
     setBusy(undefined);
-    if (result) navigate(studio + '/tasks', { replace: true });
+    if (result) {
+      clearProposal();
+      navigate(studio + '/tasks', { replace: true });
+    }
   };
 
   const choices = (entries: typeof proposed) => entries.map(({ item, key, model, person }) => (
@@ -90,7 +118,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
         <span className="spacer" />
         <Button size="sm" variant="carpet" icon="play"
           disabled={!enabled || !!busy || !selected.length || selected.length > 25 || selected.some(row => !row.person)}
-          onClick={dispatch}>{busy === 'run' ? 'Queuing…' : 'Run selected with Codex'}</Button>
+          onClick={dispatch}>{busy === 'run' ? 'Queuing…' : project.workspace === 'office' ? 'Start build with Codex' : 'Run selected with Codex'}</Button>
       </>}>
       <div className="team-run stack">
         {!enabled ? <p><Link to={studio + '/settings'}>Enable Codex</Link> to plan and run a team assignment.</p> : <>
@@ -105,12 +133,15 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
                 <span className="px px--sunken">
                   <textarea className="input" value={goal} maxLength={4000} rows={3}
                     placeholder="Draft a movement system and a QA checklist for the first level."
-                    onChange={e => setGoal(e.target.value)} disabled={!!busy || !!plan} />
+                    onChange={e => {
+                      setGoal(e.target.value);
+                      try { localStorage.setItem(goalKey, e.target.value); } catch { /* Storage unavailable */ }
+                    }} disabled={!!busy || !!plan} />
                 </span>
               </label>
               <div className="row">
                 {plan ? <Button size="sm" disabled={!!busy} onClick={() => {
-                  setPlan(undefined);
+                  clearProposal();
                   setChecked(prev => prev.filter(key => !key.startsWith('proposal-')));
                 }}>Revise goal</Button> :
                   <Button type="submit" size="sm" icon="team" disabled={!!busy || !goal.trim()}>
@@ -124,7 +155,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
           {!!existing.length && <section><h3>Assigned backlog</h3>{choices(existing)}</section>}
           {!plan && !existing.length && <p className="soft">Already have a plan? Assign a new task in <Link to={studio + '/tasks'}>Tasks</Link> to run it here. Start document drafts and reviews from Documents.</p>}
           {selected.length > 25 && <p role="alert">Select up to 25 tasks per run.</p>}
-          {(!!plan || !!existing.length) && <p className="soft">Each selected task uses tokens and sends the assignment, profile, skills, game brief, interview, team and attached image notes to Codex. Results are Markdown drafts. Your game stays unchanged.</p>}
+          {(!!plan || !!existing.length) && <p className="soft">Each selected task uses tokens and sends the assignment, profile, skills, game brief, interview, team and attached image notes to Codex. {project.workspace === 'office' ? 'Development tasks can save source files alongside Markdown notes in docs/worknotes. With project context enabled, approved design excerpts go to Codex. Review code before importing it.' : 'Results are Markdown drafts. Your game stays unchanged.'}</p>}
         </>}
       </div>
     </Window>
