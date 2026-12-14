@@ -188,15 +188,12 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
           <AgentPower key={projectId} floating project={project} team={employees} advice={advice} />
         ) : <span />}
         <button type="button" className="map-chat" aria-label="Ask the Boss" onClick={() => onOpenRoom('orchestrator')}>
-          <Icon name="chat" px={1.5} /><span>Ask the Boss</span><Icon name="arrowRight" px={1.5} />
+          <Icon name="crown" px={2} /><span>Ask the Boss</span><Icon name="arrowRight" px={2} />
         </button>
         <div className="map-zoom" role="group" aria-label="Map controls">
           <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 100} onClick={() => sceneRef.current?.zoomBy(1 / 1.3)}>−</button>
-          <button type="button" className="map-reset" aria-label="Reset view" title="Center the map" onClick={() => sceneRef.current?.reset()}>{zoom}%</button>
+          <button type="button" className="map-reset" aria-label={zoom + '% · Reset view to 100%'} title="Reset view to 100%" onClick={() => sceneRef.current?.reset()}>{zoom}%</button>
           <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 400} onClick={() => sceneRef.current?.zoomBy(1.3)}>+</button>
-          <button type="button" aria-label="Fit office" title="Fit office" onClick={() => sceneRef.current?.reset()}>
-            <PixelArt rows={['####..####','####..####','##......##','##......##','..........','..........','##......##','##......##','####..####','####..####']} px={1.6} />
-          </button>
         </div>
       </div>
       {!blocked && selected && project && <EmployeePanel employee={selected} project={project} />}

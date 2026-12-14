@@ -20,9 +20,17 @@
   filter: drop-shadow(6px 0 0 #1c163c85);
 }
 .panel-stack { position: absolute; inset: 0; z-index: 34; }
-/* Keep this layer mounted while navigating within the panel. */
+/* Keep the animation clock on the persistent stack. Only the window moves. */
+@property --panel-offset {
+  syntax: '<percentage>';
+  inherits: true;
+  initial-value: 0%;
+}
 @media (prefers-reduced-motion: no-preference) {
   .panel-stack, .home + .scrim { animation: win-in var(--panel-motion); }
+  .panel-stack > .scrim > .win, .home + .scrim > .win {
+    translate: var(--panel-offset, 0%) 0;
+  }
 }
 .win--narrow { --panel-width: clamp(650px, 48vw, 760px); }
 .win--wide, .win:has(.document-workspace) { --panel-width: clamp(890px, 68vw, 1080px); }
@@ -51,7 +59,8 @@
 .win__back:hover { color: var(--sticky); }
 .win__back:focus-visible { outline-color: var(--sticky); }
 @keyframes win-in {
-  from { transform: translateX(-100%); }
+  from { --panel-offset: -100%; }
+  to { --panel-offset: 0%; }
 }
 
 .win__bar {

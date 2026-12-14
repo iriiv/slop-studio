@@ -119,22 +119,24 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: #353052;
-  color: #fffaf0;
-  box-shadow: inset 0 2px #645988, inset 0 -3px #28213d, -3px 0 #100e22, 3px 0 #100e22, 0 -3px #100e22, 0 4px #100e22;
+  color: #f4edff;
 }
 .map-chat {
-  padding: 0 18px;
-  gap: 12px;
-  background: #7551d1;
-  height: 46px;
-  font: 700 18px/1 var(--font-ui);
-  box-shadow: inset 0 3px #a88cff, inset 0 -4px #513397, -3px 0 #100e22, 3px 0 #100e22, 0 -3px #100e22, 0 4px #100e22;
+  padding: 0 28px 3px;
+  gap: 15px;
+  height: 58px;
+  font: 700 23px/1 var(--font-ui);
+  color: #30203e;
+  background: #ffda71;
+  box-shadow: inset 0 4px #fff6bf, inset 0 -5px #db833a,
+    -4px 0 #19122f, 4px 0 #19122f, 0 -4px #19122f, 0 5px #19122f,
+    0 6px 26px #ffc44747;
 }
-.map-chat:hover { background: #8057e4; transform: translateY(-2px); }
-.map-chat:active { transform: translateY(1px); }
-.map-chat svg:first-child { --icon-a: #7551d1; --icon-b: #ffdc7b; }
-.map-zoom { justify-self: end; }
+.map-chat:hover { background: #ffe997; transform: translateY(-2px); }
+.map-chat:hover svg:last-child { transform: translateX(3px); }
+.map-chat:active { transform: translateY(2px); }
+.map-chat svg:first-child { --icon-a: #fff4b0; --icon-b: #a273f3; }
+.map-zoom { justify-self: end; text-shadow: var(--map-text-shadow); }
 .map-zoom button {
   display: grid;
   place-items: center;
@@ -142,25 +144,27 @@
   min-width: 39px;
   background: transparent;
   font: 600 26px/1 var(--font-ui);
+  text-shadow: inherit;
 }
-.map-zoom button:hover:not(:disabled) { background: #ffffff21; }
+.map-zoom button:hover:not(:disabled) { color: var(--sticky); }
 .map-zoom button:disabled { opacity: .45; cursor: default; }
-.map-zoom .map-reset { min-width: 55px; padding: 0 3px; font-size: 16px; }
-.map-zoom button:last-child { border-left: 2px solid #201c37; }
+.map-zoom .map-reset { min-width: 55px; padding: 0 3px; font-size: 18px; }
 @media (max-width: 840px), (max-height: 520px) {
   .map-tools { grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); inset: auto 12px 12px; gap: 10px; }
-  .map-chat { justify-self: start; padding: 0 10px; gap: 7px; height: 38px; font-size: 16px; }
+  .map-chat { padding: 0 14px 3px; gap: 8px; height: 46px; font-size: 19px; }
   .map-zoom button { min-width: 32px; height: 38px; }
   .room-label { padding: 4px 6px 5px; font-size: 14px; gap: 5px; }
   .room-label svg { width: 12px; height: 12px; }
 }
 @media (max-width: 660px) {
   .map-tools { grid-template-columns: minmax(0,1fr) auto auto; }
-  .map-chat span, .map-chat svg:last-child, .map-zoom .map-reset { display: none; }
-  .map-chat { min-width: 38px; }
+  .map-chat svg:last-child { display: none; }
+  .map-zoom button { min-width: 27px; }
+  .map-zoom .map-reset { min-width: 44px; font-size: 15px; }
+  .map-chat { padding-inline: 10px; }
 }
+@media (max-width: 490px) { .map-chat span { display: none; } }
 @media (max-width: 440px), (max-height: 440px) {
-  .map-chat svg:last-child, .map-zoom .map-reset { display: none; }
   .map-tools { inset: auto 10px 9px; gap: 6px; }
   .map-zoom button, .map-chat { height: 32px; }
   .map-chat { padding: 0 6px; font-size: 15px; gap: 5px; }

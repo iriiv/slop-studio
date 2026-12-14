@@ -64,7 +64,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 6. Open **References** in the header to add, caption and browse images. Other files are listed separately. In **Tasks**, use the gallery to attach visual references to an art assignment.
 7. In **Store artwork**, write a prompt or ask Codex to draft one. Copy it to your image generator and upload the result, or choose an image from References. The selected icon appears in the studio list. **Export & handoff** previews your brief and lets you copy it or download the project ZIP.
 
-Drag to pan, scroll or pinch to zoom, and select the fit icon to reset. With the map focused, use arrows, plus, minus and zero. Use the back arrow to return to the previous window or the close button to return to the office.
+Drag to pan, scroll or pinch to zoom, and select the zoom percentage to reset the view. With the map focused, use arrows, plus, minus and zero. Use the back arrow to return to the previous window or the close button to return to the office.
 
 ## Gallery review
 
