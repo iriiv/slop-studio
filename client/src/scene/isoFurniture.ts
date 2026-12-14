@@ -19,7 +19,7 @@ const paper = '#fff9da';
 const shadow = (col('#362042') & 0xffffff) | 0x56000000;
 
 type Furnishing = RoomId | 'lounge' | 'cafe' | 'arcade' | 'garden' | 'aquarium' | 'turntable' | 'doormat'
-  | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley';
+  | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active';
 function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   const layer = new PixelBuffer(floor.w, floor.h);
   // a and b run along the two walls. One vertical unit is one screen pixel.
@@ -493,6 +493,7 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       }
       break;
     }
+    case 'cafe-active':
     case 'cafe': {
       carpet(48, wine);
       // A marble-topped coffee bar, with a little chalkboard menu and pastry tray.
@@ -872,6 +873,13 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       chair(32, 36, pink, true);
       break;
     }
+  }
+  if (id === 'cafe-active') {
+    // Keep the rim on the same pixel grid as the counter and rug, excluding shadows.
+    layer.outline(col('#fff9ce'));
+    layer.outline(col('#fff9ce'));
+    layer.outline(col('#ffbd70'));
+    layer.outline(col('#482f50'));
   }
   floor.blit(layer, 0, 0);
 }

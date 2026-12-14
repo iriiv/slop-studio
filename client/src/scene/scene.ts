@@ -177,7 +177,9 @@ export class OfficeScene {
     const mx = (at.x - this.origin.x) / this.scale;
     const my = (at.y - this.origin.y) / this.scale;
     const cafe = this.layout.cafe;
-    if (Math.abs(mx - cafe.x + 2) <= 24 && Math.abs(my - cafe.y + 11) <= 22) {
+    const cx = mx - cafe.x, cy = my - cafe.y;
+    const counter = cx >= -44 && cx <= 19 && cy >= Math.abs(cx) / 2 - 28 && cy <= 27;
+    if (counter || Math.abs(cx) / 2 + Math.abs(cy - 27) <= 25) {
       return { room: 'kitchen' };
     }
     const gallery = this.layout.gallery;
@@ -344,11 +346,7 @@ export class OfficeScene {
     this.onOverlays(overlays, this.zoom, signs);
     const gallery = this.layout.gallery;
     this.onGalleryLabel?.(origin.x + gallery.x * scale, origin.y + (gallery.y - 34) * scale, activeId === 'gallery');
-    if (hover?.room === 'kitchen') {
-      const { x, y } = this.layout.cafe;
-      this.onTooltip({ x: origin.x + x * scale, y: origin.y + (y - 42) * scale }, 'Coffee break', 'Meet the creator');
-      this.lastTooltip = 'kitchen';
-    } else if (hover?.room === 'gallery') {
+    if (hover?.room === 'gallery') {
       const { x, y } = this.layout.gallery;
       const count = this.pendingReviews;
       const line = count ? count + (count === 1 ? ' item' : ' items') + ' awaiting review' : 'Browse project work';

@@ -169,7 +169,6 @@ export function foundation() {
   divider(c, 78, -26, 96, 1);
   divider(c, -79, 8, 72, -1);
   place('garden', -81, 45, true);
-  place('cafe', office.cafe.x, office.cafe.y, true);
   place('turntable', -291, 30);
   place('bench', 269, 34);
   place('book-trolley', 136, 123);
@@ -214,19 +213,16 @@ export function drawAmenities(c: CanvasRenderingContext2D, t: number, coffeeActi
   drawGallery(c, t, galleryActive, pendingReviews);
   c.save();
   c.translate(office.cafe.x, office.cafe.y);
+  c.save();
+  c.scale(-1, 1);
+  drawFurniture(c, coffeeActive ? 'cafe-active' : 'cafe', 0);
+  c.restore();
   // A pair of steam trails above the espresso machine.
   c.fillStyle = coffeeActive ? '#fff2a3' : '#fffdf3bd';
   for (const x of [-7, 0]) {
     for (let i = 0; i < 4; i++) {
       const y = (i * 3 + Math.floor(t * 8) + x + 12) % 12;
       c.fillRect(x + Math.round(Math.sin(y * .6)), -27 - y, 2, 2);
-    }
-  }
-  if (coffeeActive) {
-    c.fillStyle = '#ffe787';
-    for (const x of [-24, 21]) for (const y of [-31, 8]) {
-      c.fillRect(x, y, x < 0 ? 8 : -8, 2);
-      c.fillRect(x, y, x < 0 ? 2 : -2, y < 0 ? 8 : -6);
     }
   }
   c.restore();
