@@ -60,7 +60,7 @@ const D = 'docs/';
 export const ROLES: RoleDef[] = [
   {
     id: 'orchestrator',
-    title: 'Orchestrator',
+    title: 'Boss',
     tagline: 'Tracks progress and recommends the next task',
     department: 'design',
     room: 'orchestrator',
@@ -556,7 +556,7 @@ export const ROLES: RoleDef[] = [
 
 export const ROOMS: Record<RoomId, string> = {
   reception: 'Reception',
-  orchestrator: 'Orchestrator',
+  orchestrator: 'Boss',
   meeting: 'Interview',
   design: 'Design',
   marketing: 'Marketing',

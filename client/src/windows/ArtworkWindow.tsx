@@ -105,7 +105,7 @@ export function ArtworkWindow({ project, onClose }: { project: Project; onClose:
         </section>
         <section className="store-prompt">
           <h2>Image prompt</h2>
-          <p className="fine">Ask the Orchestrator to draft a prompt. Copy it to your image generator, then upload the result here.</p>
+          <p className="fine">Ask the Boss to draft a prompt. Copy it to your image generator, then upload the result here.</p>
           <label className="field">Art direction
             <span className="px px--sunken"><textarea className="input" value={direction} maxLength={3000}
               onChange={e => update({ direction: e.target.value })} rows={2} disabled={busy}

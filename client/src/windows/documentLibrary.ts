@@ -15,7 +15,7 @@ export type DocumentGroup = [string, DocumentEntry[]];
 function documentTitle(doc: DocInfo) {
   const match = /^docs\/(idea|(?:icon|thumbnail|banner)-prompt)-(\d{13})\.md$/.exec(doc.path);
   if (!match) return doc.title;
-  const label = match[1] === 'idea' ? 'Orchestrator notes'
+  const label = match[1] === 'idea' ? 'Notes from the Boss'
     : match[1][0].toUpperCase() + match[1].slice(1).replace('-', ' ');
   return label + ' · ' + fmtWhen(new Date(Number(match[2])).toISOString());
 }

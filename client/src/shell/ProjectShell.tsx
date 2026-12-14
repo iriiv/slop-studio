@@ -47,7 +47,7 @@ const ROOMS: Record<RoomId, string> = {
 const MENU: { group: string; items: [string, IconName, string][] }[] = [
   { group: 'Project', items: [
     ['', 'office', 'Office'],
-    ['roadmap?chat=1', 'chat', 'Orchestrator chat'],
+    ['roadmap?chat=1', 'chat', 'Ask the Boss'],
     ['roadmap', 'checklist', 'Game roadmap'],
     ['interview', 'bulb', 'Interview'],
     ['references', 'image', 'References'],

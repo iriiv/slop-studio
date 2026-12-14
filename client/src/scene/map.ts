@@ -4,7 +4,7 @@ import type { ModelGroup } from '@shared/models';
 export type Pt = { x: number; y: number };
 
 export const ROOMS = {
-  orchestrator: { title: 'Orchestrator', accent: '#ffdc7b', rug: '#b44950' },
+  orchestrator: { title: 'Boss', accent: '#ffdc7b', rug: '#b44950' },
   art:          { title: 'Art',          accent: '#ffa9ce', rug: '#c06189' },
   design:       { title: 'Design',       accent: '#ffce90', rug: '#b35538' },
   dev:          { title: 'Dev',          accent: '#71e5e4', rug: '#205971' },

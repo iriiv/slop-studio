@@ -95,7 +95,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
       <div className="team-run stack">
         {!enabled ? <p><Link to={studio + '/settings'}>Enable Codex</Link> to plan and run a team assignment.</p> : <>
           <div className="row">
-            <h3>Orchestrator</h3>
+            <h3>Boss</h3>
             <ModelBadge route={route} />{route.model || 'Codex default'}
           </div>
           {!canPlan ? <p><Link to={studio + '/team'}>Hire specialists</Link> to work on this goal.</p> :

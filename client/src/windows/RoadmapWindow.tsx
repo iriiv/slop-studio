@@ -79,7 +79,7 @@ function Orchestrator({ project, interview }: { project: Project; interview: boo
 
   const keep = (message: Message) => act(async () => {
     const path = `docs/idea-${Date.now()}.md`;
-    await api.put(`${P(project.id)}/docs/file`, { path, content: `# Orchestrator notes\n\n${message.text}\n` });
+    await api.put(`${P(project.id)}/docs/file`, { path, content: `# Notes from the Boss\n\n${message.text}\n` });
   }, 'Saved in the Markdown library');
 
   return (
@@ -100,7 +100,7 @@ function Orchestrator({ project, interview }: { project: Project; interview: boo
           'What game do you want to make? Start with a moment you want players to experience. I’ll ask about the details as we go.'}</p>}
         {messages.map((message, i) => (
           <div className={`reply reply--${message.role}`} key={i}>
-            <div className="row"><strong>{message.role === 'user' ? 'You' : 'Orchestrator'}</strong>
+            <div className="row"><strong>{message.role === 'user' ? 'You' : 'Boss'}</strong>
               {message.route && <ModelBadge route={message.route} compact />}</div>
             {message.role === 'assistant' ? <MarkdownView text={message.text} className="chat-markdown" /> : <p>{message.text}</p>}
             {message.role === 'user'
@@ -217,14 +217,14 @@ export function RoadmapWindow({ project, onClose }: ProjectWindow) {
 
   if (pathname.endsWith('/export') || params.get('export') === '1') return <ExportWindow project={project} onClose={onClose} />;
   if (params.get('chat') === '1') return (
-    <Window title={params.has('interview') ? 'Orchestrator · Interview' : 'Orchestrator chat'} icon="crown" onClose={onClose} size="chat" flush>
+    <Window title={params.has('interview') ? 'Boss · Interview' : 'Ask the Boss'} icon="crown" onClose={onClose} size="chat" flush>
       <Orchestrator project={project} interview={params.has('interview')} />
     </Window>
   );
   return (
     <Window title="Game roadmap" icon="checklist" onClose={onClose}
       footer={<>
-        <Button size="sm" icon="chat" onClick={() => go('roadmap?chat=1')}>Orchestrator</Button>
+        <Button size="sm" icon="chat" onClick={() => go('roadmap?chat=1')}>Boss</Button>
         <Button size="sm" icon="upload" onClick={() => go('export')}>Export & handoff</Button>
         <span className="spacer" />
         <Button variant="carpet" size="sm" icon="arrowRight" onClick={next} disabled={busy}>

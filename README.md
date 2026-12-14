@@ -58,7 +58,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 1. Choose **New studio**. The name, game idea and references are optional. You can change the idea later in **Reception**.
 2. Open **Interview** and describe the game in your own words. Each of the four rounds lets you skip questions, leave notes or delegate decisions. Select the current stage in the header to see your answers together in **Game roadmap**.
-3. Click the **Orchestrator** in the center of the office. **Add to brief** saves your text locally. **Ask Codex** sends a message for feedback or a follow-up question. Save useful responses to the Markdown library.
+3. Click the **Boss** in the center of the office. **Add to brief** saves your text locally. **Ask Codex** sends a message for feedback or a follow-up question. Save useful responses to the Markdown library.
 4. Click a department to hire specialists or use **Team & hiring** to adjust your team size. QA is optional. Open **Details** to see a role, its skills and its work. The map shows up to nine people per department, prioritizing working and selected agents. The department lists everyone.
 5. Open **Documents** to learn what each document covers. Choose **Edit** to draft it. The studio menu has a separate **Markdown library** for reading files.
 6. Open **References** in the header to add, caption and browse images. Other files are listed separately. In **Tasks**, use the gallery to attach visual references to an art assignment.

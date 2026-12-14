@@ -86,7 +86,7 @@ export class OfficeScene {
   sync(data: SceneSnapshot) {
     this.staff.clear();
     this.staff.set('orchestrator', [{
-      id: 'orchestrator', name: 'Orchestrator', room: 'orchestrator',
+      id: 'orchestrator', name: 'Boss', room: 'orchestrator',
       status: 'idle', look: data.orchestrator.look, hiredAt: '',
     }]);
     this.lines = data.lines;

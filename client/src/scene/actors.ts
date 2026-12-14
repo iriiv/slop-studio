@@ -12,24 +12,32 @@ export interface EmployeeView {
   room: RoomId;
 }
 
-const outlines = new WeakMap<HTMLCanvasElement, HTMLCanvasElement>();
+const outlines = new WeakMap<HTMLCanvasElement, Map<number, HTMLCanvasElement>>();
 
-function silhouette(sprite: HTMLCanvasElement) {
-  let out = outlines.get(sprite);
-  if (out) return out;
-  out = document.createElement('canvas');
-  out.width = sprite.width + 4;
-  out.height = sprite.height + 4;
+function outlinedSprite(sprite: HTMLCanvasElement, width: number, height: number, radius: number) {
+  let variants = outlines.get(sprite);
+  if (!variants) outlines.set(sprite, variants = new Map());
+  const key = width * 10 + radius;
+  const cached = variants.get(key);
+  if (cached) return cached;
+  const out = document.createElement('canvas');
+  out.width = width + 4;
+  out.height = height + 4;
   const c = out.getContext('2d')!;
-  for (let x = -2; x <= 2; x++) {
-    for (let y = -2; y <= 2; y++) {
-      if (x*x + y*y <= 5) c.drawImage(sprite, x + 2, y + 2);
+  c.imageSmoothingEnabled = false;
+  if (radius) {
+    for (let x = -radius; x <= radius; x++) {
+      for (let y = -radius; y <= radius; y++) {
+        if (x*x + y*y <= radius * radius + 1) c.drawImage(sprite, x + 2, y + 2, width, height);
+      }
     }
+    c.globalCompositeOperation = 'source-in';
+    c.fillStyle = '#ffffe4';
+    c.fillRect(0, 0, out.width, out.height);
+    c.globalCompositeOperation = 'source-over';
   }
-  c.globalCompositeOperation = 'source-in';
-  c.fillStyle = '#ffffe4';
-  c.fillRect(0, 0, out.width, out.height);
-  outlines.set(sprite, out);
+  c.drawImage(sprite, 2, 2, width, height);
+  variants.set(key, out);
   return out;
 }
 
@@ -86,9 +94,6 @@ export function drawPerson(c: CanvasRenderingContext2D, p: Person, t: number, ac
   c.fillRect(-4, -2, 8, 1);
   c.fillRect(-5, 2, 10, 1);
   if (boss && !active) {
-    c.globalAlpha = .65 + .18 * Math.cos(t * 3);
-    c.drawImage(silhouette(sprite), x - 1, top + bob - 1, 2 - 2 * x, 4 - top);
-    c.globalAlpha = 1;
     for (const [dx, dy] of [[-14,-24], [12,-17], [9,-31]]) {
       const step = Math.floor((t * 4 + dx + 16) % 7);
       if (step > 4) continue;
@@ -100,8 +105,9 @@ export function drawPerson(c: CanvasRenderingContext2D, p: Person, t: number, ac
       c.fillRect(dx, dy, 1, 1);
     }
   }
-  if (active) c.drawImage(silhouette(sprite), x - 2, top + bob - 2, 4 - 2 * x, 6 - top);
-  c.drawImage(sprite, x, top + bob, -2 * x, 2 - top);
+  // Scale the character and its rim as one image at every camera zoom.
+  const frame = outlinedSprite(sprite, -2 * x, 2 - top, active ? 2 : boss ? 1 : 0);
+  c.drawImage(frame, x - 2, top + bob - 2);
   if (working || p.status === 'error') {
     c.fillStyle = '#291c39';
     c.fillRect(-7, top - 7, 14, 6);

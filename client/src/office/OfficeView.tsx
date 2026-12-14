@@ -187,8 +187,8 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         {project && !selected && !blocked ? (
           <AgentPower key={projectId} floating project={project} team={employees} advice={advice} />
         ) : <span />}
-        <button type="button" className="map-chat" aria-label="Ask the Orchestrator" onClick={() => onOpenRoom('orchestrator')}>
-          <Icon name="chat" px={1.5} /><span>Ask the Orchestrator</span><Icon name="arrowRight" px={1.5} />
+        <button type="button" className="map-chat" aria-label="Ask the Boss" onClick={() => onOpenRoom('orchestrator')}>
+          <Icon name="chat" px={1.5} /><span>Ask the Boss</span><Icon name="arrowRight" px={1.5} />
         </button>
         <div className="map-zoom" role="group" aria-label="Map controls">
           <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 100} onClick={() => sceneRef.current?.zoomBy(1 / 1.3)}>−</button>

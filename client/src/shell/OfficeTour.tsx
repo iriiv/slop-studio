@@ -22,8 +22,8 @@ const steps = [
   },
   {
     targets: ['.room-label--orchestrator', '.map-chat'],
-    title: 'Meet the Orchestrator',
-    text: 'Select the gold office sign or “Ask the Orchestrator” to discuss your plan. Sending a message to Codex uses tokens.',
+    title: 'Meet the Boss',
+    text: 'Select the gold office sign or “Ask the Boss” to discuss your plan. Sending a message to Codex uses tokens.',
   },
   {
     targets: ['.room-label--dev', '.room-label--art', '.hud__team'],
