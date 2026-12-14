@@ -66,7 +66,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 Drag to pan, scroll or pinch to zoom, and select the zoom percentage to reset the view. With the map focused, use arrows, plus, minus and zero. Use the back arrow to return to the previous window or the close button to return to the office.
 
-Select the record player near the coffee bar to start **Studio radio**. Your browser connects directly to [laut.fm](https://laut.fm/) for live audio. Choose a station by name or use the previous and next buttons. The browser remembers the station and volume. Pause or close the player to disconnect. Play rejoins the live broadcast. Stations may include ads.
+Select the record player near the coffee bar to start **Studio radio**. Your browser connects directly to [laut.fm](https://laut.fm/) for live audio. Choose a preset or use the previous and next station buttons. The browser remembers the station and volume. Minimize to keep listening beside the map zoom controls. Select the station name there to expand. Pause disconnects until you rejoin the live broadcast. Stop closes the radio. Stations may include ads.
 
 ## Gallery review
 

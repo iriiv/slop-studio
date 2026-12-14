@@ -277,6 +277,3 @@
 .project-todo .done { color: #96e6cc; }
 .project-todo .next { color: var(--sticky); }
 .project-todo button:hover { color: white; transform: translateX(-3px); }
-@media (max-height: 720px) {
-  .office:has(.studio-radio) .studio-radio { left: 18px; right: auto; }
-}

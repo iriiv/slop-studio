@@ -43,7 +43,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const project = state?.projects.find((p) => p.id === projectId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
-  const [radio, setRadio] = useState(false);
+  const [radio, setRadio] = useState<'off' | 'mini' | 'open'>('off');
   const onPlayback = useCallback((active: boolean) => sceneRef.current?.setPlaying(active), []);
   const nodes = useRef(new Map<OfficeId, HTMLButtonElement>());
   const galleryLabel = useRef<HTMLButtonElement>(null);
@@ -94,7 +94,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     };
     scene.onPick = (room, person) => {
       useApp.setState({ selectedEmployeeId: person && person !== 'orchestrator' ? person : null });
-      if (room === 'radio') { setRadio(open => !open); return; }
+      if (room === 'radio') { setRadio(mode => mode === 'open' ? 'mini' : 'open'); return; }
       if (room && (!person || person === 'orchestrator')) openRoom(room);
     };
     scene.start();
@@ -194,13 +194,16 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         <button type="button" className="map-chat" aria-label="Ask the Boss" onClick={() => onOpenRoom('orchestrator')}>
           <Icon name="crown" px={2} /><span>Ask the Boss</span><Icon name="arrowRight" px={2} />
         </button>
+        <div className="radio-dock">
+          {radio !== 'off' && <Radio onPlayback={onPlayback} mini={radio === 'mini'}
+            toggle={() => setRadio(radio === 'mini' ? 'open' : 'mini')} close={() => setRadio('off')} />}
         <div className="map-zoom" role="group" aria-label="Map controls">
           <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 100} onClick={() => sceneRef.current?.zoomBy(1 / 1.3)}>−</button>
           <button type="button" className="map-reset" aria-label={zoom + '% · Reset view to 100%'} title="Reset view to 100%" onClick={() => sceneRef.current?.reset()}>{zoom}%</button>
           <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 400} onClick={() => sceneRef.current?.zoomBy(1.3)}>+</button>
         </div>
+        </div>
       </div>
-      {radio && <Radio onPlayback={onPlayback} close={() => setRadio(false)} />}
       {!blocked && selected && project && <EmployeePanel employee={selected} project={project} />}
     </div>
   );

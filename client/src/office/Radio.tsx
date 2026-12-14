@@ -20,7 +20,7 @@ function readPreference(key: string) {
   try { return localStorage.getItem('radio.' + key); } catch { return null; }
 }
 
-export function Radio({ onPlayback, close }: { onPlayback: (active: boolean) => void; close: () => void }) {
+export function Radio({ onPlayback, close, mini, toggle }: { mini: boolean; toggle: () => void; onPlayback: (active: boolean) => void; close: () => void }) {
   const [index, setIndex] = useState(() => Math.max(0, stations.findIndex(s => s.id === readPreference('station'))));
   const station = stations[index]!;
   const [volume, setVolume] = useState(() => {
@@ -83,33 +83,47 @@ export function Radio({ onPlayback, close }: { onPlayback: (active: boolean) => 
     setEnabled(true);
   }
   const silent = muted || volume === 0;
-  return <aside className="studio-radio" aria-label="Studio radio" style={{ color: station.color }}>
+  const transport = <button type="button" className="radio-play" title={enabled ? 'Pause' : status === 'Unavailable' ? 'Retry' : 'Play'}
+    aria-label={enabled ? 'Pause' : status === 'Unavailable' ? 'Retry' : 'Play'}
+    onClick={() => { setStatus(enabled ? 'Paused' : 'Connecting…'); setEnabled(!enabled); }}>
+    {enabled ? <PixelArt rows={Array(7).fill('###..###')} /> : <Icon name="play" />}
+  </button>;
+  const meter = playing && <span className="radio-meter" aria-hidden="true"><i/><i/><i/><i/><i/></span>;
+  if (mini) return <aside className="radio-mini" aria-label="Studio radio" style={{ color: station.color }}>
+    <button type="button" onClick={toggle} title={status + ' · Expand radio'} aria-expanded={false}>
+      {meter || <PixelArt rows={['..####','..#..#','..#..#','###.##','###.##']} />}
+      {station.name}
+    </button>
+    {transport}
+  </aside>;
+
+  return <aside className="studio-radio" aria-label="Studio radio" style={{ color: station.color }}
+    onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); toggle(); } }}>
     <div className="radio-dial">
       <div className="radio-deck" aria-hidden="true">
         <PixelArt rows={vinyl} px={3} colors={{ '#': '#100f24', a: '#494260', b: station.color }} />
         <i className={playing ? 'spinning' : ''} />
       </div>
       <div className="radio-info">
-        <div role="status">{status}
-          {playing && <span className="radio-meter" aria-hidden="true"><i/><i/><i/><i/><i/></span>}
-        </div>
-        <label>
-          <select aria-label="Choose station" value={index} onChange={e => tune(Number(e.target.value))}>
-            {stations.map((s, i) => <option key={s.id} value={i}>{s.name}</option>)}
-          </select>
-          <PixelArt rows={['##....##','..####..','...##...']} />
-        </label>
+        <div role="status">{status}{meter}</div>
+        <a href={'https://laut.fm/' + station.id} target="_blank" rel="noreferrer" title="Visit station on laut.fm">{station.name} ↗</a>
       </div>
-      <button aria-label="Stop and close radio" onClick={close}><Icon name="close" px={1.5} /></button>
+      <button type="button" title="Minimize" aria-label="Minimize radio" onClick={toggle}>
+        <PixelArt rows={['##....##','..####..','...##...']} />
+      </button>
+    </div>
+    <div className="radio-presets" role="group" aria-label="Choose station">
+      {['Lo-fi', 'Jazz', 'Ambient', 'Synthwave'].map((label, i) =>
+        <button type="button" key={label} aria-pressed={index === i} onClick={() => tune(i)}>{label}</button>)}
     </div>
     <div className="radio-controls">
-      <button aria-label="Previous station" onClick={() => tune(index - 1)}><PixelArt rows={skip} /></button>
-      <button className="radio-play" aria-label={enabled ? 'Pause' : status === 'Unavailable' ? 'Retry' : 'Play'}
-        onClick={() => { setStatus(enabled ? 'Paused' : 'Connecting…'); setEnabled(!enabled); }}>
-        {enabled ? <PixelArt rows={Array(8).fill('###..###')} /> : <Icon name="play" />}
+      <button title="Previous station" aria-label="Previous station" onClick={() => tune(index - 1)}><PixelArt rows={skip} /></button>
+      {transport}
+      <button title="Next station" aria-label="Next station" onClick={() => tune(index + 1)}><PixelArt rows={skip} /></button>
+      <button title="Stop and close radio" aria-label="Stop and close radio" onClick={close}>
+        <PixelArt rows={Array(6).fill('######')} />
       </button>
-      <button aria-label="Next station" onClick={() => tune(index + 1)}><PixelArt rows={skip} /></button>
-      <button aria-label={silent ? 'Unmute' : 'Mute'} onClick={() => {
+      <button title={silent ? 'Unmute' : 'Mute'} aria-label={silent ? 'Unmute' : 'Mute'} onClick={() => {
         if (!volume) setVolume(35);
         setMuted(!silent);
       }}>
@@ -121,6 +135,5 @@ export function Radio({ onPlayback, close }: { onPlayback: (active: boolean) => 
         onChange={e => { setMuted(false); setVolume(e.target.valueAsNumber); }} />
       <output>{silent ? 0 : volume}%</output>
     </div>
-    <a href={'https://laut.fm/' + station.id} target="_blank" rel="noreferrer">laut.fm ↗</a>
   </aside>;
 }
