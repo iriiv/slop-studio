@@ -14,22 +14,27 @@ export function PlanningDesk({ project, go }: { project: Project; go: (path: str
   const interview = state.interviews[project.id];
   const done = interview?.status === 'done';
   const refs = state.references.filter(r => r.projectId === project.id).length;
+  const templates = useApp(s => s.meta?.templates);
+  const required = templates?.filter(t => t.required) ?? [];
+  const approved = required.length > 0 && required.every(t => state.docs[project.id]?.[t.path]?.status === 'approved');
+  const idea = project.globalPrompt.trim();
   const office = project.workspace !== 'plan';
-  const sections: [string, string, string][] = [
-    ['reception', 'Game idea', project.globalPrompt || 'Describe what the player does.'],
-    ['references', 'References', refs ? refs + ' attached' : 'Add images or files at any time.'],
+  const sections: [string, string, string, boolean][] = [
+    ['reception', 'Game idea', idea || 'Describe what the player does.', !!idea],
+    ['references', 'References', refs + (refs === 1 ? ' file attached' : ' files attached'), refs > 0],
     ['interview', done ? 'Interview answers' : interview?.status === 'active' ? 'Resume interview' : 'Start interview',
-      done ? 'Revisit your decisions.' : 'Choose the core loop, controls, art and scope. Skip any question.'],
-    ['docs', 'Review game plan', 'Read and edit the Markdown files saved on your computer.'],
+      done ? 'Revisit your decisions.' : 'Choose the core loop, controls, art and scope. Skip any question.', done],
+    ['docs', 'Review game plan', approved ? 'All required documents approved.' : 'Read and edit the Markdown files saved on your computer.', approved],
   ];
   return <section className="planning-desk">
     <div>
       <Link to="/"><Icon name="arrowLeft" /> Projects</Link>
       <h1>{project.name}</h1>
       <p>{engineNames[project.engine]} · Saved locally</p>
-      {sections.map(([path, label, hint]) => <button key={path} onClick={() => go(path)}
-        className={path === (done ? 'docs' : 'interview') ? 'suggested' : ''}>
-        <span><strong>{label}</strong><small>{hint}</small></span><Icon name="arrowRight" />
+      {sections.map(([path, label, hint, complete]) => <button key={path} onClick={() => go(path)}
+        className={complete ? 'plan-complete' : path === (done ? 'docs' : 'interview') ? 'suggested' : ''}>
+        <span><strong>{label}</strong><small>{hint}</small></span>
+        {complete ? <Icon name="check" /> : <Icon name="arrowRight" />}
       </button>)}
       <h2>Where do you want to work?</h2>
       <button onClick={() => go('export')}><span><strong>Export plan</strong><small>Get a ZIP and instructions for another agent. No sign-in needed.</small></span><Icon name="folder" /></button>

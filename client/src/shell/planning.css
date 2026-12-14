@@ -15,3 +15,14 @@
 .planning-desk button small { display: block; color: #c5bddc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .planning-desk button.suggested, .planning-desk button:hover { color: #ffda71; background: #ffffff08; }
 .planning-desk button:disabled { opacity: .55; cursor: default; }
+.planning-desk button.plan-complete { color: #8ce5be; background: #55da9f0a; }
+.planning-desk button.plan-complete:hover { background: #55da9f17; }
+.planning-desk button > svg { flex: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .planning-desk button { transition: color 220ms ease, background-color 220ms ease; }
+  .planning-desk .plan-complete > svg { animation: plan-check 280ms ease-out; }
+  @keyframes plan-check {
+    from { opacity: 0; transform: scale(.6); }
+    70% { transform: scale(1.12); }
+  }
+}
