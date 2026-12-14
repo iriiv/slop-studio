@@ -55,12 +55,24 @@
 .hub-game { display: grid; flex: 1; min-width: 0; }
 .hub-game strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font: 600 23px/1.25 var(--font-ui); }
 .hub-open:hover strong, .hub-open b { color: var(--sticky); }
-.hub-open b { font-weight: 600; font-size: 17px; }
+.hub-open b { font-weight: 600; font-size: 17px; padding: 8px 12px; gap: 8px; }
+.hub-open:is(:hover,:focus-visible) b {
+  background: var(--sticky); color: #29203d; box-shadow: 0 3px #b87a40;
+}
+.hub-open:is(:hover,:focus-visible) b svg { transform: translateX(3px); }
+.hub-open:active b { transform: translateY(2px); box-shadow: none; }
 .hub-stage { width: 115px; color: #90e6cf; font-size: 17px; }
 .hub-open time { width: 122px; }
-.hub-project > button { justify-content: center; min-width: 86px; border-left: 1px solid var(--line); }
-.hub-project > .hub-trash { min-width: 38px; border: none; color: #c8b8d9; }
-.hub-project > .hub-trash:hover { color: #ff988c; background: #ff988c16; }
+.hub-project > button { justify-content: center; flex: 0 0 40px; height: 40px; color: #cfc4ea; }
+.hub-project > .hub-download:is(:hover,:focus-visible) { color: #90e6cf; background: #90e6cf16; }
+.hub-project > .hub-trash:is(:hover,:focus-visible) { color: #ff988c; background: #ff988c16; }
+.hub-project > button:disabled { cursor: wait; opacity: .5; }
+.hub-project > button:active:not(:disabled) svg { transform: translateY(2px); }
+@media (prefers-reduced-motion: no-preference) {
+  .hub-open b, .hub-open b svg, .hub-project > button {
+    transition: color 140ms, background-color 140ms, transform 140ms, box-shadow 140ms;
+  }
+}
 .hub-remove {
   margin: auto; width: min(440px, 92vw); padding: 24px; background: #302947;
   color: #fff5df; border: 3px solid #8773b3; box-shadow: 0 6px #161126;

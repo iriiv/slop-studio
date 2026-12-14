@@ -78,7 +78,32 @@ export default function HomeScreen() {
   </>;
 }
 
-const downloadIcon = ['...##...','...##...','...##...','.######.','..####..','...##...','........','########'];
+const downloadIcon = [
+  '.....#.....',
+  '.....#.....',
+  '.....#.....',
+  '.....#.....',
+  '..#..#..#..',
+  '...#.#.#...',
+  '....###....',
+  '#....#....#',
+  '#.........#',
+  '#.........#',
+  '.#########.',
+];
+const trashIcon = [
+  '....###....',
+  '...#...#...',
+  '###########',
+  '...........',
+  '.#.......#.',
+  '.#.#...#.#.',
+  '.#.#...#.#.',
+  '.#.#...#.#.',
+  '.#.#...#.#.',
+  '.#.......#.',
+  '..#######..',
+];
 
 function ProjectRow({ project }: { project: Project }) {
   const state = useApp(s => s.state)!;
@@ -112,13 +137,14 @@ function ProjectRow({ project }: { project: Project }) {
       <time dateTime={project.updatedAt} title={fmtWhen(project.updatedAt)}>{relWhen(project.updatedAt)}</time>
       <b>{project.workspace === 'plan' ? 'Continue plan' : 'Open office'} <Icon name="arrowRight" px={1.5} /></b>
     </Link>
-    <button type="button" disabled={busy || removing} onClick={download} aria-label={'Export ' + project.name + ' as ZIP'}
+    <button type="button" className="hub-download" disabled={busy || removing} aria-busy={busy}
+      onClick={download} aria-label={'Download ' + project.name + ' as ZIP'}
       title="Download plans, agent profiles, references, project assets and all gallery versions">
-      <PixelArt rows={downloadIcon} px={2} />{busy ? 'Saving…' : 'ZIP'}
+      <PixelArt rows={downloadIcon} px={2} />
     </button>
     <button type="button" className="hub-trash" title="Remove project" aria-label={'Remove ' + project.name + ' from Studio'}
       aria-haspopup="dialog" disabled={busy || removing} onClick={() => confirm.current?.showModal()}>
-      <Icon name="trash" />
+      <PixelArt rows={trashIcon} px={2} />
     </button>
     <dialog className="hub-remove" ref={confirm} aria-labelledby={'remove-' + project.id}>
       <h2 id={'remove-' + project.id}>Remove “{project.name}”?</h2>
