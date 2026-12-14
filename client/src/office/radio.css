@@ -19,6 +19,16 @@
 .studio-radio button { background: transparent; border: none; cursor: pointer; min-width: 26px; min-height: 28px; }
 .radio-heading button { display: grid; place-items: center; font-size: 21px; }
 .radio-links a { margin-right: auto; color: #d0c0ff; font-size: 14px; }
+.radio-volume { display: grid; place-items: center; width: 30px; height: 42px; margin-block: -5px; cursor: pointer; }
+.radio-volume span {
+  display: flex; align-items: center; position: absolute; right: 0; top: 100%;
+  width: 172px; padding: 10px 14px; background: #29243f; opacity: 0; pointer-events: none;
+}
+.radio-volume:is(:hover,:focus-within) span { opacity: 1; pointer-events: auto; }
+.radio-volume input[type=range] { accent-color: var(--sticky); cursor: pointer; }
+@media (max-height: 510px) {
+  .radio-volume span { top: auto; bottom: 0; right: 36px; height: 42px; }
+}
 .studio-radio button:hover, .radio-links a:hover { color: var(--sticky); }
 @media (max-height: 510px) {
   .studio-radio { bottom: 12px; width: min(330px, 100% - 40px); }

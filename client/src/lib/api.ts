@@ -1,4 +1,4 @@
-import type { DocTemplateInfo, IntegrationId, SkillDoc } from '@shared/types';
+import type { DocTemplateInfo, IntegrationId, Project, SkillDoc } from '@shared/types';
 
 export class ApiError extends Error {
   constructor(
@@ -51,6 +51,17 @@ export const api = {
 };
 
 export const P = (projectId: string) => `/api/projects/${projectId}`;
+
+export async function downloadProject(project: Project, withAssets = false) {
+  const res = await fetch(API_BASE + P(project.id) + '/export' + (withAssets ? '?assets=1' : ''));
+  if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Export failed. Check your project folder.');
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = project.slug + (withAssets ? '-project.zip' : '-handoff.zip');
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 
 export const referenceFileUrl = (projectId: string, refId: string) =>
   `${API_BASE}${P(projectId)}/references/${refId}/file`;

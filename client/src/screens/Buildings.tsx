@@ -27,24 +27,24 @@ function brushes(ctx: CanvasRenderingContext2D) {
 
   function cloud(x: number, y: number, size: number) {
     for (const offset of [2, 0]) {
-      const color = offset ? '#b5e2f8' : '#fffef1';
+      const color = offset ? '#6d589a' : '#9473ae';
       oval(x, y + offset - size, size + 2, size, color);
       oval(x - size - 2, y + offset - 3, 7, 3, color);
       oval(x + size + 3, y + offset - 4, 7, 4, color);
       box(x - size - 14, y + offset - 1, size * 2 + 30, 2, color);
     }
-    box(x + size + 18, y, 4, 1, '#fffef1');
+    box(x + size + 18, y, 4, 1, '#9473ae');
   }
 
   function foliage(x: number, y: number, r: number) {
     oval(x, y, r + 1, r + 1, '#264863');
-    oval(x, y, r, r, '#277471');
-    oval(x - 1, y - 2, r - 1, r - 2, '#51ae68');
-    oval(x - 1, y - Math.floor(r / 2), r - 2, Math.max(1, Math.floor(r / 2) - 1), '#91d45e');
+    oval(x, y, r, r, '#30436b');
+    oval(x - 1, y - 2, r - 1, r - 2, '#38657e');
+    oval(x - 1, y - Math.floor(r / 2), r - 2, Math.max(1, Math.floor(r / 2) - 1), '#629790');
     for (let j = 0; j < r * 2; j++) {
       const a = Math.floor(noise(x, y, j) * r * 1.6 - r * 0.8);
       const b = Math.floor(noise(x + 3, y, j) * r - r / 2);
-      box(x + a, y + b, 2, 1, b > 0 ? '#277c64' : '#cdea6c');
+      box(x + a, y + b, 2, 1, b > 0 ? '#325071' : '#88bba2');
     }
   }
 
@@ -67,33 +67,37 @@ function brushes(ctx: CanvasRenderingContext2D) {
 // The skyline stays low on the left to keep the HTML title and controls legible.
 function drawStreet(ctx: CanvasRenderingContext2D) {
   const { box, frame, oval, cloud, tree, foliage } = brushes(ctx);
-  for (let y = 0; y < 100; y++) {
-    const k = Math.floor(y / 5);
-    box(0, y, 400, 1, `rgb(${132 + 6 * k} ${208 + 2 * k} 255)`);
+  const sky = ['#231d48','#30295f','#3e3676','#52498a','#72599c','#9d68a1','#cb7898','#ef9692','#ffbb92','#ffdb9a'];
+  for (let i = 0; i < sky.length; i++) box(0, i * 10, 400, 10, sky[i]);
+  for (let i = 0; i < 100; i++) {
+    const x = Math.floor(noise(i, 4, 3) * 400);
+    const y = Math.floor(noise(i, 7, 8) * 56);
+    box(x, y, 1, 1, i % 3 ? '#e9d6ff' : '#9388ce');
+    if (i % 13 === 0) {
+      box(x - 1, y, 3, 1, cream);
+      box(x, y - 2, 1, 5, cream);
+    }
   }
-  cloud(5, 17, 7);
-  cloud(122, 10, 7);
-  cloud(174, 51, 9);
-  cloud(204, 32, 12);
-  cloud(363, 24, 8);
-  cloud(392, 45, 14);
-  for (const [x, y] of [[165, 20], [172, 17], [211, 11], [378, 33]] as const) {
-    box(x, y, 2, 1, '#4774a8'); box(x + 2, y + 1, 1, 1, '#4774a8'); box(x + 3, y, 2, 1, '#4774a8');
-  }
+  oval(196, 31, 9, 9, '#ffe7a4');
+  oval(200, 28, 8, 8, '#574b8d');
+  cloud(159, 55, 5);
+  cloud(222, 13, 4);
+  cloud(362, 42, 8);
+  cloud(396, 53, 4);
   for (let x = 0; x < 400; x += 7) {
     const h = 6 + Math.floor(noise(x, 3, 7) * (x < 145 ? 8 : 36));
-    box(x, 91 - h, 10, h, '#91c7e3');
-    box(x + 6, 91 - h, 4, h, '#7ab3db');
-    box(x + 2, 89 - h, 5, 2, '#91c7e3');
-    for (let y = 94 - h; y < 89; y += 4) box(x + 2, y, 3, 2, '#b2dff0');
+    box(x, 91 - h, 10, h, '#68548a');
+    box(x + 6, 91 - h, 4, h, '#51437a');
+    box(x + 2, 89 - h, 5, 2, '#68548a');
+    for (let y = 94 - h; y < 89; y += 4) box(x + 2, y, 3, 2, '#ffcb93');
   }
   for (let x = 0; x < 410; x += 16) {
-    oval(x, 90, 18, 5 + Math.floor(noise(x, 6, 5) * 7), '#61b7ac');
+    oval(x, 90, 18, 5 + Math.floor(noise(x, 6, 5) * 7), '#41456e');
   }
 
-  box(0, 90, 400, 26, '#aad964');
-  box(0, 99, 400, 17, '#77bc64');
-  box(0, 108, 400, 8, '#e2997d');
+  box(0, 90, 400, 26, '#575886');
+  box(0, 99, 400, 17, '#4c476b');
+  box(0, 108, 400, 8, '#41365e');
   box(0, 108, 400, 1, '#8d5962');
   box(0, 109, 400, 4, '#ffdfab');
   box(0, 113, 400, 1, '#fff1cb');
@@ -109,7 +113,7 @@ function drawStreet(ctx: CanvasRenderingContext2D) {
   for (const x of [190, 209, 362, 373, 393, 400]) foliage(x, 99, 6);
   for (let x = 0; x < 400; x += 3) {
     const y = 99 + Math.floor(noise(x, 82, 2) * 7);
-    box(x, y, 2, 1, '#559a5e');
+    box(x, y, 2, 1, '#82729a');
     if (noise(x, 2, 8) > 0.65) {
       box(x + 1, y - 3, 1, 3, '#3c9161');
       box(x, y - 4, 3, 2, x % 2 ? '#fff' : '#ff805d');
@@ -140,8 +144,8 @@ function drawOffice(ctx: CanvasRenderingContext2D) {
   frame(307, 32, 20, 12, '#bcb2dc');
   for (let i = 0; i < 4; i++) box(310, 35 + 2 * i, 11, 1, plum);
   box(215, 101, 131, 4, '#428768');
-  frame(218, 44, 122, 60, '#fcba84');
-  box(219, 45, 120, 29, '#ffdd9f');
+  frame(218, 44, 122, 60, '#ca737c');
+  box(219, 45, 120, 29, '#ffba88');
   box(316, 44, 23, 59, '#d98075');
   for (let j = 0; j < 125; j++) {
     const x = Math.floor(noise(j, 2, 9) * 115) + 219;
@@ -165,10 +169,10 @@ function drawOffice(ctx: CanvasRenderingContext2D) {
     box(x, y + 14, n * w + 1, 1, '#fff0b9');
     for (let i = 0; i < n; i++) {
       const left = x + w * i;
-      frame(left, y, w + 1, 13, '#4b73ad');
-      box(left + 1, y + 1, w - 1, 7, '#69bce5');
-      box(left + 1, y + 1, w - 1, 2, '#b0e9f9');
-      for (let j = 1; j <= 6; j++) box(left + w - j - 1, y + j, 2, 1, '#cff7fc');
+      frame(left, y, w + 1, 13, '#926089');
+      box(left + 1, y + 1, w - 1, 7, '#ffb966');
+      box(left + 1, y + 1, w - 1, 2, '#ffe590');
+      for (let j = 1; j <= 6; j++) box(left + w - j - 1, y + j, 2, 1, '#ffecb7');
       box(left + 1, y + 7, w - 1, 1, plum);
       box(left + 2, y + 10, 4, 2, ink);
     }
@@ -231,6 +235,20 @@ function drawOffice(ctx: CanvasRenderingContext2D) {
 
 export function HeroBanner() {
   const ref = useRef<HTMLCanvasElement>(null);
-  useEffect(() => { drawStreet(ref.current!.getContext('2d')!); }, []);
+  useEffect(() => {
+    const ctx = ref.current!.getContext('2d')!;
+    drawStreet(ctx);
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const { box } = brushes(ctx);
+    let step = 0;
+    const timer = window.setInterval(() => {
+      step++;
+      box(318, 4, 3, 3, step % 3 ? gold : '#fff6da');
+      for (const [x,y] of [[172,19],[244,12],[349,21],[210,42]]) {
+        box(x,y,1,1,(step + x) % 3 ? '#fee4b7' : '#9887cc');
+      }
+    }, 650);
+    return () => clearInterval(timer);
+  }, []);
   return <canvas ref={ref} width={400} height={116} className="hero-banner" aria-hidden="true" />;
 }

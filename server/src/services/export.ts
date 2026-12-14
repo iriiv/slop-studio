@@ -14,6 +14,7 @@ import type { Project } from '../../../shared/types';
 import { galleryDecisions, GALLERY_RULE } from './galleryInstructions';
 import { renderInterviewMd } from './interview';
 import { getProject } from './projects';
+import { getMedia } from './gallery';
 
 const MiB = 1024 ** 2;
 const MAX_FILES = 1500;
@@ -39,7 +40,7 @@ function include(name: string, references: Set<string>): boolean {
 }
 
 // Only inspect the project folders that Slop Studio manages. Never follow directory links.
-async function filesFor(project: Project, references: Set<string>, summaryOnly: boolean) {
+async function filesFor(project: Project, references: Set<string>, summaryOnly: boolean, withAssets: boolean) {
   const entries = new Map<string, Entry>();
   const root = project.folder;
   const stat = await fs.lstat(root).catch(() => null);
@@ -56,13 +57,14 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
       if (item.name.startsWith('.') && name !== '.agents') continue;
       if (/[:\\\x00-\x1f]|[. ]$/.test(item.name) || PRIVATE_NAME.test(item.name)) continue;
       if (item.isDirectory()) {
-        if (!prefix && !['docs', 'prompts', '.agents'].includes(name)) continue;
+        if (!prefix && !['docs', 'prompts', '.agents'].includes(name) && !(withAssets && name === 'assets')) continue;
         if (name.startsWith('.agents/') && !/^\.agents\/(?:roles|skills(?:\/slop-[\w-]+)?)$/.test(name)) continue;
         if (name.split('/').length > 20) throw new ApiError(413, 'A project folder is nested too deeply to export.');
         await walk(name + '/');
         continue;
       }
-      if (!item.isFile() || !include(name, references)) continue;
+      const asset = withAssets && /^assets\/.+\.(?:png|jpe?g|webp|gif|avif|bmp|svg|psd|aseprite|tga|exr|hdr|mp4|webm|ogg|wav|mp3|flac|m4a|glb|gltf|bin|fbx|blend|obj|mtl|stl|dae|rbxm|rbxmx|rbxl|rbxlx|ttf|otf|woff2?|json|atlas|anim)$/i.test(name);
+      if (!item.isFile() || (!asset && !include(name, references))) continue;
       if (summaryOnly && !name.endsWith('.md')) continue;
       const file = path.join(root, name);
       const info = await fs.lstat(file);
@@ -89,6 +91,20 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
     }
   }
   await walk('');
+  if (withAssets) {
+    const gallery = (store.state.gallery ?? []).filter(item => item.projectId === project.id);
+    for (const item of gallery) {
+      for (const [index, media] of item.media.entries()) {
+        const name = `gallery/${item.id}/${index + 1}-${media.filename}`;
+        const read = async () => (await getMedia(project, item.id, media.id)).buffer;
+        const size = (await read()).length;
+        total += size;
+        if (entries.size >= MAX_FILES || total > MAX_BYTES) throw new ApiError(413, LIMIT_MESSAGE);
+        entries.set(name, { name, size, read });
+      }
+    }
+    if (gallery.length) entries.set('gallery/index.json', generated('gallery/index.json', JSON.stringify(gallery, null, 2)));
+  }
   return entries;
 }
 
@@ -173,9 +189,9 @@ async function handoff(project: Project, files: Map<string, Entry>) {
   ].join('\n\n') + '\n';
 }
 
-async function prepare(project: Project, summaryOnly: boolean) {
+async function prepare(project: Project, summaryOnly: boolean, withAssets = false) {
   const refs = store.state.references.filter((r) => r.projectId === project.id);
-  const files = await filesFor(project, new Set(refs.map((r) => 'docs/references/' + r.filename)), summaryOnly);
+  const files = await filesFor(project, new Set(refs.map((r) => 'docs/references/' + r.filename)), summaryOnly, withAssets);
   // Include the review rule for older projects without rewriting the director’s local guide.
   if (!summaryOnly) {
     const guide = (await files.get('AGENTS.md')?.read())?.toString('utf8') ?? '';
@@ -240,7 +256,7 @@ export function registerExport(app: Express) {
   });
   app.get('/api/projects/:id/export', async (req, res) => {
     const project = getProject(req.params.id);
-    const { files } = await prepare(project, false);
+    const { files } = await prepare(project, false, req.query.assets === '1');
     let size = 22;
     for (const file of files.values()) size += file.size + 76 + 2 * Buffer.byteLength(file.name);
     if (files.size > MAX_FILES || size > MAX_BYTES) throw new ApiError(413, LIMIT_MESSAGE);

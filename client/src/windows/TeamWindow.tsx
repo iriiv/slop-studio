@@ -110,7 +110,7 @@ function Skills({ file, open, draft, setDraft, busy }: {
   );
 }
 
-function ProfileEditor({ project, role, members, onBack, onClose }: Page & { role: RoleDef; members: Employee[] }) {
+export function ProfileEditor({ project, role, members, onBack, onClose }: Page & { role: RoleDef; members: Employee[] }) {
   const endpoint = `${P(project.id)}/crew/${role.id}`;
   const { file, error, reload, setFile } = useCrewFile<Profile>(endpoint);
   const [edited, setEdited] = useState<string>();
@@ -159,7 +159,7 @@ function ProfileEditor({ project, role, members, onBack, onClose }: Page & { rol
               <RolePortrait id={role.id} size={48} />
               <span>{members.length ? `Shared by ${members.map((member) => member.name).join(', ')}.` : role.tagline + '.'}</span>
             </div>
-            <p className="soft">Codex uses these instructions for drafts and reviews in this project.</p>
+            <p className="soft">Codex uses these instructions for drafts and reviews in <strong>{project.name}</strong>.</p>
             <Skills file={file} open={setSkill} draft={draft} setDraft={setEdited} busy={busy} />
             {draft.length > 12000 && <p className="soft">Codex reads the first 12,000 characters of the profile.</p>}
           </aside>

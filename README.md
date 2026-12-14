@@ -56,7 +56,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 ## Use the office
 
-1. Choose **New studio**. The name, game idea and references are optional. You can change the idea later in **Reception**.
+1. Choose **New project**. The name, game idea and references are optional. You can change the idea later in **Reception**.
 2. Open **Interview** and describe the game in your own words. Each of the four rounds lets you skip questions, leave notes or delegate decisions. Select the current stage in the header to see your answers together in **Game roadmap**.
 3. Click the **Boss** in the center of the office. **Add to brief** saves your text locally. **Ask Codex** sends a message for feedback or a follow-up question. Save useful responses to the Markdown library.
 4. Click a department to hire specialists or use **Team & hiring** to adjust your team size. QA is optional. Open **Details** to see a role, its skills and its work. The map shows up to nine people per department, prioritizing working and selected agents. The department lists everyone.
@@ -66,7 +66,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 Drag to pan, scroll or pinch to zoom, and select the zoom percentage to reset the view. With the map focused, use arrows, plus, minus and zero. Use the back arrow to return to the previous window or the close button to return to the office.
 
-Select the record player near the coffee bar for **Lo-fi radio**. It connects to YouTube only when opened. If playback does not start automatically, press Play in the video. Use the minus button to keep a compact player open or close it to stop the stream.
+Select the record player near the coffee bar for **Lo-fi radio**. It connects to YouTube only when opened. If playback does not start automatically, press Play in the video. Hover over the speaker to adjust volume. Use **+** to expand the player or **Open on YouTube** to listen in a separate tab.
 
 ## Gallery review
 
@@ -82,7 +82,9 @@ Select **References** above the gallery on the office floor to see reference fil
 
 Each submission takes up to eight PNG, JPEG, WebP, GIF, MP4 or WebM files, up to 25 MiB each and 100 MiB total. Link one version to an art or development task in the backlog, in review or completed. A revision gets its own task. Preview files are saved in `.studio-gallery` inside the game folder. A future media-producing task runner should save each new preview directly under `artifacts/<taskId>/<filename>` and list its project-relative path in that run’s `result.files`.
 
-When project context is enabled, Codex can see the titles, IDs, kinds, statuses and short feedback excerpts of up to eight Gallery submissions. A linked revision takes priority. The handoff lists up to 24 recent submissions. Preview media stays local. Check the current decision in Gallery before using an exported plan.
+When project context is enabled, Codex can see the titles, IDs, kinds, statuses and short feedback excerpts of up to eight Gallery submissions. A linked revision takes priority. The handoff lists up to 24 recent submissions. The office handoff excludes Gallery preview media. Check the current decision in Gallery before using an exported plan.
+
+The **ZIP** button in the home project list includes plans, references, supported files from `assets/` and Gallery previews with their review history. Review the archive before sharing it, since it includes rejected versions and feedback.
 
 ## Agent power
 

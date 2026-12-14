@@ -5,7 +5,7 @@ import { ROADMAP, roadmapIndex } from '@shared/stages';
 import { modelRoute, type ModelRoute } from '@shared/models';
 import { areaById } from '@shared/areas';
 import type { Project } from '@shared/types';
-import { api, API_BASE, P } from '../lib/api';
+import { api, downloadProject, P } from '../lib/api';
 import { act, toast, useApp } from '../lib/store';
 import { Button, Loading, MarkdownView } from '../ui/kit';
 import { ModelBadge } from '../ui/ModelBadge';
@@ -152,16 +152,7 @@ function ExportWindow({ project, onClose }: ProjectWindow) {
   });
   const download = async () => {
     setDownloading(true);
-    await act(async () => {
-      const res = await fetch(`${API_BASE}${P(project.id)}/export`);
-      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Export failed. Check your project folder.');
-      const url = URL.createObjectURL(await res.blob());
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = project.slug + '-handoff.zip';
-      link.click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    });
+    await act(() => downloadProject(project));
     setDownloading(false);
   };
 

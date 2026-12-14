@@ -60,7 +60,7 @@ export default function NewStudioScreen() {
         ? {} : { state: { ...state, projects: [...state.projects, project] } });
       const uploaded = files.length ? await act(() => api.upload<Reference[]>(`${P(project.id)}/references`, files)) : [];
       const ready = uploaded?.length === files.length;
-      if (!ready) toast('Studio created. Add any missing files in References.', 'error');
+      if (!ready) toast('Project created. Add any missing files in References.', 'error');
       navigate(`/p/${project.id}${ready ? '' : '/references'}`);
     }
     setBusy(false);
@@ -73,7 +73,7 @@ export default function NewStudioScreen() {
       <PageHeader />
       <main className="newpage__grid">
         <form className="panel newform" onSubmit={(e) => { e.preventDefault(); void create(); }}>
-          <div className="row"><h1>New studio</h1><span className="spacer" /><span className="engine-name"><i className="tool-icon tool-icon--studio" /> Roblox</span></div>
+          <div className="row"><h1>New project</h1><span className="spacer" /><span className="engine-name"><i className="tool-icon tool-icon--studio" /> Roblox</span></div>
           <Field label="Game title">
             <span className="px px--sunken">
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Untitled game" maxLength={80} autoFocus />
@@ -117,7 +117,7 @@ export default function NewStudioScreen() {
           </details>
           <div>
             <Button variant="carpet" icon="plus" type="submit" disabled={busy || !target.trim()} className="btn--lg">
-              {busy ? 'Creating…' : 'Create studio'}
+              {busy ? 'Creating…' : 'Create project'}
             </Button>
           </div>
         </form>
@@ -129,7 +129,7 @@ export default function NewStudioScreen() {
             <li>Choose your agents and review their design drafts.</li>
             <li>Download your plan and references as a ZIP at any point.</li>
           </ol>
-          <p>Creating a studio uses no AI tokens.</p>
+          <p>Creating a project uses no AI tokens.</p>
         </aside>
       </main>
     </div>
