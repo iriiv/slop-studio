@@ -47,7 +47,7 @@
 .hub-section option { background: #30294a; }
 .hub-main button { padding: 8px; font: 600 17px var(--font-ui); border: 0; background: none; cursor: pointer; color: #d9ccff; white-space: nowrap; }
 .hub-project, .hub-dept { border-bottom: 1px solid var(--line); }
-.hub-project { gap: 16px; border-top: 1px solid var(--line); }
+.hub-project { gap: 8px; padding-inline: 14px 10px; border-top: 1px solid var(--line); }
 .hub-project + .hub-project { border-top: none; }
 .hub-project:hover, .hub-dept summary:hover, .hub-member:hover { background: #b69afd0c; }
 .hub-open { padding: 17px 0; flex: 1; min-width: 0; gap: clamp(12px,2vw,32px); flex-wrap: wrap; }
@@ -58,14 +58,27 @@
 .hub-open b { font-weight: 600; font-size: 17px; }
 .hub-stage { width: 115px; color: #90e6cf; font-size: 17px; }
 .hub-open time { width: 122px; }
-.hub-project button { justify-content: center; min-width: 86px; border-left: 1px solid var(--line); }
+.hub-project > button { justify-content: center; min-width: 86px; border-left: 1px solid var(--line); }
+.hub-project > .hub-trash { min-width: 38px; border: none; color: #c8b8d9; }
+.hub-project > .hub-trash:hover { color: #ff988c; background: #ff988c16; }
+.hub-remove {
+  margin: auto; width: min(440px, 92vw); padding: 24px; background: #302947;
+  color: #fff5df; border: 3px solid #8773b3; box-shadow: 0 6px #161126;
+  font: 500 17px/1.45 var(--font-ui); overflow-wrap: anywhere;
+}
+.hub-remove::backdrop { background: #100b23ad; }
+.hub-remove p { margin: 12px 0; color: #e0d7f7; }
+.hub-remove code { font-size: 14px; color: #bcb1d8; }
+.hub-remove div { display: flex; justify-content: flex-end; gap: 12px; margin-top: 22px; }
+.hub-remove button:last-child { background: #ff998b; color: #2b1831; box-shadow: 0 3px #ab5365; }
+.hub-remove button:last-child:hover { background: #ffb3a6; color: #2b1831; }
 .hub-directory-tools { margin: 14px 0; justify-content: space-between; flex-wrap: wrap; }
 .hub-directory-tools label { padding: 7px 12px; background: #16132a80; color: #bbacdc; }
 .hub-directory-tools label:focus-within { box-shadow: 0 2px var(--sticky); }
 .hub-directory-tools input { color: #fff8ea; background: none; border: none; font: 16px/1.45 var(--font-ui); outline: none; width: min(220px, 54vw); }
 .hub-directory-tools input::placeholder { color: var(--muted); }
 .hub-directory-tools a { font-weight: 600; color: #d9ccff; font-size: 17px; }
-.hub-dept summary { min-height: 62px; padding: 7px 12px 7px 0; list-style: none; gap: 22px; }
+.hub-dept summary { min-height: 62px; padding: 7px 14px; list-style: none; gap: 22px; }
 .hub-dept summary::-webkit-details-marker { display: none; }
 .hub-dept[open] summary > svg { transform: rotate(90deg); }
 .hub-dept summary strong { flex: 1; color: #fff5df; font-size: 20px; }

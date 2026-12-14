@@ -1,11 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ROADMAP, roadmapIndex } from '@shared/stages';
 import { engineNames } from '@shared/types';
 import { DEPARTMENTS, HIRABLE_ROLES, roleById, type RoleDef } from '@shared/roles';
 import type { Project } from '@shared/types';
 import { act, employeesOf, tasksOf, useApp } from '../lib/store';
-import { downloadProject, referenceFileUrl } from '../lib/api';
+import { api, P, downloadProject, referenceFileUrl } from '../lib/api';
 import { fmtWhen, relWhen } from '../lib/format';
 import { Icon, PixelArt } from '../ui/PixelArt';
 import { RolePortrait } from '../ui/AgentPower';
@@ -87,6 +87,15 @@ function ProjectRow({ project }: { project: Project }) {
   const stage = ROADMAP[roadmapIndex(project.stage)];
   const [missing, setMissing] = useState<string>();
   const [busy, setBusy] = useState(false);
+  const confirm = useRef<HTMLDialogElement>(null);
+  const [removing, setRemoving] = useState(false);
+  const remove = async () => {
+    if (removing) return;
+    setRemoving(true);
+    confirm.current?.close();
+    await act(() => api.del(P(project.id)), 'Project removed from Studio');
+    setRemoving(false);
+  };
   const icon = project.artwork?.icon;
   const download = async () => {
     setBusy(true);
@@ -103,10 +112,23 @@ function ProjectRow({ project }: { project: Project }) {
       <time dateTime={project.updatedAt} title={fmtWhen(project.updatedAt)}>{relWhen(project.updatedAt)}</time>
       <b>{project.workspace === 'plan' ? 'Continue plan' : 'Open office'} <Icon name="arrowRight" px={1.5} /></b>
     </Link>
-    <button type="button" disabled={busy} onClick={download} aria-label={'Export ' + project.name + ' as ZIP'}
+    <button type="button" disabled={busy || removing} onClick={download} aria-label={'Export ' + project.name + ' as ZIP'}
       title="Download plans, agent profiles, references, project assets and all gallery versions">
       <PixelArt rows={downloadIcon} px={2} />{busy ? 'Saving…' : 'ZIP'}
     </button>
+    <button type="button" className="hub-trash" title="Remove project" aria-label={'Remove ' + project.name + ' from Studio'}
+      aria-haspopup="dialog" disabled={busy || removing} onClick={() => confirm.current?.showModal()}>
+      <Icon name="trash" />
+    </button>
+    <dialog className="hub-remove" ref={confirm} aria-labelledby={'remove-' + project.id}>
+      <h2 id={'remove-' + project.id}>Remove “{project.name}”?</h2>
+      <p>This permanently removes the project, team, tasks and review history from Studio. The project folder and files stay on your computer.</p>
+      <code>{project.folder}</code>
+      <div>
+        <button type="button" onClick={() => confirm.current?.close()}>Cancel</button>
+        <button type="button" onClick={remove} disabled={removing}>Remove project</button>
+      </div>
+    </dialog>
   </div>;
 }
 
