@@ -17,7 +17,20 @@
   min-width: 0;
   min-height: min(220px, 100%);
   padding: 4px;
-  filter: drop-shadow(6px 0 0 #1c163c85);
+  filter: drop-shadow(4px 0 0 #1c163c85) drop-shadow(12px 0 18px #100c28a6);
+}
+.win:not(:has(.studio-preferences)) {
+  --putty-0: #d6d1df;
+  --putty-1: #c9c5d6;
+  --putty-2: #bab6cc;
+  --putty-3: #a59fb9;
+  --putty-4: #78718f;
+  --paper: #dedbe6;
+  --ink: #1e1933;
+  --ink-soft: #39344e;
+  --ink-faint: #443e59;
+  --carpet: #51359f;
+  --teal: #0c5a54;
 }
 .panel-stack { position: absolute; inset: 0; z-index: 34; }
 /* Keep the animation clock on the persistent stack. Only the window moves. */
@@ -153,7 +166,7 @@
   padding: 12px 16px;
   max-height: 28dvh;
   overflow: auto;
-  border-top: 2px solid #d3cdd6;
+  border-top: 2px solid var(--putty-3);
   background: var(--putty-1);
 }
 
