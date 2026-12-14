@@ -1,0 +1,42 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { runCmd } from './lib/exec';
+import { DIST_CLIENT_DIR, HOST, PORT } from './config';
+import { createApp } from './http/app';
+import { store } from './state/store';
+import { clearQueue } from './services/tasks';
+import { stopCodex } from './services/chat';
+import { primeCatalog } from './services/modelCatalog';
+
+async function main(): Promise<void> {
+  store.recoverInterrupted();
+  clearQueue();
+  await primeCatalog();
+  const app = createApp();
+  const built = fs.existsSync(path.join(DIST_CLIENT_DIR, 'index.html'));
+  const server = app.listen(PORT, HOST, () => {
+    console.log(`Slop Studio API listening at http://${HOST}:${PORT}`);
+    if (built) {
+      console.log(`Open Slop Studio at http://localhost:${PORT}`);
+      if (process.env.NO_OPEN !== '1') void runCmd(`start "" http://localhost:${PORT}`);
+    } else {
+      console.log('No client build found. For development, open http://localhost:5173');
+    }
+  });
+  let closing = false;
+  const shutdown = () => {
+    if (closing) return;
+    closing = true;
+    server.close();
+    clearQueue();
+    stopCodex();
+    void store.flush().then(() => process.exit(0));
+  };
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
+}
+
+main().catch((err: unknown) => {
+  console.error('Server failed to start.', err);
+  process.exit(1);
+});

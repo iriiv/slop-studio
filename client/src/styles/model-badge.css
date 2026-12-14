@@ -1,0 +1,42 @@
+.model-badge {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  vertical-align: middle;
+  white-space: nowrap;
+  gap: 4px;
+  font: 600 14px/1.1 var(--font-ui);
+}
+button[aria-description] .model-badge--compact { pointer-events: none; }
+/* Bare signal bars use a darker ink on paper or a highlighted map label. */
+.power, .room-label:not(.room-label--orchestrator, .is-hovered, :focus-visible, :hover) {
+  --tier-light: #82f7c3;
+  --tier-balanced: #cbb1ff;
+  --tier-smart: #ffcf6d;
+  --tier-flame: #fff29a;
+  --tier-warm: #ffb52c;
+  --tier-hot: #ff743b;
+  --tier-edge: 0 1px #1d1732;
+}
+.tier-bars {
+  --tier-lit: var(--tier-light, #126044);
+  display: inline-flex;
+  flex: none;
+  width: 19px;
+  height: 15px;
+  align-items: flex-end;
+  vertical-align: middle;
+  justify-content: center;
+  gap: 2px;
+  padding-block: 2px;
+}
+.tier-bars--balanced { --tier-lit: var(--tier-balanced, #573197); }
+.tier-bars--smart { --tier-lit: var(--tier-smart, #8c3912); }
+.tier-bars > i { width: 3px; height: 6px; background: var(--tier-lit); box-shadow: var(--tier-edge, none); }
+.tier-bars > i:nth-child(2) { height: 9px; }
+.tier-bars > i:nth-child(3) { height: 12px; }
+.tier-bars--light > i + i, .tier-bars--balanced > i:last-child { background: currentColor; opacity: .32; }
+.tier-bars--max > i {
+  background: linear-gradient(to top, var(--tier-hot, #8e2710) 0 3px, var(--tier-warm, #bc3b0b) 3px 7px, var(--tier-flame, #db6014) 7px);
+  filter: drop-shadow(0 0 3px #ff6c1a99);
+}

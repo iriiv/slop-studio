@@ -1,0 +1,368 @@
+import type { RoomId } from '@shared/roles';
+import type { Look } from '../pixel/characters';
+import { drawAmenities, foundation } from './foundation';
+import { Interior } from './art';
+import { occupants, drawPerson, drawCat, type Person, type EmployeeView } from './actors';
+import { departmentRoom, fitOffice, insideRoom, labelLayout, office, roomIds, type OfficeId, type Pt, type Room } from './map';
+
+interface SceneSnapshot {
+  employees: EmployeeView[];
+  orchestrator: { look: Look; hasAdvice: boolean };
+  lines: Record<string, string>;
+  pendingReviews?: number;
+}
+
+type Target = { room: OfficeId; person?: Person } | { room: 'kitchen' | 'gallery'; person?: never };
+
+export interface OverlayPos extends Pt {
+  id: OfficeId;
+  active: boolean;
+}
+
+type Gesture = { start: Pt; at: Pt; moved: boolean };
+const clamp = (v: number, n: number) => Math.max(-n, Math.min(n, v));
+
+export class OfficeScene {
+  private readonly ctx: CanvasRenderingContext2D;
+  private readonly art = new Map(roomIds.map((id) => [id, new Interior(id)]));
+  private readonly staff = new Map<OfficeId, EmployeeView[]>();
+  private readonly people = new Map<OfficeId, Person[]>();
+  private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  private readonly pointers = new Map<number, Pt>();
+  private gesture: Gesture | null = null;
+  private cursor: Pt | null = null;
+  private hoveredLabel: OfficeId | 'gallery' | null = null;
+  private selected: string | null = null;
+  private readonly layout = office;
+  private floor?: HTMLCanvasElement;
+  private w = 1;
+  private h = 1;
+  private dpr = 1;
+  private fit = 1;
+  private center: Pt = { x: 0, y: 0 };
+  private zoom = 1;
+  private initialZoom = 1;
+  private camera: Pt = { x: 0, y: 0 };
+  private priorView?: { zoom: number; camera: Pt };
+  private paused?: { room: OfficeId; at: number };
+  private lastFrame = -Infinity;
+  private raf = 0;
+  private lastTooltip = '';
+  private dirty = true;
+  private hasAdvice = false;
+  private pendingReviews = 0;
+  private lines: Record<string, string> = {};
+
+  onPick: (room: RoomId | null, employee?: string) => void = () => {};
+  onOverlays: (positions: OverlayPos[], zoom: number, layout: ReturnType<typeof labelLayout>) => void = () => {};
+  onGalleryLabel?: (x: number, y: number, active: boolean) => void;
+  onTooltip: (pos: Pt | null, name?: string, line?: string) => void = () => {};
+
+  constructor(private readonly canvas: HTMLCanvasElement) {
+    this.ctx = canvas.getContext('2d')!;
+    canvas.addEventListener('pointerdown', this.down);
+    canvas.addEventListener('pointermove', this.move);
+    canvas.addEventListener('pointerup', this.up);
+    canvas.addEventListener('pointerleave', this.leave);
+    canvas.addEventListener('pointercancel', this.cancel);
+    canvas.parentElement!.addEventListener('wheel', this.wheel, { passive: false });
+    canvas.addEventListener('keydown', this.keydown);
+    this.reduced.addEventListener('change', this.invalidate);
+  }
+
+  destroy() {
+    cancelAnimationFrame(this.raf);
+    const c = this.canvas;
+    c.removeEventListener('pointerdown', this.down);
+    c.removeEventListener('pointermove', this.move);
+    c.removeEventListener('pointerup', this.up);
+    c.removeEventListener('pointerleave', this.leave);
+    c.removeEventListener('pointercancel', this.cancel);
+    c.parentElement?.removeEventListener('wheel', this.wheel);
+    c.removeEventListener('keydown', this.keydown);
+    this.reduced.removeEventListener('change', this.invalidate);
+  }
+
+  sync(data: SceneSnapshot) {
+    this.staff.clear();
+    this.staff.set('orchestrator', [{
+      id: 'orchestrator', name: 'Orchestrator', room: 'orchestrator',
+      status: 'idle', look: data.orchestrator.look, hiredAt: '',
+    }]);
+    this.lines = data.lines;
+    this.hasAdvice = data.orchestrator.hasAdvice;
+    this.pendingReviews = data.pendingReviews ?? 0;
+    for (const person of data.employees) {
+      const id = departmentRoom(person.room);
+      const team = this.staff.get(id) ?? [];
+      team.push(person);
+      this.staff.set(id, team);
+    }
+    this.invalidate();
+  }
+
+  select(id: string | null) {
+    this.selected = id;
+    if (!id && this.priorView) {
+      this.zoom = this.priorView.zoom;
+      this.camera = this.priorView.camera;
+      this.priorView = undefined;
+      this.bound();
+    } else if (id) {
+      this.priorView ??= { zoom: this.zoom, camera: { ...this.camera } };
+      const room = this.layout.rooms.find((r) => this.staff.get(r.id)?.some((p) => p.id === id));
+      if (room) {
+        this.zoom = Math.max(this.zoom, Math.min(3, this.w / (340 * this.fit)));
+        this.camera = { x: -room.x * this.scale - Math.min(150, this.w / 6), y: -(room.y + 32) * this.scale };
+        this.bound();
+      }
+    }
+    this.invalidate();
+  }
+
+  private get scale() { return this.fit * this.zoom; }
+  private get origin(): Pt { return { x: this.center.x + this.camera.x, y: this.center.y + this.camera.y }; }
+
+  resize(width: number, height: number, dpr: number, toolbarHeight: number) {
+    this.w = Math.max(1, width);
+    this.h = Math.max(1, height);
+    this.dpr = dpr;
+    this.canvas.width = Math.round(this.w * dpr);
+    this.canvas.height = Math.round(this.h * dpr);
+    const { center, fit, initialZoom } = fitOffice(this.w, this.h, toolbarHeight);
+    if (this.zoom === this.initialZoom && !this.camera.x && !this.camera.y) this.zoom = initialZoom;
+    this.initialZoom = initialZoom;
+    this.center = center;
+    this.fit = fit;
+    this.floor ??= foundation();
+    this.bound();
+    this.invalidate();
+  }
+
+  private bound() {
+    const { width, height } = this.layout;
+    this.camera.x = clamp(this.camera.x, Math.max(60, width * this.scale / 2 - this.w / 5));
+    this.camera.y = clamp(this.camera.y, Math.max(60, height * this.scale / 2 - this.h / 6));
+  }
+
+  reset() {
+    this.camera = { x: 0, y: 0 };
+    this.zoom = 1;
+    this.invalidate();
+  }
+
+  zoomBy(factor: number, anchor = this.center) {
+    const next = Math.min(4, Math.max(1, this.zoom * factor));
+    const ratio = 1 - next / this.zoom;
+    this.camera.x += (anchor.x - this.origin.x) * ratio;
+    this.camera.y += (anchor.y - this.origin.y) * ratio;
+    this.zoom = next;
+    if (next === 1) this.reset();
+    this.bound();
+    this.invalidate();
+  }
+
+  hover(id: OfficeId | 'gallery' | null) {
+    this.hoveredLabel = id;
+    this.cursor = null;
+    this.invalidate();
+  }
+
+  private point(e: MouseEvent) {
+    const rect = this.canvas.getBoundingClientRect();
+    return { x: e.clientX - rect.left, y: e.clientY - rect.top };
+  }
+
+  private hit(at: Pt): Target | null {
+    const mx = (at.x - this.origin.x) / this.scale;
+    const my = (at.y - this.origin.y) / this.scale;
+    const cafe = this.layout.cafe;
+    if (Math.abs(mx - cafe.x + 2) <= 24 && Math.abs(my - cafe.y + 11) <= 22) {
+      return { room: 'kitchen' };
+    }
+    const gallery = this.layout.gallery;
+    const gx = mx - gallery.x, gy = my - gallery.y;
+    if (Math.abs(gx) <= 60 && gy >= Math.abs(gx) / 2 - 36 && gy <= 61 - Math.abs(gx) / 2) {
+      return { room: 'gallery' };
+    }
+    for (const room of this.layout.rooms) {
+      const x = mx - room.x, y = my - room.y;
+      if (!insideRoom(x, y)) continue;
+      const team = this.people.get(room.id) ?? [];
+      const person = team.findLast((p) => Math.abs(x - p.x) <= 9 && y - p.y <= 4 && y - p.y >= (p.id === 'orchestrator' ? -30 : -23));
+      return { room: room.id, person };
+    }
+    return null;
+  }
+
+  private down = (e: PointerEvent) => {
+    if (e.button !== 0) return;
+    const at = this.point(e);
+    this.canvas.setPointerCapture(e.pointerId);
+    this.pointers.set(e.pointerId, at);
+    this.gesture = { start: at, at: { ...this.camera }, moved: this.pointers.size > 1 };
+    this.hoveredLabel = null;
+    this.invalidate();
+  };
+
+  private move = (e: PointerEvent) => {
+    const at = this.point(e);
+    this.cursor = at;
+    const drag = this.gesture;
+    const prev = this.pointers.get(e.pointerId);
+    if (drag && prev) {
+      this.pointers.set(e.pointerId, at);
+      if (this.pointers.size === 2) {
+        const other = [...this.pointers.values()].find((pt) => pt !== at)!;
+        const oldDist = Math.hypot(prev.x - other.x, prev.y - other.y);
+        const newDist = Math.hypot(at.x - other.x, at.y - other.y);
+        if (oldDist > 1) this.zoomBy(newDist / oldDist, { x: (at.x + other.x) / 2, y: (at.y + other.y) / 2 });
+      } else {
+        const dx = at.x - drag.start.x, dy = at.y - drag.start.y;
+        if (drag.moved || Math.hypot(dx, dy) > 5) {
+          drag.moved = true;
+          this.camera = { x: drag.at.x + dx, y: drag.at.y + dy };
+          this.bound();
+        }
+      }
+    }
+    this.invalidate();
+  };
+
+  private up = (e: PointerEvent) => {
+    const drag = this.gesture;
+    const at = this.point(e);
+    this.cancel(e);
+    if (!drag || drag.moved || Math.hypot(at.x - drag.start.x, at.y - drag.start.y) > 5) return;
+    const target = this.hit(at);
+    this.cursor = null;
+    this.onPick(target?.room ?? null, target?.person?.id);
+  };
+
+  private cancel = (e: PointerEvent) => {
+    this.pointers.delete(e.pointerId);
+    const remaining = this.pointers.values().next().value;
+    this.gesture = remaining ? { start: remaining, at: { ...this.camera }, moved: true } : null;
+    this.invalidate();
+  };
+
+  private leave = () => { this.cursor = null; this.invalidate(); };
+
+  private wheel = (e: WheelEvent) => {
+    if (e.target instanceof Element && e.target.closest('.emp')) return;
+    e.preventDefault();
+    const step = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? this.h : 1;
+    this.zoomBy(Math.exp(-clamp(e.deltaY * step * (e.ctrlKey ? .008 : .0025), .45)), this.point(e));
+  };
+
+  private keydown = (e: KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    switch (e.key) {
+      case '+': case '=': this.zoomBy(1.3); break;
+      case '-': this.zoomBy(1 / 1.3); break;
+      case '0': case 'Home': this.reset(); break;
+      case 'ArrowLeft': this.camera.x += 50; break;
+      case 'ArrowRight': this.camera.x -= 50; break;
+      case 'ArrowUp': this.camera.y += 50; break;
+      case 'ArrowDown': this.camera.y -= 50; break;
+      default: return;
+    }
+    e.preventDefault();
+    this.bound();
+    this.invalidate();
+  };
+
+  start() { this.raf = requestAnimationFrame(this.frame); }
+  private invalidate = () => { this.dirty = true; };
+  private frame = (now: number) => {
+    this.raf = requestAnimationFrame(this.frame);
+    if (!this.dirty && this.canvas.closest('[inert]')) return;
+    if (!this.dirty && (this.reduced.matches || now - this.lastFrame < 65)) return;
+    this.lastFrame = now;
+    this.dirty = false;
+    this.render(this.reduced.matches ? 0 : now / 1000);
+  };
+
+  private drawTeam(room: Room, t: number, target: Target | null) {
+    const c = this.ctx;
+    for (const p of this.people.get(room.id) ?? []) {
+      const active = target?.person === p || p.id === this.selected;
+      drawPerson(c, p, t, active);
+      if (p.id === 'orchestrator' && !active && this.hasAdvice) {
+        const y = p.y - 39 - Math.round(Math.sin(t * 3));
+        c.fillStyle = '#312038';
+        c.fillRect(p.x - 5, y - 5, 11, 11);
+        c.fillRect(p.x - 1, y + 6, 3, 2);
+        c.fillStyle = '#ffda66';
+        c.fillRect(p.x - 4, y - 4, 9, 9);
+        c.fillStyle = '#513047';
+        c.fillRect(p.x, y - 3, 1, 4);
+        c.fillRect(p.x, y + 2, 1, 1);
+      }
+    }
+  }
+
+  private render(t: number) {
+    const { ctx: c, dpr, scale, origin } = this;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    c.imageSmoothingEnabled = false;
+    for (const room of this.layout.rooms) {
+      const team = this.staff.get(room.id) ?? [];
+      const now = this.paused?.room === room.id ? this.paused.at : t;
+      this.people.set(room.id, occupants(team, now, this.selected));
+    }
+    const hover = this.cursor && !this.gesture?.moved ? this.hit(this.cursor) : null;
+    // Pause the hovered department so a walking employee stays under the pointer until the click.
+    if (hover?.room === 'kitchen' || hover?.room === 'gallery' || !hover?.person) this.paused = undefined;
+    else if (this.paused?.room !== hover.room) this.paused = { room: hover.room, at: t };
+    const activeId = this.hoveredLabel ?? hover?.room;
+    const cursor = this.gesture?.moved ? 'grabbing' : hover ? 'pointer' : 'grab';
+    if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
+    c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(origin.x * dpr), Math.round(origin.y * dpr));
+    if (this.floor) c.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2);
+    drawAmenities(c, t, activeId === 'kitchen', activeId === 'gallery', this.pendingReviews > 0);
+    const lounge = this.layout.lounge;
+    c.save();
+    c.translate(lounge.x, lounge.y);
+    const nearCat = this.cursor && Math.abs((this.cursor.x - origin.x) / scale - lounge.x) < 26
+      && Math.abs((this.cursor.y - origin.y) / scale - lounge.y - 60) < 18;
+    drawCat(c, t, Boolean(nearCat));
+    c.restore();
+    const overlays: OverlayPos[] = [];
+    const signs = labelLayout(scale);
+    for (const room of this.layout.rooms) {
+      const active = activeId === room.id;
+      const x = origin.x + room.x * scale;
+      const y = origin.y + room.y * scale;
+      overlays.push({ id: room.id, x, y: y - signs.rise * scale, active });
+      if (x + 90 * scale < 0 || x - 90 * scale > this.w || y + 99 * scale < 0 || y - 50 * scale > this.h) continue;
+      c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(x * dpr), Math.round(y * dpr));
+      this.art.get(room.id)!.paint(c, t, active);
+      this.drawTeam(room, t, hover);
+    }
+    this.onOverlays(overlays, this.zoom, signs);
+    const gallery = this.layout.gallery;
+    this.onGalleryLabel?.(origin.x + gallery.x * scale, origin.y + (gallery.y - 34) * scale, activeId === 'gallery');
+    if (hover?.room === 'kitchen') {
+      const { x, y } = this.layout.cafe;
+      this.onTooltip({ x: origin.x + x * scale, y: origin.y + (y - 42) * scale }, 'Coffee break', 'Meet the creator');
+      this.lastTooltip = 'kitchen';
+    } else if (hover?.room === 'gallery') {
+      const { x, y } = this.layout.gallery;
+      const count = this.pendingReviews;
+      const line = count ? count + (count === 1 ? ' item' : ' items') + ' awaiting review' : 'Browse project work';
+      this.onTooltip({ x: origin.x + x * scale, y: origin.y + (y - 56) * scale }, 'References', line);
+      this.lastTooltip = 'gallery';
+    } else if (hover?.person) {
+      const pos = overlays.find((p) => p.id === hover.room)!;
+      const p = hover.person;
+      const line = p.id === 'orchestrator' ? 'Open chat' : this.lines[p.id] || (p.status === 'working' ? 'Working' : p.status === 'idle' ? 'View profile' : 'Check task log');
+      this.onTooltip({ x: pos.x + p.x * scale, y: pos.y + (p.y + signs.rise - 33) * scale }, p.name, line);
+      this.lastTooltip = p.id;
+    } else if (this.lastTooltip) {
+      this.onTooltip(null);
+      this.lastTooltip = '';
+    }
+  }
+}

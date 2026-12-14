@@ -1,0 +1,25 @@
+.gallery.studio-drawer { width: min(100vw, max(460px, 50vw)); font: 16px/1.4 var(--font-ui); }
+.gallery header > svg { color: #d8caff; --icon-a: #fec759; --icon-b: #8bdcc4; }
+.gallery-frame { min-height: 100%; }
+.gallery header button {
+  display: grid; place-items: center; border: 0; color: #fff3dd;
+  cursor: pointer; background: #483c6a; width: 34px; height: 34px;
+}
+.gallery header button:hover { background: var(--carpet); }
+.gallery-inner { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; padding: clamp(14px,2vw,26px); overflow-wrap: anywhere; }
+.gallery-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(150px,100%),1fr)); gap: 15px; }
+.gallery-grid > div { min-width: 0; display: grid; gap: 8px; align-content: start; }
+.gallery-grid button:first-child, .gallery-link, .gallery-file {
+  appearance: none; cursor: pointer; background: var(--paper); border: 2px solid var(--ink);
+  text-align: left; padding: 0; color: var(--ink); box-shadow: 2px 3px #c7bbcb; min-width: 0;
+}
+.gallery-grid button:first-child:hover, .gallery-file:hover, .gallery-link:hover { border-color: var(--carpet); color: var(--carpet); }
+.gallery-grid button img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; image-rendering: auto; }
+.gallery-grid button span { display: block; padding: 6px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gallery-view { background: var(--ink); color: white; padding: 12px; display: grid; justify-items: center; gap: 10px; }
+.gallery-view img { max-width: 100%; max-height: 52dvh; object-fit: contain; image-rendering: auto; }
+.gallery-file, .gallery-link b { display: flex; gap: 10px; align-items: center; padding: 10px; font-size: 16px; }
+.gallery-file small, .gallery-link b svg:last-child { margin-left: auto; flex-shrink: 0; }
+.gallery-link small { display: block; padding: 0 10px 10px; color: var(--ink-soft); }
+.gallery-link > span { display: flex; background: #dfd8eb; gap: 2px; }
+.gallery-link img { min-width: 0; width: 25%; flex: 1; height: 96px; object-fit: cover; image-rendering: auto; }

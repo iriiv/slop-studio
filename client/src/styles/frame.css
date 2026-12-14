@@ -1,0 +1,117 @@
+/*
+  Пиксельная рамка без скруглений: фон элемента — цвет обводки, четыре тени-полосы
+  продолжают обводку на 2px в стороны и срезают углы ступенькой, а ::before рисует
+  заливку с рельефом. Контент лежит поверх благодаря isolate + z-index: -1.
+*/
+.px {
+  --px-t: 1px;
+  --px-fill: var(--putty-1);
+  --px-bevel: none;
+  position: relative;
+  isolation: isolate;
+  background: var(--ink);
+  box-shadow:
+    var(--px-t, 2px) 0 0 var(--ink),
+    calc(var(--px-t, 2px) * -1) 0 0 var(--ink),
+    0 var(--px-t, 2px) 0 var(--ink),
+    0 calc(var(--px-t, 2px) * -1) 0 var(--ink);
+}
+
+.px::before {
+  content: '';
+  position: absolute;
+  inset: var(--px-t, 2px);
+  z-index: -1;
+  background: var(--px-fill, var(--putty-1));
+  box-shadow: var(--px-bevel, none);
+}
+
+/* Толстая рамка окон */
+.px--thick {
+  --px-t: 2px;
+  --px-fill: var(--putty-2);
+  --px-bevel:
+    inset 2px 2px 0 var(--putty-0),
+    inset -2px -2px 0 var(--putty-3);
+}
+
+/* Рельеф «выпукло» */
+.px--raised {
+  --px-fill: var(--putty-1);
+  --px-bevel:
+    inset 1px 1px 0 var(--putty-0),
+    inset -1px -1px 0 var(--putty-3);
+}
+
+/* Рельеф «вдавлено»: поля ввода */
+.px--sunken {
+  --px-fill: var(--paper);
+  --px-bevel:
+    inset 1px 1px 0 var(--putty-3),
+    inset -1px -1px 0 var(--putty-0);
+}
+
+.px--carpet {
+  --px-fill: var(--carpet);
+  --px-bevel:
+    inset 1px 1px 0 var(--carpet-light),
+    inset -1px -1px 0 var(--carpet-dark);
+}
+
+.px--sticky {
+  --px-fill: var(--sticky);
+  --px-bevel:
+    inset 1px 1px 0 #fff3a0,
+    inset -1px -1px 0 var(--sticky-dark);
+}
+
+.px--flat {
+  --px-fill: var(--putty-1);
+  --px-bevel: none;
+}
+
+.px--carpet-flat {
+  --px-fill: var(--carpet);
+  --px-bevel: none;
+}
+
+.px--ink-flat {
+  --px-fill: var(--ink);
+  --px-bevel: none;
+}
+
+/* Цветные варианты задают только заливку и тень рельефа */
+.px--teal {
+  --px-fill: var(--teal);
+  --px-bevel:
+    inset 1px 1px 0 #3fb3ab,
+    inset -1px -1px 0 var(--teal-dark);
+}
+
+.px--red {
+  --px-fill: var(--red);
+  --px-bevel:
+    inset 1px 1px 0 #e57368,
+    inset -1px -1px 0 var(--red-dark);
+}
+
+.px--amber {
+  --px-fill: var(--amber);
+  --px-bevel:
+    inset 1px 1px 0 #f2b85e,
+    inset -1px -1px 0 var(--amber-dark);
+}
+
+.px--phosphor {
+  --px-fill: var(--phosphor);
+  --px-bevel:
+    inset 1px 1px 0 #55c783,
+    inset -1px -1px 0 var(--phosphor-dark);
+}
+
+.px--paper {
+  --px-fill: var(--paper);
+  --px-bevel:
+    inset 1px 1px 0 #fff,
+    inset -1px -1px 0 var(--putty-3);
+}

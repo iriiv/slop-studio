@@ -1,0 +1,15 @@
+.store-art { display: grid; grid-template-columns: minmax(0,.9fr) minmax(0,1.1fr); gap: 18px; min-height: 100%; grid-template-rows: auto 1fr; }
+.store-formats { display: flex; grid-column: 1/-1; gap: 8px; }
+.store-formats button { cursor: pointer; flex: 1; font-weight: 700; color: var(--ink); padding: 9px 6px; background: var(--paper); border: 2px solid var(--ink); }
+.store-formats button[aria-pressed=true] { background: var(--carpet); color: white; }
+.store-formats small { font-weight: 400; margin-left: 4px; white-space: nowrap; }
+.store-prompt, .store-selected { display: grid; align-content: start; gap: 13px; padding: 18px; background: var(--paper); border: 2px solid var(--ink); overflow-wrap: anywhere; }
+.store-selected { align-content: center; text-align: center; background: #e1dbf1; }
+.store-selected img { display: block; width: 100%; max-height: 44dvh; object-fit: contain; image-rendering: auto; }
+.store-prompt .input { font-size: 16px; }
+@media (max-width: 780px) {
+  .store-art { grid-template-columns: minmax(0,1fr); grid-template-rows: auto; }
+  .store-formats button { font-size: 15px; padding: 8px 2px; }
+  .store-formats small { display: block; font-size: 12px; margin: 0; }
+  .store-selected, .store-prompt { padding: 13px; }
+}

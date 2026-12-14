@@ -1,0 +1,53 @@
+/* Two hand-drawn numerals with matching advances across Pixelify's weight range. */
+@font-face {
+  font-family: 'Studio Digits';
+  src: url('./studio-digits.woff2') format('woff2');
+  font-weight: 400 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0032, U+0035;
+}
+
+:root {
+  /* Пластик рабочей станции 90-х */
+  --putty-0: #f6f2e7;
+  --putty-1: #f6f2e9;
+  --putty-2: #ede9e2;
+  --putty-3: #dad5d3;
+  --putty-4: #a89f87;
+
+  --ink: #282440;
+  --ink-soft: #554f67;
+  --ink-faint: #60596d;
+
+  /* Ковровый синий: шапки окон и главные кнопки */
+  --carpet: #6847c6;
+  --carpet-dark: #412a88;
+  --carpet-light: #997ef0;
+
+  --teal: #14746b;
+  --teal-dark: #136760;
+  --phosphor: #19825b;
+  --phosphor-dark: #1f7d42;
+  --amber: #e0952b;
+  --amber-dark: #a8681a;
+  --red: #cf4a3d;
+  --red-dark: #9a332a;
+  --violet: #6a55b8;
+  --wood: #b57b46;
+
+  --sticky: #ffe395;
+  --sticky-dark: #dcaf52;
+  --paper: #fffef9;
+
+  --font-display: 'Press Start 2P', 'Courier New', monospace;
+  --font-ui: 'Studio Digits', 'Pixelify Sans Variable', 'Pixelify Sans', system-ui, sans-serif;
+  --font-doc: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+
+  --hud-h: 52px;
+  --panel-motion: 185ms cubic-bezier(.2, .75, .25, 1);
+  --lift-w: 92px;
+  --ticker-h: 34px;
+
+  color-scheme: light;
+}

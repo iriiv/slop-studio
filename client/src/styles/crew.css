@@ -1,0 +1,200 @@
+.crew, .crew-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  align-content: start;
+  font-size: 17px;
+  line-height: 1.35;
+}
+.crew h3, .crew-details h3, .crew-skills h3 { font-size: 20px; }
+.crew .teamgrid {
+  gap: 8px;
+  padding: 4px;
+  margin: 4px -4px -4px;
+}
+.crew .member {
+  gap: 8px;
+  padding: 6px 8px;
+  min-width: 0;
+  border: 0;
+}
+.crew .member__text { overflow-wrap: anywhere; }
+.crew-models, .crew-models > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+.crew-models {
+  padding: 10px 12px;
+  gap: 8px 24px;
+  background: #e1d9f2;
+  box-shadow: inset 3px 0 var(--carpet);
+}
+.crew-models a { margin-left: auto; color: var(--carpet-dark); }
+.crew { container: crew / inline-size; }
+.crew-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.crew-tools h3 { margin-right: auto; white-space: nowrap; }
+.crew-tools > .px {
+  display: flex;
+  align-items: center;
+  height: 38px;
+  min-width: 0;
+  width: 176px;
+  font-size: 16px;
+}
+.crew-tools .input { min-width: 0; height: 100%; font-size: 16px; padding-block: 0; }
+.crew-tools .search svg { flex: none; }
+
+.crew-list { display: grid; gap: 18px; }
+.crew-department h4 {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 17px;
+  line-height: 1.3;
+  margin-bottom: 7px;
+  color: var(--ink);
+}
+.crew-department h4 i { width: 10px; height: 10px; box-shadow: inset 0 -2px #0002; }
+.crew-department h4::after { content: ''; flex: 1; border-top: 2px dotted #c4becc; }
+.crew-department ul { list-style: none; margin: 0; padding: 0; background: var(--paper); }
+.crew-role {
+  position: relative;
+  display: grid;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 14px;
+  padding: 9px 13px;
+  overflow-wrap: normal;
+}
+.crew-role + .crew-role { border-top: 1px solid var(--putty-3); }
+.crew-role:hover, .crew-role:focus-within { background: #f4efff; }
+.crew-summary strong { font-size: 18px; }
+.crew-summary p { font-size: 16px; }
+.crew-role small { color: var(--teal); font-weight: 600; font-size: 15px; white-space: nowrap; }
+.crew-buttons {
+  grid-column: 4;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  white-space: nowrap;
+}
+.crew-buttons .btn { z-index: 1; min-width: 80px; min-height: 32px; }
+.crew-identity { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.crew-identity img { flex: none; }
+.crew-identity strong { font-size: 19px; }
+.crew-identity .soft { font-size: 16px; }
+.crew-link {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  padding: 2px;
+  background: none;
+  color: var(--carpet-dark);
+  font-size: 16px;
+  line-height: 1.3;
+  font-weight: 600;
+  cursor: pointer;
+}
+.crew-link:hover, .crew-link:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+.crew-role .crew-link::after { position: absolute; content: ''; inset: 0; }
+
+.crew-details { overflow-wrap: anywhere; }
+.crew-details .crew-identity {
+  padding-bottom: 12px;
+  border-bottom: 2px solid var(--putty-3);
+}
+.crew-details h3 { margin-bottom: 5px; }
+.crew-details ul { margin: 0; padding-left: 20px; display: grid; gap: 4px; }
+.crew-details li::marker { color: var(--carpet); }
+.crew-editor {
+  display: grid;
+  height: 100%;
+  grid-template-columns: clamp(270px, 25vw, 370px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  gap: 20px;
+  font-size: 16px;
+  line-height: 1.35;
+}
+.crew-editor > * { min-width: 0; min-height: 0; grid-template-columns: minmax(0, 1fr); }
+.crew-editor > aside {
+  align-content: start;
+  padding: 2px 14px 4px 0;
+  border-right: 2px solid var(--putty-3);
+  overflow-y: auto;
+}
+.crew-file {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 12px;
+}
+.crew-file .row { justify-content: space-between; }
+.crew-file .px--sunken { min-height: 0; }
+.crew-editor code, .crew-reader { overflow-wrap: anywhere; }
+.crew-editor textarea {
+  display: block;
+  height: 100%;
+  padding: 15px 18px;
+  font: 16px/1.6 Consolas, monospace;
+  resize: none;
+}
+.win--full .win__foot .btn { min-height: 36px; min-width: 118px; }
+.crew-skills { display: grid; }
+.crew-skills h3 { margin-bottom: 5px; }
+.crew-skills__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  border-top: 1px solid var(--putty-3);
+}
+.crew-skills__row label { display: flex; flex: 1; gap: 8px; align-items: center; cursor: pointer; padding: 4px 0; }
+.crew-skills__row input { width: 16px; height: 16px; margin: 0; accent-color: var(--teal); }
+.crew-reader { max-width: 96ch; margin-inline: auto; }
+.crew-reader > code { display: block; color: var(--ink-soft); margin-bottom: 14px; }
+
+@media (max-width: 780px) {
+  .crew-editor {
+    height: auto;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    gap: 16px;
+  }
+  .crew-editor > aside { overflow: visible; padding: 0; border: 0; }
+  .crew-file { grid-row: 1; grid-template-rows: auto max(300px, 58dvh); }
+  .win--full .win__foot .btn { min-width: 0; padding-inline: 7px; }
+}
+@container crew (max-width: 735px) {
+  .crew-tools h3 { order: -2; }
+  .crew-tools .btn { order: -1; }
+  .crew-tools > label.px { flex: 1 1 calc(50% - 6px); }
+  .crew-tools:has(label) h3 { min-width: calc(100% - 190px); }
+}
+@container crew (max-width: 560px) {
+  .crew-tools h3 { font-size: 18px; }
+  .crew-tools > .btn { width: auto; }
+  .crew-tools .search { padding-left: 6px; }
+  .crew-tools .input { padding-left: 5px; }
+  .crew-role { grid-template-columns: 36px minmax(0, 1fr) auto; padding: 10px 8px; column-gap: 9px; }
+  .crew-role img { width: 36px; height: 36px; }
+  .crew-summary strong { font-size: 17px; }
+  .crew-summary p { font-size: 15px; }
+  .crew-buttons { grid-column: 3; grid-row: 1 / span 2; flex-direction: column-reverse; gap: 6px; }
+  .crew-role small { grid-column: 2; }
+  .crew-buttons .btn { min-width: 70px; padding: 7px; }
+}
+@container crew (max-width: 335px) {
+  .crew-tools > label.px { flex-basis: 100%; }
+  .crew-tools:has(label) h3 { min-width: 0; }
+}

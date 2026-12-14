@@ -1,0 +1,485 @@
+import { content, templateByPath } from '../content/loader';
+import { ApiError } from '../lib/errors';
+import { newId, now } from '../lib/ids';
+import { store } from '../state/store';
+import { taskRoute, TIER_LABELS, type ModelRoute } from '../../../shared/models';
+import { POWER_LEVELS } from '../../../shared/power';
+import { roleById, rolesTaking } from '../../../shared/roles';
+import type { ActivityKind, Employee, GalleryItem, Project, Task, TaskKind } from '../../../shared/types';
+import { galleryItem, prepareTaskReview, reviewForTask, type GalleryDecision } from './gallery';
+import { assertDocPath, docRecord, touch } from './projects';
+
+const FINISHED: Task['status'][] = ['done', 'failed', 'cancelled'];
+const LOG_LIMIT = 300;
+
+export function tasksOf(projectId: string): Task[] {
+  return store.state.tasks.filter((t) => t.projectId === projectId);
+}
+
+export function getTask(projectId: string, taskId: string | undefined): Task {
+  const task = store.state.tasks.find((t) => t.projectId === projectId && t.id === taskId);
+  if (!task) throw new ApiError(404, 'Task not found in this project.');
+  return task;
+}
+
+function log(task: Task, kind: ActivityKind, text: string): void {
+  store.mutate(() => {
+    task.log.push({ id: newId(), ts: now(), kind, text });
+    if (task.log.length > LOG_LIMIT) task.log.splice(0, task.log.length - LOG_LIMIT);
+  });
+}
+
+export interface TaskInput {
+  title: string;
+  description: string;
+  kind: TaskKind;
+  docPath?: string | null;
+  createdBy: 'plan' | 'user';
+  assigneeId?: string | null;
+}
+
+function validateDocument(project: Project, task: Pick<TaskInput, 'kind' | 'docPath'>): void {
+  if (task.kind !== 'doc' && task.kind !== 'review') return;
+  if (!task.docPath) throw new ApiError(400, 'Choose a document for this task.');
+  assertDocPath(project, task.docPath);
+  if (task.kind === 'doc' && !templateByPath(task.docPath)) {
+    throw new ApiError(400, 'Choose a document from the studio templates.');
+  }
+  if (store.state.docs[project.id]?.[task.docPath]?.status === 'approved') {
+    throw new ApiError(409, 'Remove approval before running this task.');
+  }
+}
+
+export function createTask(project: Project, input: TaskInput): Task {
+  validateDocument(project, input);
+  if (input.assigneeId && !findEmployee(project.id, input.assigneeId)) {
+    throw new ApiError(404, 'Team member not found in this project.');
+  }
+  const task: Task = {
+    id: newId(),
+    projectId: project.id,
+    title: input.title.trim().slice(0, 120),
+    description: input.description.trim(),
+    kind: input.kind,
+    status: 'backlog',
+    assigneeId: input.assigneeId || null,
+    docPath: input.docPath ?? null,
+    createdBy: input.createdBy,
+    createdAt: now(),
+    startedAt: null,
+    finishedAt: null,
+    summary: null,
+    files: [],
+    log: [],
+  };
+  store.mutate(() => {
+    store.state.tasks.push(task);
+    touch(project);
+  });
+  return task;
+}
+
+function findEmployee(projectId: string, employeeId: string | null | undefined): Employee | undefined {
+  if (!employeeId) return undefined;
+  return store.state.employees.find((e) => e.id === employeeId && e.projectId === projectId);
+}
+
+/** Prefer available team members, then minimize assigned work. */
+export function pickAssignee(project: Project, roleIds: string[]): Employee | null {
+  const employees = store.state.employees.filter(
+    (e) => e.projectId === project.id && roleIds.includes(e.roleId),
+  );
+  const busy = new Set<string>();
+  const load = new Map<string, number>();
+  for (const task of tasksOf(project.id)) {
+    if (!task.assigneeId) continue;
+    load.set(task.assigneeId, (load.get(task.assigneeId) ?? 0) + 1);
+    if (!FINISHED.includes(task.status)) busy.add(task.assigneeId);
+  }
+  const free = employees.filter((e) => !busy.has(e.id));
+  const pool = free.length ? free : employees;
+  return (
+    [...pool].sort(
+      (a, b) =>
+        (load.get(a.id) ?? 0) - (load.get(b.id) ?? 0) || a.hiredAt.localeCompare(b.hiredAt),
+    )[0] ?? null
+  );
+}
+
+export function assignTask(project: Project, task: Task, employeeId: string | null): void {
+  if (reviewForTask(task)) throw new ApiError(409, 'This task already has a gallery submission.');
+  if (task.status === 'running' || task.status === 'queued') {
+    throw new ApiError(409, 'Stop the task before assigning it to someone else.');
+  }
+  if (employeeId && !findEmployee(project.id, employeeId)) throw new ApiError(404, 'Team member not found in this project.');
+  store.mutate(() => {
+    task.assigneeId = employeeId;
+    touch(project);
+  });
+}
+
+/** Decisions are final for one version. A revision is a new, unstarted assignment. */
+export function decideGalleryItem(project: Project, itemId: string, decision: GalleryDecision): GalleryItem {
+  const item = galleryItem(project, itemId);
+  if (item.status !== 'pending') throw new ApiError(409, 'This version has already been reviewed.');
+  const source = item.taskId ? getTask(project.id, item.taskId) : undefined;
+  const feedback = decision.feedback?.trim();
+  let revision: Task | undefined;
+  if (decision.status === 'changes') {
+    if (!feedback) throw new ApiError(400, 'Describe the changes you want.');
+    const kind = source?.kind === 'dev' ? 'dev' : 'art';
+    const assignee = findEmployee(project.id, item.assigneeId ?? source?.assigneeId)
+      ?? pickAssignee(project, rolesTaking(kind).filter(r => r.department === kind).map(r => r.id));
+    revision = createTask(project, {
+      kind, assigneeId: assignee?.id, createdBy: 'user', title: 'Revise ' + item.title,
+      description: [
+        `Revise the ${item.kind} “${item.title}” (Gallery ID ${item.id}).`,
+        item.description.slice(0, 1500),
+        'Requested changes\n' + feedback,
+        'Submit a new preview for approval before adding this version to the game.',
+      ].filter(Boolean).join('\n\n'),
+    });
+  }
+  return store.mutate(() => {
+    item.status = decision.status;
+    item.feedback = feedback || undefined;
+    item.revisionTaskId = revision?.id ?? null;
+    item.reviewedAt = now();
+    if (source) {
+      source.status = decision.status === 'approved' ? 'done' : 'cancelled';
+      source.finishedAt = item.reviewedAt;
+      const text = revision ? 'Changes requested. A revision is in the backlog.' :
+        decision.status === 'approved' ? 'Gallery preview approved.' : 'Gallery preview rejected.';
+      source.log.push({ id: newId(), ts: item.reviewedAt, kind: 'status', text });
+    }
+    touch(project);
+    return item;
+  });
+}
+
+/** Match document tasks by owner and all other tasks by kind. */
+export function roleIdsForTask(task: Pick<Task, 'kind' | 'docPath'>): string[] {
+  if (task.kind === 'doc' && task.docPath) {
+    const owner = templateByPath(task.docPath)?.ownerRoleId;
+    return owner ? [owner] : [];
+  }
+  return rolesTaking(task.kind).map((r) => r.id);
+}
+
+/** Assign open tasks to newly hired team members. */
+export function autoAssignOpenTasks(project: Project): void {
+  for (const task of tasksOf(project.id)) {
+    if (task.status !== 'backlog' || task.assigneeId) continue;
+    const assignee = pickAssignee(project, roleIdsForTask(task));
+    if (assignee) assignTask(project, task, assignee.id);
+  }
+}
+
+export interface CollectResult {
+  created: Task[];
+  missingRoles: string[];
+}
+
+/** Create draft tasks for untouched templates. */
+export function collectDocTasks(project: Project): CollectResult {
+  const created: Task[] = [];
+  const missing = new Set<string>();
+  const existing = tasksOf(project.id);
+  for (const template of content.templates) {
+    const record = store.state.docs[project.id]?.[template.path];
+    if (record && record.status !== 'empty') continue;
+    const already = existing.some(
+      (t) => t.kind === 'doc' && t.docPath === template.path && t.status !== 'cancelled',
+    );
+    if (already) continue;
+    const task = createTask(project, {
+      title: `Draft ${template.title}`,
+      description: `${template.summary}\n\nComplete ${template.path} using interview.md and the project references.`,
+      kind: 'doc',
+      docPath: template.path,
+      createdBy: 'plan',
+    });
+    const assignee = pickAssignee(project, [template.ownerRoleId]);
+    if (assignee) assignTask(project, task, assignee.id);
+    else missing.add(roleById(template.ownerRoleId)?.title ?? template.ownerRoleId);
+    created.push(task);
+  }
+  return { created, missingRoles: [...missing] };
+}
+
+export function requestReview(project: Project, docPath: string, useCodex = false): Task {
+  if (useCodex) requireCodex();
+  validateDocument(project, { kind: 'review', docPath });
+  const existing = tasksOf(project.id).find(
+    (t) => t.kind === 'review' && t.docPath === docPath && !FINISHED.includes(t.status),
+  );
+  if (existing) return runTask(project, existing, useCodex);
+  if (!pickAssignee(project, roleIdsForTask({ kind: 'review', docPath }))) {
+    throw new ApiError(409, 'Hire a code reviewer or security reviewer in Team first.', {
+      missingRoles: ['code-reviewer', 'security-reviewer'],
+    });
+  }
+  const title = templateByPath(docPath)?.title ?? docPath;
+  const task = createTask(project, {
+    title: `Review ${title}`,
+    description: `Check ${docPath} for missing details and compare it with interview.md. Save review notes in docs/reviews/.`,
+    kind: 'review',
+    docPath,
+    createdBy: 'plan',
+  });
+  const assignee = pickAssignee(project, roleIdsForTask(task));
+  if (assignee) assignTask(project, task, assignee.id);
+  return runTask(project, task, useCodex);
+}
+
+// Task queue
+
+export interface TaskResult {
+  status: 'review' | 'done' | 'failed';
+  summary: string;
+  files: string[];
+}
+
+export interface TaskContext {
+  project: Project;
+  task: Task;
+  employee: Employee;
+  roleName: string;
+}
+
+export type Emit = (kind: ActivityKind, text: string) => void;
+
+/** The active backend executes tasks on behalf of team members. */
+export interface AgentBackend {
+  id: string;
+  title: string;
+  run(ctx: TaskContext, emit: Emit, signal: AbortSignal): Promise<TaskResult>;
+}
+
+let backend: AgentBackend | null = null;
+let codex: AgentBackend | null = null;
+
+export function setAgentBackend(next: AgentBackend, optionalCodex: AgentBackend | null = null): void {
+  backend = next;
+  codex = optionalCodex;
+}
+
+export function currentBackend(): AgentBackend | null {
+  return backend;
+}
+
+const queue: string[] = [];
+const running = new Map<string, { controller: AbortController; projectId: string }>();
+const MAX_RUNNING = 6;
+
+export function requireCodex(): void {
+  if (!store.state.settings.codexEnabled) throw new ApiError(403, 'Enable Codex in Settings first.');
+}
+
+/** Prevent previously requested work from starting after a director opts out. */
+export function cancelQueuedCodex(): void {
+  for (const task of store.state.tasks) {
+    if (task.mode === 'codex' && task.status === 'queued') cancelTask(task);
+  }
+}
+
+type RunPreview = Pick<ModelRoute, 'model' | 'tier'>;
+
+/** Check a proposed assignment against the current team, runner and server-side routing without queuing it. */
+export function checkTaskRun(
+  project: Project, task: Pick<TaskInput, 'kind' | 'docPath' | 'assigneeId'>, useCodex: boolean, preview?: RunPreview,
+) {
+  if (useCodex) requireCodex();
+  validateDocument(project, task);
+  const employee = findEmployee(project.id, task.assigneeId);
+  if (!employee) throw new ApiError(409, 'Assign this task to a team member first.');
+  if (employee.status === 'error') throw new ApiError(409, `${employee.name} is recovering from an error. Try again shortly.`);
+  if (!(useCodex ? codex : backend)) throw new ApiError(503, 'The requested task runner is unavailable.');
+  const route = useCodex ? taskRoute(store.state.settings, project, task, employee.roleId) : undefined;
+  if (route && preview && (route.model !== preview.model || route.tier !== preview.tier)) {
+    throw new ApiError(409, 'The Codex model changed. Review the current model before starting work.');
+  }
+  return { employee, route };
+}
+
+export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview): Task {
+  if (reviewForTask(task)) throw new ApiError(409, 'This task has a gallery submission. Start a new task for a new version.');
+  const mode = useCodex ? 'codex' : 'demo';
+  if (task.status === 'running' || task.status === 'queued') {
+    if (useCodex) requireCodex();
+    if (task.mode !== mode) throw new ApiError(409, 'Stop the current task before switching modes.');
+    return task;
+  }
+  // Keep the selection the director saw when starting the run, even if the task has to wait.
+  const { route } = checkTaskRun(project, task, useCodex, preview);
+  store.mutate(() => {
+    task.mode = mode;
+    task.modelRoute = route;
+    task.status = 'queued';
+    task.startedAt = null;
+    task.finishedAt = null;
+    task.summary = null;
+    task.files = [];
+    task.log = [];
+    touch(project);
+  });
+  queue.push(task.id);
+  pump();
+  return task;
+}
+
+export function pump(): void {
+  if (!queue.length || running.size >= MAX_RUNNING) return;
+  // Recount against current settings so a change also covers tasks already in flight.
+  // Projects without a preset compete for one shared pool, as before.
+  const defaults = { free: store.state.settings.maxConcurrentTasks };
+  const custom = new Map<string, { free: number }>();
+  for (const project of store.state.projects) {
+    const level = project.powerLevel === undefined ? undefined : POWER_LEVELS[project.powerLevel];
+    if (level) custom.set(project.id, { free: level.parallel });
+  }
+  const pool = (projectId: string) => custom.get(projectId) ?? defaults;
+  for (const { projectId } of running.values()) pool(projectId).free--;
+  while (running.size < MAX_RUNNING && queue.length > 0) {
+    // A document batch may assign several tasks to the same specialist.
+    // Let another specialist run while those tasks wait their turn.
+    const index = queue.findIndex((id) => {
+      const task = store.state.tasks.find((t) => t.id === id);
+      if (!task || task.status !== 'queued') return true;
+      if (pool(task.projectId).free <= 0) return false;
+      const assignee = findEmployee(task.projectId, task.assigneeId);
+      return !assignee || assignee.status === 'idle';
+    });
+    if (index < 0) return;
+    const taskId = queue.splice(index, 1)[0]!;
+    const task = store.state.tasks.find((t) => t.id === taskId);
+    if (!task || task.status !== 'queued') continue;
+    const controller = new AbortController();
+    pool(task.projectId).free--;
+    running.set(taskId, { controller, projectId: task.projectId });
+    execute(task, controller.signal)
+      .catch((err: unknown) => console.error('Task execution failed.', err))
+      .finally(() => {
+        running.delete(taskId);
+        pump();
+      });
+  }
+}
+
+async function execute(task: Task, signal: AbortSignal): Promise<void> {
+  const project = store.state.projects.find((p) => p.id === task.projectId);
+  const employee = findEmployee(task.projectId, task.assigneeId);
+  if (!project || !employee) {
+    store.mutate(() => {
+      task.status = 'cancelled';
+      task.finishedAt = now();
+    });
+    return;
+  }
+  store.mutate(() => {
+    task.status = 'running';
+    task.startedAt = now();
+    employee.status = 'working';
+    employee.taskId = task.id;
+  });
+  const emit: Emit = (kind, text) => log(task, kind, text);
+  const finish = (status: Task['status'], summary: string, files: string[] = [], item?: GalleryItem) => {
+    store.mutate(() => {
+      if (item) (store.state.gallery ??= []).push(item);
+      task.status = item ? 'review' : status;
+      task.finishedAt = now();
+      task.summary = summary;
+      task.files = files;
+      employee.taskId = null;
+      employee.status = status === 'failed' ? 'error' : 'idle';
+      if (status === 'failed') {
+        employee.stats.failed += 1;
+        scheduleIdle(employee);
+      } else if (status !== 'cancelled') {
+        employee.stats.done += 1;
+      }
+      touch(project);
+    });
+  };
+  const agent = task.mode === 'codex' ? codex : backend;
+  if (!agent) return finish('failed', 'No task runner is available.');
+  try {
+    if (task.mode === 'codex' && task.modelRoute) {
+      const { tier, model, tokenMax } = task.modelRoute;
+      emit('status', `Codex · ${TIER_LABELS[tier]} · ${model || 'CLI default'}${tokenMax ? ' · Token Max' : ''}`);
+    }
+    const result = await agent.run(
+      { project, task, employee, roleName: roleById(employee.roleId)?.title ?? employee.roleId },
+      emit,
+      signal,
+    );
+    const item = (task.kind === 'art' || task.kind === 'dev') && result.status !== 'failed'
+      ? await prepareTaskReview(project, task, employee.roleId, result.files, signal) : undefined;
+    signal.throwIfAborted();
+    if (item) emit('status', 'Waiting for gallery review.');
+    finish(result.status, result.summary, result.files, item);
+  } catch (err) {
+    if (signal.aborted) finish('cancelled', 'Task canceled.');
+    else {
+      const message = err instanceof Error ? err.message : String(err);
+      log(task, 'error', `Task failed. ${message}`);
+      finish('failed', `Task failed. ${message}`);
+    }
+  }
+}
+
+/** Resume queued work after a short error cooldown. */
+function scheduleIdle(employee: Employee): void {
+  setTimeout(() => {
+    if (employee.status === 'error') {
+      store.mutate(() => void (employee.status = 'idle'));
+      pump();
+    }
+  }, 8000);
+}
+
+export function cancelTask(task: Task): void {
+  if (task.status !== 'queued') {
+    running.get(task.id)?.controller.abort();
+    return;
+  }
+  store.mutate(() => {
+    task.status = 'cancelled';
+    task.finishedAt = now();
+    const index = queue.indexOf(task.id);
+    if (index >= 0) queue.splice(index, 1);
+  });
+}
+
+export function removeTask(project: Project, task: Task): void {
+  if (reviewForTask(task)?.status === 'pending') throw new ApiError(409, 'Review the gallery submission before deleting this task.');
+  if (task.status === 'running' || task.status === 'queued') {
+    throw new ApiError(409, 'Stop the task before deleting it.');
+  }
+  store.mutate(() => {
+    store.state.tasks = store.state.tasks.filter((t) => t.id !== task.id);
+    touch(project);
+  });
+}
+
+/** A review may finish after the director already approved the document. */
+export function markDocStatus(
+  project: Project,
+  docPath: string,
+  status: 'draft' | 'review',
+  reviewPath: string | null = null,
+): void {
+  const record = docRecord(project, docPath);
+  store.mutate(() => {
+    if (record.status !== 'approved') record.status = status;
+    record.reviewPath = reviewPath;
+    record.updatedAt = now();
+    touch(project);
+  });
+}
+
+/** Discard pending work on restart. */
+export function clearQueue(): void {
+  queue.length = 0;
+  for (const { controller } of running.values()) controller.abort();
+}

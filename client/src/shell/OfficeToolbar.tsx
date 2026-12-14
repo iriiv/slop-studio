@@ -1,0 +1,44 @@
+import { useState } from 'react';
+import { modelRoute, type ModelGroup } from '@shared/models';
+import { OfficeTour } from './OfficeTour';
+import type { Project } from '@shared/types';
+import { useApp } from '../lib/store';
+import { modelDescription } from '../ui/ModelBadge';
+import './toolbar.css';
+
+const buttons: { path: string; label: string; group?: ModelGroup }[] = [
+  { path: 'reception', label: 'Reception' },
+  { path: 'interview', label: 'Interview', group: 'interview' },
+  { path: 'docs', label: 'Documents' },
+  { path: 'team/content', label: 'Writing', group: 'content' },
+  { path: 'tasks', label: 'Tasks' },
+  { path: 'references', label: 'References' },
+  { path: 'server', label: 'Tools' },
+  { path: 'tour', label: 'Tutorial' },
+];
+
+export function OfficeToolbar({ project, go }: { project: Project; go: (path: string) => void }) {
+  const [tour, setTour] = useState(false);
+  const settings = useApp(s => s.state!.settings);
+  const running = useApp(s => s.state!.tasks.filter(t => t.projectId === project.id &&
+    (t.status === 'queued' || t.status === 'running')).length);
+  return (
+    <>
+      <nav className="office-dock" aria-label="Studio shortcuts">
+        {buttons.map(({ path, label, group }) => {
+          const model = settings.codexEnabled && group ? modelDescription(modelRoute(settings, project, group)) : undefined;
+          const count = path === 'tasks' && running > 0 ? running : null;
+          const hint = count ? count + ' tasks queued or running' : model;
+          return (
+            <button type="button" key={path} onClick={() => path === 'tour' ? setTour(true) : go(path)}
+              aria-label={label} aria-description={hint} title={hint}
+              aria-haspopup={path === 'tour' || path === 'references' ? 'dialog' : undefined}>
+              {label}{count && <sup>{count}</sup>}
+            </button>
+          );
+        })}
+      </nav>
+      {tour && <OfficeTour onClose={() => setTour(false)} />}
+    </>
+  );
+}

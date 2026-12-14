@@ -1,0 +1,507 @@
+import { useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { taskRoute } from '@shared/models';
+import { roleById } from '@shared/roles';
+import type { Project, Reference, Task, TaskKind } from '@shared/types';
+import { P, api, referenceFileUrl } from '../lib/api';
+import { act, employeesOf, referencesOf, tasksOf, toast, useApp } from '../lib/store';
+import { EMPLOYEE_STATUS_LABEL, fmtWhen, relWhen, TASK_COLUMNS, TASK_KIND_LABEL, TASK_STATUS_LABEL } from '../lib/format';
+import { Badge, Button, MarkdownView, Portrait, taskTone } from '../ui/kit';
+import { Icon } from '../ui/PixelArt';
+import { Window } from '../ui/Window';
+import { ModelBadge } from '../ui/ModelBadge';
+import { TeamRunWindow } from './TeamRunWindow';
+import { ReferencesDrawer, refName } from './References';
+import '../styles/task-references.css';
+
+const KINDS = (Object.keys(TASK_KIND_LABEL) as TaskKind[]).filter((k) => k !== 'doc' && k !== 'review');
+const referencePath = (image: Reference) => 'docs/references/' + image.filename;
+
+// Keep the paths in the portable task description, so exports include them too.
+function referenceBlock(images: Reference[]) {
+  return images.length ? '**Image references**\n\n' + images.map((image) => '    ' + referencePath(image)).join('\n') : '';
+}
+
+function TaskImages({ project, images, onRemove }: {
+  project: Project;
+  images: Reference[];
+  onRemove?: (id: string) => void;
+}) {
+  const [preview, setPreview] = useState<string>();
+  return (
+    <ul className="task-images" aria-label="Attached images">
+      {images.map((image) => (
+        <li key={image.id}>
+          <button type="button" className="task-image" onClick={() => setPreview(image.id)}
+            title={image.caption || refName(image)} aria-label={'View ' + refName(image)}>
+            <img src={referenceFileUrl(project.id, image.id)} loading="lazy" alt="" />
+            <span>{refName(image)}</span>
+          </button>
+          {onRemove && (
+            <button type="button" className="task-detach" aria-label={'Remove ' + refName(image) + ' from task'}
+              title="Remove from task" onClick={() => onRemove(image.id)}>
+              <Icon name="close" px={1.5} />
+            </button>
+          )}
+        </li>
+      ))}
+      {preview && <ReferencesDrawer project={project} initialId={preview} onClose={() => setPreview(undefined)} />}
+    </ul>
+  );
+}
+
+export function RunMode({ codex, onChange, disabled }: {
+  codex: boolean;
+  onChange: (value: boolean) => void;
+  disabled: boolean;
+}) {
+  const enabled = useApp((s) => s.state?.settings.codexEnabled);
+  if (!enabled) return null;
+  return (
+    <>
+      <label className="row" style={{ gap: 6 }}>
+        <input type="checkbox" checked={codex} disabled={disabled} onChange={(event) => onChange(event.target.checked)} />
+        Use Codex once
+      </label>
+      {codex && (
+        <p className="soft" role="status" style={{ width: '100%', fontSize: 16 }}>
+          Uses tokens. Codex receives the task, game brief, interview, team, profile, skills and any linked document or image notes.
+        </p>
+      )}
+    </>
+  );
+}
+
+export function TasksWindow({ project, onClose }: { project: Project; onClose: () => void }) {
+  const state = useApp((s) => s.state)!;
+  const navigate = useNavigate();
+  const tasks = tasksOf(state, project.id).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const team = employeesOf(state, project.id);
+  const location = useLocation();
+  const [openId, setOpenId] = useState<string | null>(() => location.state?.openTask ?? null);
+  const [creating, setCreating] = useState(false);
+  const [hideCancelled, setHideCancelled] = useState(true);
+
+  const visible = tasks.filter((t) => !hideCancelled || t.status !== 'cancelled');
+  const open = tasks.find((t) => t.id === openId) ?? null;
+  const failed = visible.filter((t) => t.status === 'failed' || t.status === 'cancelled');
+  const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const working = team.filter((e) => e.status === 'working').length;
+  const [advancing, setAdvancing] = useState(false);
+  const [params] = useSearchParams();
+  if (params.get('run') === 'team') return <TeamRunWindow project={project} onClose={onClose} />;
+  const advance = async (skipQA = false) => {
+    if (advancing) return;
+    setAdvancing(true);
+    const result = await act(() => api.post<Project>(`${P(project.id)}/stage`, { skipQA }));
+    setAdvancing(false);
+    if (result?.stage === 'qa') navigate(`/p/${project.id}/team/qa`);
+    if (result?.stage === 'release') navigate(`/p/${project.id}/roadmap`);
+  };
+
+  return (
+    <Window
+      title="Tasks"
+      icon="checklist"
+      onClose={open ? () => setOpenId(null) : onClose}
+      size="wide"
+      footer={
+        <>
+          <span className="soft">
+            {doneCount} of {tasks.length} complete
+            {working ? ` · ${working} working` : ''}
+          </span>
+          <span className="spacer" />
+          {project.stage === 'development' && <>
+            <span>Ready for testing?</span>
+            <Button size="sm" disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>
+            <Button size="sm" variant="carpet" disabled={advancing} onClick={() => void advance()}>Choose testers</Button>
+          </>}
+          {project.stage === 'qa' && <Button variant="carpet" disabled={advancing} onClick={() => void advance()}>Prepare release</Button>}
+          {project.stage === 'release' && <Button variant="carpet" icon="image" onClick={() => navigate(`/p/${project.id}/artwork`)}>Create store art</Button>}
+        </>
+      }
+    >
+      <div className="task-board">
+        <div className="task-board__actions">
+          <button type="button" className={`chip px ${hideCancelled ? 'is-on' : ''}`} onClick={() => setHideCancelled(!hideCancelled)} aria-pressed={hideCancelled}>
+            Hide canceled
+          </button>
+          <Button size="sm" icon="team" onClick={() => navigate('?run=team')} disabled={creating}>Run team</Button>
+          <Button size="sm" variant="carpet" icon="plus" onClick={() => setCreating(true)} disabled={creating}>
+            New task
+          </Button>
+        </div>
+
+        {creating && <NewTaskForm project={project} onDone={() => setCreating(false)} />}
+
+        {tasks.length === 0 ? !creating && (
+          <div className="empty px px--paper">
+            <Icon name="checklist" px={3} />
+            <h3>No tasks yet</h3>
+            <p className="soft">
+              {project.stage === 'preproduction'
+                ? 'Choose “Draft documents” in Docs to create a task for each template.'
+                : 'Choose “New task” to give your team its first assignment.'}
+            </p>
+            {project.stage === 'preproduction' && (
+              <Button icon="folder" onClick={() => navigate(`/p/${project.id}/docs`)}>
+                Open Docs
+              </Button>
+            )}
+          </div>
+        ) : (
+          <div className="kanban">
+            {TASK_COLUMNS.map((column) => (
+              <div key={column.id} className="kanban__col">
+                <div className="kanban__title">
+                  {column.title}
+                  <span>{visible.filter((t) => column.statuses.includes(t.status)).length}</span>
+                </div>
+                {visible
+                  .filter((t) => column.statuses.includes(t.status))
+                  .map((task) => <TaskCard key={task.id} task={task} onOpen={() => setOpenId(task.id)} />)}
+                {column.id === 'done' && failed.length > 0 && (
+                  <>
+                    <div className="kanban__title">{hideCancelled ? 'Failed' : 'Failed or canceled'}</div>
+                    {failed.map((task) => <TaskCard key={task.id} task={task} onOpen={() => setOpenId(task.id)} />)}
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {open && <TaskModal key={open.id} project={project} task={open} onClose={() => setOpenId(null)} />}
+    </Window>
+  );
+}
+
+function Assignee({ task }: { task: Task }) {
+  const employee = useApp((s) => (s.state ? s.state.employees.find((e) => e.id === task.assigneeId) : undefined));
+  if (!employee) return <span className="muted">Unassigned</span>;
+  return (
+    <span className="row" style={{ gap: 6, fontSize: 15 }}>
+      <Portrait employee={employee} size={22} />
+      <span>
+        {employee.name} · {roleById(employee.roleId)?.title}
+      </span>
+    </span>
+  );
+}
+
+function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
+  return (
+    <button type="button" className={`taskcard px px--flat ${task.status === 'running' ? 'is-running' : ''}`} onClick={onOpen}>
+      <span className="row" style={{ justifyContent: 'space-between' }}>
+        <Badge tone={task.kind === 'doc' ? 'info' : 'flat'}>{TASK_KIND_LABEL[task.kind]}</Badge>
+        {task.mode === 'codex' && <Badge tone="sticky">Codex {task.modelRoute && <ModelBadge compact route={task.modelRoute} />}</Badge>}
+        <Badge tone={taskTone(task.status)}>{TASK_STATUS_LABEL[task.status]}</Badge>
+      </span>
+      <span className="taskcard__title">{task.title}</span>
+      <Assignee task={task} />
+      {task.summary && (
+        <span className="soft" style={{ fontSize: 15 }}>
+          {task.summary}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function TaskModal({ project, task, onClose }: { project: Project; task: Task; onClose: () => void }) {
+  const state = useApp((s) => s.state)!;
+  const navigate = useNavigate();
+  const team = employeesOf(state, project.id);
+  const base = `${P(project.id)}/tasks/${task.id}`;
+  const running = task.status === 'running' || task.status === 'queued';
+  const preview = state.gallery?.find(item => item.projectId === project.id && item.taskId === task.id);
+  const previous = state.gallery?.find(item => item.projectId === project.id && item.revisionTaskId === task.id);
+  const canSubmit = (task.kind === 'art' || task.kind === 'dev') && ['backlog', 'review', 'done'].includes(task.status);
+  const openPreview = (id: string) => navigate(`/p/${project.id}/gallery?item=${id}`);
+  const approved = task.docPath && state.docs[project.id]?.[task.docPath]?.status === 'approved';
+  const next = taskRoute(state.settings, project, task, team.find(e => e.id === task.assigneeId)?.roleId);
+  const [optedIn, setUseCodex] = useState(false);
+  const useCodex = state.settings.codexEnabled && optedIn;
+  const images = referencesOf(state, project.id)
+    .filter((image) => image.kind === 'image' && task.description.includes(referencePath(image)));
+  const block = referenceBlock(images);
+  const details = block && task.description.endsWith(block)
+    ? task.description.slice(0, -block.length).trimEnd() : task.description;
+  const [gallery, setGallery] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const run = async () => {
+    const status = task.docPath && state.docs[project.id]?.[task.docPath]?.status;
+    if (task.kind === 'doc' && status !== 'empty' && !window.confirm('Replace this document with a new draft?')) return;
+    setBusy(true);
+    await act(() => api.post(`${base}/run`, useCodex ? { useCodex, model: next.model, tier: next.tier } : { useCodex }), useCodex ? 'Codex task queued' : 'Demo task queued');
+    setUseCodex(false);
+    setBusy(false);
+  };
+
+  return (
+    <Window
+      title={task.title}
+      icon={task.kind === 'review' ? 'search' : 'checklist'}
+      onClose={onClose}
+      size="narrow"
+      footer={
+        <>
+          <span className="spacer" />
+          <Button size="sm" icon="trash" onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
+            Delete
+          </Button>
+          {preview ? (
+            <Button size="sm" variant="carpet" icon="image" onClick={() => openPreview(preview.id)}>
+              {preview.status === 'pending' ? 'Review preview' : 'View decision'}
+            </Button>
+          ) : running ? (
+            <Button size="sm" icon="stop" onClick={() => void act(() => api.post(`${base}/cancel`), 'Task canceled')}>
+              Cancel task
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              variant="teal"
+              icon="play"
+              onClick={run}
+              disabled={Boolean(approved) || !task.assigneeId || busy}
+              title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
+            >
+              {useCodex ? 'Run with Codex' : 'Run demo'}
+            </Button>
+          )}
+        </>
+      }
+    >
+      <div className="stack">
+        <div className="row">
+          <Badge tone={taskTone(task.status)}>{TASK_STATUS_LABEL[task.status]}</Badge>
+          <Badge tone="info">{TASK_KIND_LABEL[task.kind]}</Badge>
+          {task.mode && <Badge tone={task.mode === 'codex' ? 'sticky' : 'flat'}>{task.mode === 'codex' ? 'Codex' : 'Demo'}</Badge>}
+          {task.modelRoute && <span className="row run-preview">
+            {running ? 'Running on' : 'Last run'} <ModelBadge route={task.modelRoute} />{task.modelRoute.model || 'Codex default'}
+          </span>}
+          <span className="soft" style={{ fontSize: 16 }}>
+            Created {relWhen(task.createdAt)}
+          </span>
+        </div>
+        <label className="field">
+          <span className="field__label">Assignee</span>
+          <span className="px px--sunken">
+            <select
+              className="input"
+              value={task.assigneeId ?? ''}
+              disabled={running || busy || Boolean(preview)}
+              onChange={(event) => {
+                setUseCodex(false);
+                void act(() => api.patch(base, { assigneeId: event.target.value || null }), 'Assignment updated');
+              }}
+            >
+              <option value="">Unassigned</option>
+              {team.map((employee) => (
+                <option key={employee.id} value={employee.id} disabled={employee.status !== 'idle' && employee.id !== task.assigneeId}>
+                  {employee.name} · {roleById(employee.roleId)?.title} · {EMPLOYEE_STATUS_LABEL[employee.status]}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        {state.settings.codexEnabled && !running && !approved && !preview && (
+          <div className="run-preview">
+            {task.assigneeId && <div className="row">Next Codex run <ModelBadge route={next} />{next.model || 'Codex default'}</div>}
+            <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />
+          </div>
+        )}
+        {(previous || (canSubmit && !preview)) && <div className="row">
+          {previous && <Button size="sm" onClick={() => openPreview(previous.id)}>Previous version</Button>}
+          {canSubmit && !preview && <Button size="sm" variant="carpet" icon="upload"
+            onClick={() => navigate(`/p/${project.id}/gallery?submit=${task.id}`)}>
+            Submit preview
+          </Button>}
+        </div>}
+        {details && <MarkdownView text={details} className="doc doc--small" />}
+        {(images.length > 0 || task.kind === 'art') && (
+          <section className="task-references">
+            <div className="row">
+              <strong>Image references · {images.length}</strong>
+              <Button size="sm" icon="image" onClick={() => setGallery(true)}>View references</Button>
+            </div>
+            {images.length > 0 && <TaskImages project={project} images={images} />}
+            {gallery && <ReferencesDrawer project={project} onClose={() => setGallery(false)} />}
+          </section>
+        )}
+        {!team.length && (
+          <div className="row">
+            <span className="soft">Hire a teammate to run this task.</span>
+            <Button size="sm" icon="team" onClick={() => navigate(`/p/${project.id}/team`)}>Open Team</Button>
+          </div>
+        )}
+        {task.docPath && <code>{task.docPath}</code>}
+        {task.summary && (
+          <div className="sticky px px--sticky">
+            <strong>Result</strong>
+            <p>{task.summary}</p>
+          </div>
+        )}
+        {task.files.length > 0 && (
+          <div>
+            <div className="soft">Files</div>
+            {task.files.map((file) => (
+              <div key={file} className="row">
+                <code>{file}</code>
+                {file.startsWith('docs/') && file.endsWith('.md') && (
+                  <Button size="sm" icon="doc" onClick={() => navigate(`/p/${project.id}/files?file=${encodeURIComponent(file)}`)}>
+                    Open in Files
+                  </Button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        <section>
+          <h3 className="section-title">Activity</h3>
+          {task.log.length === 0 && <p className="soft">Run this task to see progress here.</p>}
+          {task.log.slice(-12).map((item) => (
+            <div key={item.id} className={`logline logline--${item.kind}`}>
+              <i />
+              <span>
+                <span className="muted" style={{ fontSize: 13 }}>
+                  {fmtWhen(item.ts)}{' '}
+                </span>
+                {item.text}
+              </span>
+            </div>
+          ))}
+        </section>
+      </div>
+    </Window>
+  );
+}
+
+function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void }) {
+  const state = useApp((s) => s.state)!;
+  const team = employeesOf(state, project.id);
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [kind, setKind] = useState<TaskKind>('dev');
+  const [assigneeId, setAssigneeId] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const [gallery, setGallery] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const images = referencesOf(state, project.id).filter((r) => r.kind === 'image' && selected.includes(r.id));
+  const details = [description.trim(), referenceBlock(images)].filter(Boolean).join('\n\n');
+  const isArtist = (id: string) => {
+    const person = team.find((member) => member.id === id);
+    return person && roleById(person.roleId)?.department === 'art';
+  };
+  const wantsImages = kind === 'art' || isArtist(assigneeId);
+  const route = taskRoute(state.settings, project, { kind }, team.find(e => e.id === assigneeId)?.roleId);
+
+  function attach(image: Reference) {
+    if (selected.includes(image.id)) return toast('This image is already attached.');
+    setSelected((ids) => [...ids, image.id]);
+  }
+
+  const create = async () => {
+    if (busy || details.length > 5000 || !title.trim()) return;
+    setBusy(true);
+    const task = await act(
+      () => api.post<Task>(`${P(project.id)}/tasks`, { title, description: details, kind, assigneeId: assigneeId || null }),
+      'Task created',
+    );
+    setBusy(false);
+    if (task) onDone();
+  };
+
+  return (
+    <form
+      className="stack px px--paper"
+      style={{ padding: 14 }}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void create();
+      }}
+    >
+      <p className="soft">Create a task first. Choose a free demo or a Codex draft when you run it.</p>
+      <div className="row" style={{ alignItems: 'end' }}>
+        <label className="field grow">
+          <span className="field__label">Task title</span>
+          <span className="px px--sunken">
+            <input className="input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Build a pause menu" maxLength={120} autoFocus />
+          </span>
+        </label>
+        <label className="field">
+          <span className="field__label">Type</span>
+          <span className="px px--sunken">
+            <select className="input" value={kind} onChange={(event) => {
+              const next = event.target.value as TaskKind;
+              if (next === 'art' && !wantsImages && !images.length) setGallery(true);
+              setKind(next);
+            }}>
+              {KINDS.map((k) => (
+                <option key={k} value={k}>
+                  {TASK_KIND_LABEL[k]}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+        <label className="field">
+          <span className="field__label">Assignee</span>
+          <span className="px px--sunken">
+            <select className="input" value={assigneeId} onChange={(event) => {
+              const next = event.target.value;
+              if (isArtist(next) && !wantsImages && !images.length) setGallery(true);
+              setAssigneeId(next);
+            }}>
+              <option value="">Assign later</option>
+              {team.map((employee) => (
+                <option key={employee.id} value={employee.id}>
+                  {employee.name} · {roleById(employee.roleId)?.title}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+      </div>
+      <label className="field">
+        <span className="field__label">Details</span>
+        <span className="px px--sunken">
+          <textarea
+            className="input"
+            rows={3}
+            maxLength={5000}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            placeholder="Describe the result you want and link to any related documents."
+          />
+        </span>
+      </label>
+      {state.settings.codexEnabled && assigneeId && <p className="run-preview row">Codex model <ModelBadge route={route} />{route.model || 'Codex default'}</p>}
+      {(wantsImages || images.length > 0) && (
+        <section className="task-references">
+          <div className="row">
+            <strong>Image references · {images.length}</strong>
+            <Button size="sm" icon="image" onClick={() => setGallery(true)}>
+              {images.length ? 'Attach another' : 'Attach images'}
+            </Button>
+          </div>
+          {images.length > 0 && <TaskImages project={project} images={images}
+            onRemove={(id) => setSelected((ids) => ids.filter((existing) => existing !== id))} />}
+        </section>
+      )}
+      {gallery && <ReferencesDrawer project={project} onClose={() => setGallery(false)} onPick={attach} action="Attach" />}
+      {details.length > 5000 && <p role="alert">Shorten the details or remove images. The text and paths exceed 5,000 characters.</p>}
+      <div className="row">
+        <Button variant="teal" icon="plus" type="submit" disabled={busy || !title.trim() || details.length > 5000}>
+          Create task
+        </Button>
+        <Button size="sm" onClick={onDone}>
+          Cancel
+        </Button>
+      </div>
+    </form>
+  );
+}

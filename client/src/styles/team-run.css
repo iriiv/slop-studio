@@ -1,0 +1,30 @@
+.team-run {
+  font-size: 17px;
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+}
+.team-run .soft { font-size: 16px; }
+.team-run .row { gap: 6px 10px; }
+.team-run .assignment {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: start;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 2px solid #ccc3cf;
+  background: var(--putty-1);
+  cursor: pointer;
+}
+.assignment:has(:checked) { border-color: var(--carpet); background: #f3efff; }
+.assignment:is(:hover, :focus-within) { border-color: var(--ink); }
+.assignment input { margin-top: 3px; }
+.assignment-notes {
+  display: block;
+  white-space: pre-wrap;
+  font-size: 16px;
+}
+.assignment .row { font-size: 15px; margin-top: 4px; }
+.assignment .model-badge { margin-left: auto; }
+.run-preview { font-size: 16px; overflow-wrap: anywhere; }
+.run-preview .row { gap: 8px; }

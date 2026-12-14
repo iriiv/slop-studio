@@ -1,0 +1,232 @@
+import fs from 'node:fs/promises';
+import type { Express } from 'express';
+import { z } from 'zod';
+import { POWER_LEVELS } from '../../../shared/power';
+import { HIRABLE_ROLES, profileSkills, roleById, type DepartmentId, type RoleDef } from '../../../shared/roles';
+import type { Project } from '../../../shared/types';
+import { ApiError } from '../lib/errors';
+import { safeJoin, writeFileAtomic } from '../lib/fsx';
+import { hashText } from '../lib/ids';
+import { store } from '../state/store';
+import { GALLERY_RULE } from './galleryInstructions';
+import { getProject, touch } from './projects';
+import { autoAssignOpenTasks, pump } from './tasks';
+import { employeesOf, hire } from './team';
+
+const BASE = '/api/projects/:id/crew';
+const DEPARTMENT_SKILLS: Record<DepartmentId, string> = {
+  design: 'game-design', art: 'art', dev: 'luau', audio: 'audio', content: 'writing', qa: 'playtest', marketing: 'production',
+};
+const ROLE_SKILLS: Record<string, string[]> = {
+  producer: ['production', 'game-design'],
+  'narrative-designer': ['writing', 'game-design'],
+  'level-designer': ['game-design', 'art'],
+  'ui-designer': ['ui', 'art'],
+  'client-developer': ['luau', 'ui'],
+  'release-engineer': ['production', 'playtest'],
+  'audio-implementer': ['audio', 'luau'],
+  'qa-tester': ['playtest', 'luau'],
+  'test-automation': ['playtest', 'luau'],
+  'code-reviewer': ['luau', 'playtest'],
+  'security-reviewer': ['luau', 'playtest'],
+  'community-manager': ['writing', 'production'],
+};
+
+function specialist(id: string) {
+  const role = roleById(id);
+  if (!role || role.id === 'orchestrator') throw new ApiError(400, 'Choose a role from the hiring catalog.');
+  return role;
+}
+
+const BUNDLED_SKILLS = [...new Set([...Object.values(DEPARTMENT_SKILLS), ...Object.values(ROLE_SKILLS).flat()])]
+  .map((skill) => `slop-${skill}`).sort();
+
+export function roleSkillIds(roleId: string, profileContent?: string) {
+  const role = specialist(roleId);
+  const skills = ROLE_SKILLS[role.id] ?? [DEPARTMENT_SKILLS[role.department]];
+  const defaults = skills.map((skill) => `slop-${skill}`);
+  if (profileContent === undefined) return defaults;
+  // Never resolve arbitrary paths from an editable profile.
+  return [...profileSkills(profileContent, defaults).ids].filter((id) => BUNDLED_SKILLS.includes(id));
+}
+
+function profileTemplate(project: Project, role: RoleDef) {
+  const bullets = (items: string[]) => items.map((item) => `- ${item}`).join('\n');
+  const workflow = project.engine === 'roblox'
+    ? `## Project skills\n\n${bullets(roleSkillIds(role.id).map((skill) => `.agents/skills/${skill}/SKILL.md`))}\n\n`
+    : '';
+  return `# ${role.title}
+
+${role.persona}
+
+## Responsibilities
+
+${bullets(role.duties)}
+
+## Task types
+
+${role.takes.join(', ') || 'Advisory only'}
+
+## Documents
+
+${bullets(role.writes) || 'No assigned documents.'}
+
+${workflow}## Suggested Codex settings
+
+- Reasoning effort — ${role.reasoning}
+- File access — ${role.sandbox}
+
+## Handoff
+
+${GALLERY_RULE}
+
+Follow AGENTS.md. Report what changed, what you checked and any decisions the director still needs to make.
+`;
+}
+
+// Only use catalog IDs and real directories. A project can contain links to unrelated folders.
+async function agentFile(project: Project, relative: string, create = false) {
+  const parts = relative.split('/');
+  const name = parts.pop()!;
+  let dir = project.folder;
+  const root = await fs.lstat(dir).catch(ignoreMissing);
+  if (!root?.isDirectory()) throw new ApiError(409, 'The project folder is missing or is a link.');
+  for (const part of parts) {
+    dir = safeJoin(dir, part);
+    if (create) {
+      await fs.mkdir(dir).catch((error: NodeJS.ErrnoException) => {
+        if (error.code !== 'EEXIST') throw error;
+      });
+    }
+    const stat = await fs.lstat(dir).catch(ignoreMissing);
+    if (stat && !stat.isDirectory()) throw new ApiError(409, 'Choose a project folder without links.');
+  }
+  const file = safeJoin(dir, name);
+  const stat = await fs.lstat(file).catch(ignoreMissing);
+  if (stat && (!stat.isFile() || stat.nlink !== 1)) throw new ApiError(409, 'Choose a regular Markdown file without links.');
+  if (stat && stat.size > 200_000) throw new ApiError(413, 'This file is too large to open in Slop Studio.');
+  return file;
+}
+
+function ignoreMissing(error: NodeJS.ErrnoException) {
+  if (error.code !== 'ENOENT') throw error;
+  return null;
+}
+
+function forHire(roleId: string) {
+  const role = HIRABLE_ROLES.find((candidate) => candidate.id === roleId);
+  if (!role) throw new ApiError(400, 'Choose a role from the hiring catalog.');
+  return role;
+}
+
+const profilePath = (role: RoleDef) => `.agents/roles/${role.id}.md`;
+
+export async function ensureRoleProfile(project: Project, roleId: string) {
+  const role = forHire(roleId);
+  const file = await agentFile(project, profilePath(role), true);
+  try {
+    await fs.writeFile(file, profileTemplate(project, role), { flag: 'wx' });
+  } catch (error) {
+    // Hiring another person for this role must preserve custom instructions.
+    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+  }
+}
+
+export async function readRoleProfile(project: Project, roleId: string) {
+  const role = specialist(roleId);
+  const file = await agentFile(project, profilePath(role));
+  const saved = await fs.readFile(file, 'utf8').catch(ignoreMissing);
+  const template = profileTemplate(project, role);
+  return {
+    path: profilePath(role),
+    content: saved ?? template,
+    template,
+    skillIds: project.engine === 'roblox' ? BUNDLED_SKILLS : [],
+    revision: saved === null ? null : hashText(saved),
+  };
+}
+
+const batch = z.object({
+  roleIds: z.array(z.string()).max(HIRABLE_ROLES.length),
+  includeQA: z.boolean().default(false),
+  powerLevel: z.number().int().min(0).max(POWER_LEVELS.length - 1).nullable().optional(),
+});
+const edit = z.object({
+  content: z.string().max(50_000).refine((value) => Boolean(value.trim())),
+  revision: z.string().nullable(),
+});
+const saving = new Set<string>();
+
+export function registerCrew(app: Express) {
+  app.post(`${BASE}/hire`, async (req, res) => {
+    const project = getProject(req.params.id);
+    const parsed = batch.safeParse(req.body);
+    if (!parsed.success) throw new ApiError(400, 'Check the selected roles and crew power level.');
+    const { roleIds, includeQA, powerLevel } = parsed.data;
+    if (!roleIds.length && powerLevel === undefined) throw new ApiError(400, 'Choose a role or set a crew power level.');
+    const roles = roleIds.map(forHire);
+    if (new Set(roleIds).size !== roleIds.length) throw new ApiError(400, 'Choose each role only once.');
+    if (!includeQA && roles.some((role) => role.department === 'qa')) {
+      throw new ApiError(400, 'Enable QA and review to include these roles.');
+    }
+    const checkTeam = () => {
+      const team = employeesOf(getProject(project.id).id);
+      if (team.some((employee) => roleIds.includes(employee.roleId))) {
+        throw new ApiError(409, 'Your team changed. Check the suggested roles and try again.');
+      }
+    };
+    checkTeam();
+    await Promise.all(roleIds.map((id) => ensureRoleProfile(project, id)));
+    checkTeam();
+    const hired = roleIds.map((id) => hire(project, id));
+    if (hired.length) autoAssignOpenTasks(project);
+    if (powerLevel !== undefined) {
+      store.mutate(() => {
+        if (powerLevel === null) delete project.powerLevel;
+        else project.powerLevel = powerLevel;
+        touch(project);
+      });
+      pump();
+    }
+    res.status(201).json({ hired });
+  });
+
+  app.get(`${BASE}/skills/:skillId`, async (req, res) => {
+    const project = getProject(req.params.id);
+    const { skillId } = req.params;
+    if (project.engine !== 'roblox' || !BUNDLED_SKILLS.includes(skillId)) {
+      throw new ApiError(404, 'Unknown project skill.');
+    }
+    const path = `.agents/skills/${skillId}/SKILL.md`;
+    const file = await agentFile(project, path);
+    const content = await fs.readFile(file, 'utf8').catch(ignoreMissing);
+    if (content === null) throw new ApiError(404, 'This skill file is missing from the project folder.');
+    res.json({ path, content });
+  });
+
+  app.get(`${BASE}/:roleId`, async (req, res) => {
+    res.json(await readRoleProfile(getProject(req.params.id), req.params.roleId));
+  });
+
+  app.put(`${BASE}/:roleId`, async (req, res) => {
+    const project = getProject(req.params.id);
+    const role = specialist(req.params.roleId);
+    const parsed = edit.safeParse(req.body);
+    if (!parsed.success) throw new ApiError(400, 'Enter a profile of up to 50,000 characters.');
+    const key = `${project.id}/${role.id}`;
+    if (saving.has(key)) throw new ApiError(409, 'This profile is being saved. Try again shortly.');
+    saving.add(key);
+    try {
+      const current = await readRoleProfile(project, role.id);
+      if (current.revision !== parsed.data.revision) {
+        throw new ApiError(409, 'This profile changed on disk. Copy your edits, then reload the file.');
+      }
+      const file = await agentFile(project, profilePath(role), true);
+      await writeFileAtomic(file, parsed.data.content);
+      store.mutate(() => touch(project));
+      res.json({ ...current, content: parsed.data.content, revision: hashText(parsed.data.content) });
+    } finally {
+      saving.delete(key);
+    }
+  });
+}

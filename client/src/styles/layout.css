@@ -1,0 +1,245 @@
+.app {
+  --studio-toolbar-height: 72px;
+  --map-text-shadow: -1px -1px #17122e, 1px -1px #17122e, -1px 1px #17122e, 1px 1px #17122e, 0 2px #17122e;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+}
+.main {
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  background: #211e39;
+}
+
+/* The map continues behind the controls. Only the controls capture input. */
+.hud {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--studio-toolbar-height);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 0 clamp(12px, 1.6vw, 26px);
+  font: 600 17px/1 var(--font-ui);
+  color: #fff6df;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.hud--panel { justify-content: end; }
+.hud button, .hud input, .hud dialog { pointer-events: auto; }
+.hud button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  cursor: pointer;
+  gap: 9px;
+  padding: 0 9px;
+  height: 36px;
+  border: 0;
+  background: transparent;
+}
+.studio-drawer header button:hover { background: #4b426b; }
+.hud :focus-visible { outline-color: var(--sticky); }
+.hud .hud__home {
+  color: #d1c6f6;
+  padding: 0;
+  gap: 4px;
+  height: 46px;
+}
+.hud__home img, .studio-drawer header img {
+  filter: drop-shadow(1px 0 #e3d6ff) drop-shadow(-1px 0 #e3d6ff) drop-shadow(0 -1px #e3d6ff) drop-shadow(0 1px #e3d6ff) drop-shadow(0 3px #141027);
+}
+.hud__home:hover { color: var(--sticky); transform: translateY(-2px); }
+.hud__game {
+  min-width: 0;
+  max-width: calc(50vw - 460px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: 2px;
+}
+.hud .hud__project, .hud .hud__team, .hud .hud__stage {
+  text-shadow: var(--map-text-shadow);
+  padding: 0;
+}
+.hud .hud__project, .hud__rename {
+  max-width: 100%;
+  height: 30px;
+  font-size: 23px;
+  font-weight: 700;
+}
+.hud__project span { overflow: hidden; text-overflow: ellipsis; }
+.hud__project svg { flex: none; color: #b39eea; }
+.hud__project:hover, .hud__project:hover svg { color: var(--sticky); }
+.hud__game:has(.hud__rename) { width: clamp(260px, 23vw, 400px); }
+.hud__rename {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 26px 26px;
+  align-items: center;
+  column-gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+.hud__rename input {
+  min-width: 0;
+  width: 100%;
+  height: 30px;
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-shadow: var(--map-text-shadow);
+  caret-color: var(--sticky);
+  box-shadow: inset 0 -1px #b39eea;
+}
+.hud__rename input:focus { outline: none; box-shadow: inset 0 -2px var(--sticky); }
+.hud__rename input::selection { color: var(--ink); text-shadow: none; }
+.hud .hud__rename button {
+  width: 26px;
+  height: 30px;
+  padding: 0;
+  color: #ffa9a2;
+}
+.hud__rename svg { filter: drop-shadow(0 2px #17122e) drop-shadow(0 -1px #17122e); }
+.hud__rename button[type="submit"] { color: #84ecbe; }
+.hud__rename button:is(:hover, :focus-visible):enabled { color: var(--sticky); }
+.hud__rename button:disabled { opacity: .5; cursor: default; }
+.hud .hud__stage {
+  color: var(--sticky);
+  height: 21px;
+  font-size: 15px;
+  gap: 8px;
+  max-width: 100%;
+}
+.hud .hud__stage:hover { color: #fff6df; }
+.hud__stage-name { overflow: hidden; text-overflow: ellipsis; }
+.hud__progress { display: flex; gap: 2px; }
+.hud__progress i { background: #766a8a; width: 4px; height: 11px; }
+.hud__progress .lit { background: var(--sticky); box-shadow: inset 0 -2px #e4a655; }
+.hud__fraction { display: none; }
+.hud .hud__team { margin-left: auto; gap: 7px; }
+.hud__team svg { --icon-a: #282440; --icon-b: #282440; }
+.hud :is(.hud__team, .hud__menu) { color: #f4edff; }
+.hud :is(.hud__team, .hud__menu):is(:hover, :focus-visible) { color: var(--sticky); }
+.hud__team svg, .hud__menu span { filter: drop-shadow(0 2px #17122e) drop-shadow(0 -1px #17122e); }
+.lamp {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font: 600 16px/1 var(--font-ui);
+}
+.lamp i {
+  width: 10px;
+  height: 10px;
+  background: var(--putty-4);
+  box-shadow: inset 2px 2px #ffffff47, inset -2px -2px #1e162a45;
+}
+.lamp--ok i { background: var(--phosphor); }
+.lamp--warn i { background: var(--amber); }
+.lamp--bad i { background: var(--red); }
+
+.hud .hud__menu {
+  height: 42px;
+  width: 42px;
+  padding: 0;
+}
+.hud__menu span { width: 22px; height: 3px; background: currentColor; box-shadow: 0 -7px currentColor, 0 7px currentColor; }
+.hud__menu:active { transform: translateY(2px); }
+
+/* Native modal focus and Escape handling also cover a menu opened over another window. */
+.studio-drawer {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: min(350px, 100vw);
+  max-width: none;
+  height: 100dvh;
+  max-height: 100%;
+  margin: 0;
+  padding: 0;
+  background: var(--putty-1);
+  color: var(--ink);
+  border: 0;
+  border-left: 4px solid #19152f;
+  box-shadow: -7px 0 #22193752;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .studio-drawer[open] { animation: drawer-in var(--panel-motion); }
+}
+.studio-drawer::backdrop { background: #20173573; }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+.studio-drawer nav { min-height: 100%; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+.studio-drawer header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--hud-h);
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 0 14px 0 20px;
+  background: var(--ink);
+  color: #fff4d6;
+  box-shadow: inset 0 -3px #6a549b;
+}
+.studio-drawer header h2 { font-size: 23px; flex: 1; }
+.studio-drawer section { padding: 14px 12px 0; }
+.studio-drawer h3 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: #6848a3;
+  font: 400 11px/2 var(--font-display);
+  margin: 0 12px 6px;
+}
+.studio-drawer h3::after { content: ''; flex: 1; height: 2px; background: #dcd4e6; }
+.studio-drawer section button {
+  justify-content: flex-start;
+  gap: 13px;
+  width: 100%;
+  height: clamp(38px, 5.2dvh, 46px);
+  padding: 0 13px;
+  font-size: 18px;
+}
+.studio-drawer section svg { width: 24px; height: 24px; --icon-a: #c7b5ff; --icon-b: var(--sticky); }
+.studio-drawer section button[aria-current] { background: #e1d9ff; box-shadow: inset 4px 0 var(--carpet); }
+.studio-drawer section button:hover, .studio-drawer section button:focus-visible { background: var(--sticky); }
+.studio-drawer section button:focus-visible { outline-color: var(--ink); }
+.studio-drawer section b { margin-left: auto; padding: 4px 7px; color: white; background: var(--carpet); font-size: 14px; }
+
+@media (max-width: 1280px) {
+  .app { --studio-toolbar-height: 104px; }
+  .hud { height: 62px; }
+  .hud__game { max-width: none; }
+  .hud .hud__project, .hud__rename { font-size: 20px; }
+}
+@media (max-width: 970px) {
+  .hud { gap: 10px; }
+  .hud--panel { height: 55px; padding: 0 12px; }
+  .hud--panel .hud__menu { width: 34px; height: 30px; }
+  .main .win__bar { padding-right: 57px; min-height: 47px; }
+}
+@media (max-width: 760px) {
+  .app { --studio-toolbar-height: 132px; }
+}
+@media (max-width: 600px) {
+  .hud { font-size: 15px; }
+  .hud__stage-name { display: none; }
+  .hud__fraction { display: inline; }
+  .hud .hud__project, .hud__rename { font-size: 18px; gap: 5px; }
+  .hud__project svg { width: 12px; }
+  .hud .hud__team { gap: 4px; }
+  .hud__team svg { width: 19px; }
+  .hud .hud__menu { width: 36px; height: 36px; }
+  .hud__game:has(.hud__rename) { flex: 1; }
+  .hud__game:has(.hud__rename) ~ .hud__team { display: none; }
+}
+@media (max-width: 400px) {
+  .hud .hud__home > svg { display: none; }
+}

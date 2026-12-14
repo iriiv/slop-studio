@@ -1,0 +1,52 @@
+.office-dock {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 12;
+  height: var(--studio-toolbar-height);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+.office-dock button {
+  position: relative;
+  cursor: pointer;
+  pointer-events: auto;
+  background: transparent;
+  color: #f4edff;
+  font: 600 16px/1.2 var(--font-ui);
+  text-shadow: var(--map-text-shadow);
+  border: 0;
+  padding: 10px 9px;
+  white-space: nowrap;
+}
+.office-dock button:is(:hover, :focus-visible) {
+  color: var(--sticky);
+  text-decoration: underline 2px;
+  text-underline-offset: 5px;
+}
+.office-dock button:active { translate: 0 1px; }
+.office-dock sup {
+  position: absolute;
+  top: 0;
+  left: calc(100% - 8px);
+  font-size: 13px;
+  color: var(--sticky);
+}
+@media (max-width: 1280px) {
+  .office-dock { top: 60px; height: 42px; }
+}
+@media (max-width: 760px) {
+  .office-dock {
+    height: auto;
+    display: grid;
+    grid-template-columns: repeat(4, max-content);
+    justify-content: center;
+    column-gap: clamp(0px, 2vw, 12px);
+  }
+  .office-dock button { padding: 8px 5px; font-size: 15px; }
+}
+@media (max-width: 395px) {
+  .office-dock { column-gap: 1px; }
+  .office-dock button { padding-inline: 3px; font-size: 14px; }
+}
