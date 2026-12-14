@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Navigate, useLocation, useNavigate, useNavigationType, useParams } from 'react-router';
 import type { RoomId } from '@shared/roles';
-import { roadmapIndex, ROADMAP } from '@shared/stages';
+import { ProjectChecklist } from './ProjectChecklist';
 import type { Project } from '@shared/types';
 import { api, P } from '../lib/api';
 import type { IconName } from '../pixel/icons';
@@ -214,9 +214,6 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
   const hires = useApp((s) => s.advice[project.id]?.hires.length ?? 0);
   const interviewing = useApp((s) => s.state!.interviews[project.id]?.status === 'active');
   const badges: Record<string, number | string> = { tasks: running, team: hires, gallery: reviews, interview: interviewing ? 'Resume' : '' };
-  const current = roadmapIndex(project.stage);
-  const stage = ROADMAP[current]!;
-  const stageLabel = 'Step ' + (current + 1) + ' of ' + ROADMAP.length + ' · ' + stage.title;
   const teamLabel = busy + ' of ' + team.length + ' agents working';
   useEffect(() => { drawer.current?.close(); }, [active]);
 
@@ -228,15 +225,8 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
         </button>
         <div className="hud__game">
           <ProjectTitle project={project} />
-          <button type="button" className="hud__stage" aria-label={'Open roadmap. ' + stageLabel}
-            title={stageLabel + '. ' + stage.hint} onClick={() => go('roadmap')}>
-            <span className="hud__progress" aria-hidden="true">
-              {ROADMAP.map((item, i) => <i key={item.id} className={i <= current ? 'lit' : ''} />)}
-            </span>
-            <span className="hud__stage-name">{stage.title}</span>
-            <span className="hud__fraction">{current + 1}/{ROADMAP.length}</span>
-          </button>
         </div>
+        <ProjectChecklist key={project.id} project={project} go={go} />
         <button type="button" className="hud__team" title={teamLabel} aria-label={'View team. ' + teamLabel} onClick={() => go('team')}>
           <Icon name="user" px={1.5} />{busy}/{team.length}
         </button>

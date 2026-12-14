@@ -86,7 +86,7 @@
   justify-items: start;
   gap: 2px;
 }
-.hud .hud__project, .hud .hud__team, .hud .hud__stage {
+.hud .hud__project, .hud .hud__team {
   text-shadow: var(--map-text-shadow);
   padding: 0;
 }
@@ -134,19 +134,6 @@
 .hud__rename button[type="submit"] { color: #84ecbe; }
 .hud__rename button:is(:hover, :focus-visible):enabled { color: var(--sticky); }
 .hud__rename button:disabled { opacity: .5; cursor: default; }
-.hud .hud__stage {
-  color: var(--sticky);
-  height: 21px;
-  font-size: 15px;
-  gap: 8px;
-  max-width: 100%;
-}
-.hud .hud__stage:hover { color: #fff6df; }
-.hud__stage-name { overflow: hidden; text-overflow: ellipsis; }
-.hud__progress { display: flex; gap: 2px; }
-.hud__progress i { background: #766a8a; width: 4px; height: 11px; }
-.hud__progress .lit { background: var(--sticky); box-shadow: inset 0 -2px #e4a655; }
-.hud__fraction { display: none; }
 .hud .hud__team { margin-left: auto; gap: 7px; }
 .hud__team svg { --icon-a: #282440; --icon-b: #282440; }
 .hud :is(.hud__team, .hud__menu) { color: #f4edff; }
@@ -255,8 +242,6 @@
 }
 @media (max-width: 600px) {
   .hud { font-size: 15px; }
-  .hud__stage-name { display: none; }
-  .hud__fraction { display: inline; }
   .hud .hud__project, .hud__rename { font-size: 18px; gap: 5px; }
   .hud__project svg { width: 12px; }
   .hud .hud__team { gap: 4px; }
@@ -267,4 +252,31 @@
 }
 @media (max-width: 400px) {
   .hud .hud__home > svg { display: none; }
+}
+
+.project-todo {
+  position: absolute; top: var(--studio-toolbar-height); right: clamp(14px, 1.6vw, 26px);
+  display: grid; justify-items: start; width: 178px;
+  --todo-line: clamp(23px, calc((100dvh - var(--studio-toolbar-height) - 264px) / 14), 31px);
+}
+.project-todo button {
+  justify-content: start; height: var(--todo-line); padding: 0 4px;
+  font: 550 16px/1.1 var(--font-ui); text-shadow: var(--map-text-shadow);
+  color: #eee7ff; gap: 10px;
+}
+.project-todo button i {
+  display: grid; place-items: center; width: 14px; height: 14px;
+  border: 2px solid currentColor; box-shadow: 0 0 0 2px #19132dcc;
+  background: #211b37ac; font-style: normal;
+}
+.project-todo .todo-heading {
+  font-size: 18px; font-weight: 700; color: #fff7e5; width: 100%;
+}
+.project-todo .todo-heading b { margin-left: auto; font-size: 15px; color: #ffdc91; }
+.project-todo .todo-heading:not(:first-child) { margin-top: 9px; }
+.project-todo .done { color: #96e6cc; }
+.project-todo .next { color: var(--sticky); }
+.project-todo button:hover { color: white; transform: translateX(-3px); }
+@media (max-height: 720px) {
+  .office:has(.studio-radio) .studio-radio { left: 18px; right: auto; }
 }
