@@ -335,7 +335,7 @@ export async function advanceStage(project: Project, force: boolean, skipQA = fa
   return project;
 }
 
-// Old projects already open in the office. New projects enter it explicitly.
+// Bind a project to its engine when the director configures local development.
 export async function openOffice(project: Project, engine: Exclude<Engine, 'none'>) {
   if (project.engine !== 'none' && project.engine !== engine) {
     throw new ApiError(409, 'This project already has an engine. Export the plan to target a different engine.');

@@ -1,7 +1,7 @@
 export const STAGES = [
   { id: 'pitch', title: 'Interview', hint: 'Describe your game and choose the details you already know.' },
   { id: 'interview', title: 'Interview', hint: 'Answer questions about your game or leave decisions to your team.' },
-  { id: 'preproduction', title: 'Documents', hint: 'Draft and approve the design documents before development.' },
+  { id: 'preproduction', title: 'Build setup', hint: 'Export your plan or choose an engine and connect Codex to develop locally.' },
   { id: 'development', title: 'Development', hint: 'Turn your roadmap into tasks for code, art, audio and writing.' },
   { id: 'qa', title: 'QA', hint: 'Playtest the game and track issues that need fixing.' },
   { id: 'release', title: 'Release', hint: 'Prepare the store page, publish your game and gather feedback.' },

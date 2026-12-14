@@ -1,11 +1,11 @@
-import { useContext, useEffect, useState } from 'react';
+import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { nextStage, STAGES, stageIndex } from '@shared/stages';
-import type { DocInfo, DocLanguage, Project } from '@shared/types';
+import type { DocLanguage, Project } from '@shared/types';
 import { P, api } from '../lib/api';
-import { act, docsGate, interviewOf, refreshAdvice, useApp } from '../lib/store';
+import { act, interviewOf, refreshAdvice, useApp } from '../lib/store';
 import { fmtDate } from '../lib/format';
-import { Button, Field, Progress } from '../ui/kit';
+import { Button, Field } from '../ui/kit';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { GalleryLink } from './References';
 
@@ -16,17 +16,7 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
   const [name, setName] = useState(project.name);
   const [prompt, setPrompt] = useState(project.globalPrompt);
   const [language, setLanguage] = useState<DocLanguage>(project.docLanguage);
-  const [gate, setGate] = useState<ReturnType<typeof docsGate> | null>(null);
-  const [confirmForce, setConfirmForce] = useState(false);
   const [confirmRemove, setConfirmRemove] = useState(false);
-
-  useEffect(() => {
-    if (project.stage !== 'preproduction') return;
-    api
-      .get<DocInfo[]>(`${P(project.id)}/docs`)
-      .then((docs) => setGate(docsGate(docs)))
-      .catch(() => undefined);
-  }, [project.id, project.stage, project.updatedAt]);
 
   const dirty = name.trim() !== project.name || prompt !== project.globalPrompt || language !== project.docLanguage;
   const back = useContext(WindowBack) ?? onClose;
@@ -42,12 +32,11 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
       'Changes saved',
     );
 
-  const advance = (force: boolean) => {
-    setConfirmForce(false);
+  const advance = () => {
     const target = STAGES[stageIndex(project.stage) + 1]?.title;
     void act(
-      () => api.post(`${P(project.id)}/stage`, { force }),
-      force ? `Moved to ${target} without all approvals` : `Moved to ${target}`,
+      () => api.post(`${P(project.id)}/stage`, { force: false }),
+      `Moved to ${target}`,
     ).then(() => refreshAdvice(project.id));
   };
 
@@ -61,7 +50,7 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
 
   return (
     <Window
-      title="Reception"
+      title="Game idea"
       icon="bell"
       onBack={() => leave(back)}
       onClose={() => leave(onClose)}
@@ -118,44 +107,13 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
                 {dirty ? 'Save and open interview' : interviewAction}
               </Button>
             </div>
-            {project.workspace !== 'plan' && project.stage === 'preproduction' && gate && (
-              <div className="stack">
-                <div className="row" style={{ justifyContent: 'space-between' }}>
-                  <span>
-                    {gate.approved} of {gate.required} required documents approved
-                  </span>
-                  <BadgeLike open={gate.open} />
-                </div>
-                <Progress value={gate.required ? gate.approved / gate.required : 0} label="Approved documents" />
-                {gate.open ? (
-                  <Button variant="carpet" icon="play" onClick={() => advance(false)}>
-                    Start development
-                  </Button>
-                ) : (
-                  <>
-                    <span className="soft">Still needed — {gate.missing.join(', ')}</span>
-                    <Button onClick={() => open('docs')}>Open Docs</Button>
-                    {confirmForce ? (
-                      <div className="row">
-                        <Button variant="red" onClick={() => advance(true)}>
-                          Skip approvals and continue
-                        </Button>
-                        <Button size="sm" onClick={() => setConfirmForce(false)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    ) : (
-                      <Button icon="warning" onClick={() => setConfirmForce(true)}>
-                        Start without approvals
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
-            )}
+            {project.stage === 'preproduction' && <div className="row">
+              <Button onClick={() => open('export')}>Export ZIP</Button>
+              <Button variant="carpet" onClick={() => open('build')}>Build with Codex</Button>
+            </div>}
             {project.workspace !== 'plan' && project.stage !== 'pitch' && project.stage !== 'preproduction' && nextStage(project.stage) && (
               <div className="row">
-                <Button variant="carpet" icon="play" onClick={() => advance(false)}>
+                <Button variant="carpet" icon="play" onClick={advance}>
                   {project.stage === 'interview' ? 'Skip to Docs' : `Move to ${STAGES[stageIndex(project.stage) + 1]!.title}`}
                 </Button>
               </div>
@@ -205,6 +163,3 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
   );
 }
 
-function BadgeLike({ open }: { open: boolean }) {
-  return <span className={`badge px ${open ? 'px--phosphor badge--ok' : 'px--amber badge--warn'}`}>{open ? 'Approved' : 'Needs approval'}</span>;
-}

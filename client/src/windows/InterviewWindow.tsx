@@ -1,10 +1,10 @@
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { areaById, type Area } from '@shared/areas';
-import { engineNames, type Project } from '@shared/types';
+import { engineNames, type Project, type InterviewRound } from '@shared/types';
 import { P, api } from '../lib/api';
-import { act, interviewOf, refreshAdvice, useApp } from '../lib/store';
-import { Button, Empty } from '../ui/kit';
+import { act, interviewOf, useApp } from '../lib/store';
+import { Button } from '../ui/kit';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { GalleryLink } from './References';
 
@@ -14,267 +14,133 @@ interface Draft {
   delegated: boolean;
 }
 
-interface RoundResult {
-  round: { index: number } | null;
-  complete: boolean;
+function recall<T>(key: string, fallback: T): T {
+  try { return JSON.parse(localStorage.getItem(key) || 'null') ?? fallback; }
+  catch { return fallback; }
+}
+function remember(key: string, value: unknown) {
+  try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, JSON.stringify(value)); }
+  catch { /* Server-side saves still run on navigation. */ }
 }
 
-const roundTitles = ['Game idea and core loop', 'Mechanics and controls', 'Art, sound and story', 'Scope and platforms'];
-
-type Outcome = 'complete' | 'exhausted' | null;
-
 export function InterviewWindow({ project, onClose }: { project: Project; onClose: () => void }) {
-  const state = useApp((s) => s.state)!;
+  const state = useApp(s => s.state)!;
   const navigate = useNavigate();
   const back = useContext(WindowBack) ?? onClose;
-  const interview = interviewOf(state, project.id);
-  const [page, setPage] = useState<number | null>(null);
-  const [expanded, setExpanded] = useState(false);
-  const current = page ?? interview.rounds.length - 1;
-  const savedRound = interview.rounds[current];
-  const round = useMemo(() => savedRound && {
-    ...savedRound,
-    questions: savedRound.questions.filter(q => q.area !== 'audience' && q.area !== 'monetization'),
-  }, [savedRound]);
-  const previous = current < interview.rounds.length - 1;
+  const iv = interviewOf(state, project.id);
+  const codex = useApp(s => s.integrations?.find(tool => tool.id === 'codex'));
+  const connected = state.settings.codexEnabled && codex?.state === 'ok';
+  const active = iv.status === 'active';
+  const done = iv.status === 'done';
+  const base = P(project.id) + '/interview';
+  const go = (path: string) => navigate('/p/' + project.id + '/' + path);
+  const questions = iv.rounds.flatMap(r => r.questions).filter(q =>
+    q.area !== 'audience' && q.area !== 'monetization' && !q.text.includes('share a server') && q.id !== 'mechanics-2');
   const draftKey = 'interview-draft-' + project.id;
-  const [draft, setDraft] = useState<Record<string, Draft>>(() => {
-    try {
-      const saved = JSON.parse(localStorage.getItem(draftKey) || 'null');
-      if (saved && interview.status === 'active') return saved;
-    } catch { /* Load saved server answers instead. */ }
-    return {};
-  });
-  useEffect(() => {
-    try {
-      if (interview.status === 'active') localStorage.setItem(draftKey, JSON.stringify(draft));
-      else localStorage.removeItem(draftKey);
-    } catch { /* Server saves remain available. */ }
-  }, [draft, draftKey, interview.status]);
+  const positionKey = 'interview-position-' + project.id;
+  const [cursor, setCursor] = useState<number>(() => recall<number>(positionKey, 0));
+  const [draft, setDraft] = useState<Record<string, Draft>>(() => active ? recall(draftKey, {}) : {});
   const [busy, setBusy] = useState(false);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const questionsPanel = useRef<HTMLDivElement>(null);
-  const roundId = round?.id;
-  useEffect(() => {
-    if (roundId && interview.status === 'active') {
-      questionsPanel.current?.scrollTo({ top: 0 });
-      questionsPanel.current?.parentElement?.scrollTo({ top: 0 });
-    }
-  }, [roundId, interview.status]);
-
-  useEffect(() => {
-    if (outcome) questionsPanel.current?.scrollIntoView({ block: 'start' });
-  }, [outcome]);
-
-  useEffect(() => {
-    if (!round) return;
-    setDraft((prev) => {
-      let changed = false;
-      const next = { ...prev };
-      for (const question of round.questions) {
-        if (next[question.id]) continue;
-        const saved = interview.answers.find((a) => a.questionId === question.id);
-        next[question.id] = saved ? { option: saved.option, text: saved.text, delegated: saved.delegated } : { option: '', text: '', delegated: false };
-        changed = true;
-      }
-      return changed ? next : prev;
-    });
-  }, [round, interview.answers]);
-
-  const base = `${P(project.id)}/interview`;
-  const payload = () =>
-    (round?.questions ?? []).map((question) => ({ questionId: question.id, ...(draft[question.id] ?? { option: '', text: '', delegated: false }) }));
-
+  const index = Math.max(0, Math.min(cursor, questions.length - 1));
+  const q = questions[index];
+  const saved = iv.answers.find(a => a.questionId === q?.id);
+  const value = q && (draft[q.id] ?? saved ?? {
+    text: q.id === 'core-0' ? project.globalPrompt.slice(0, 5000) : '', option: '', delegated: false,
+  });
+  const last = index === questions.length - 1 && iv.rounds.length >= 4;
+  const move = (i: number) => { setCursor(i); remember(positionKey, i); };
   const start = async () => {
-    setOutcome(null);
     setBusy(true);
-    await act(() => api.post(`${base}/start`));
+    const result = await act(() => api.post(base + '/start'));
+    if (result) { move(0); setDraft({}); }
     setBusy(false);
   };
-
-  const saveThen = async (action: () => void) => {
-    const answers = payload();
-    const edited = answers.some(answer => {
-      if (!draft[answer.questionId]) return false;
-      const prior = interview.answers.find(a => a.questionId === answer.questionId);
-      return answer.option !== (prior?.option ?? '') || answer.text !== (prior?.text ?? '') ||
-        answer.delegated !== (prior?.delegated ?? false);
-    });
-    if (!edited) return action();
-    setBusy(true);
-    const saved = await act(() => api.post(`${base}/answers`, { answers }));
-    setBusy(false);
-    if (saved) action();
+  const save = async () => {
+    if (!active || !q || !value) return true;
+    const result = await act(() => api.post(base + '/answers', {
+      answers: [{ questionId: q.id, text: value.text, option: value.option, delegated: value.delegated }],
+    }));
+    return Boolean(result);
   };
-
-  const next = async () => {
-    if (previous) return saveThen(() => setPage(current + 1 === interview.rounds.length - 1 ? null : current + 1));
+  const proceed = async (action: () => void | Promise<void>) => {
+    if (busy) return;
     setBusy(true);
-    const saved = await act(() => api.post(`${base}/answers`, { answers: payload() }));
-    if (saved) {
-      const result = await act(() => api.post<RoundResult>(`${base}/next`));
-      if (result) setOutcome(result.complete ? 'complete' : result.round ? null : 'exhausted');
-    }
-    setBusy(false);
+    try { if (await save()) await action(); } finally { setBusy(false); }
   };
-
   const finish = async () => {
-    setBusy(true);
-    const saved = await act(() => api.post(`${base}/answers`, { answers: payload() }));
-    const done = saved && await act(() => api.post(`${base}/finish`), 'Interview complete');
-    setBusy(false);
-    if (done) {
-      if (project.workspace !== 'plan') void refreshAdvice(project.id);
-      navigate(`/p/${project.id}/docs`);
+    const result = await act(() => api.post(base + '/finish'), 'Game plan saved');
+    if (result) {
+      remember(draftKey, null);
+      remember(positionKey, null);
+      setDraft({});
     }
   };
-
-  const answered = interview.answers.filter((a) => !a.questionId.startsWith('audience-') && (a.delegated || a.option || a.text.trim())).length;
-  const active = interview.status === 'active' && round;
-  const idea = project.globalPrompt || interview.answers.find(a => a.questionId === 'core-0')?.text || 'Describe your game in your own words.';
-  const preview = idea.trim().replace(/\s+/g, ' ');
-  const longIdea = preview.length > 130;
-  const selectRound = (i: number) => {
-    if (!busy && i !== current && interview.rounds[i]) void saveThen(() => setPage(i === interview.rounds.length - 1 ? null : i));
+  const next = async () => {
+    if (last) return finish();
+    if (index + 1 < questions.length) return move(index + 1);
+    const result = await act(() => api.post<{ round: InterviewRound | null }>(base + '/next'));
+    if (!result) return;
+    if (!result.round) return finish();
+    move(index + 1);
   };
-  useBeforeShortcut(active ? proceed => { if (!busy) void saveThen(proceed); } : null);
-  const answeredThisRound = round?.questions.filter((q) => {
-    const answer = draft[q.id];
-    return answer && (answer.delegated || answer.option || answer.text.trim());
-  }).length;
-
-  return (
-    <Window
-      title={interview.status === 'done' ? 'Interview complete' : active ? `Interview ${round.index} of 4` : 'Interview'}
-      icon="chat"
-      onBack={active ? () => { if (!busy) void saveThen(back); } : back}
-      onClose={active ? () => { if (!busy) void saveThen(onClose); } : onClose}
-      size="wide"
-      flush
-      footer={
-        active ? (
-          <>
-            <span className="soft iv-progress">
-              {answeredThisRound} of {round.questions.length} answered
-            </span>
-            <div className="iv-actions">
-              {project.workspace !== 'plan' && <Button onClick={() => saveThen(() => navigate(`/p/${project.id}/roadmap?chat=1&interview=1`))} disabled={busy}>
-                Save &amp; discuss
-              </Button>}
-              <Button variant={outcome || current === 3 ? 'carpet' : 'default'} onClick={finish} disabled={busy}>
-                Finish interview
-              </Button>
-              {(previous || (!outcome && current < 3)) && (
-                <Button variant="carpet" onClick={next} disabled={busy}>
-                  Save and continue
-                </Button>
-              )}
-            </div>
-          </>
-        ) : undefined
-      }
-    >
-      <aside className="iv-side">
-        <div className="iv-heading">
-          <h2>Game idea</h2>
-          <Button size="sm" icon="pencil" disabled={busy} onClick={() => {
-            const edit = () => navigate(`/p/${project.id}/reception`);
-            if (active) void saveThen(edit); else edit();
-          }}>Edit idea</Button>
-        </div>
-        <small className="soft">{engineNames[project.engine]}</small>
-        <p className="soft iv-idea">
-          {expanded ? idea : longIdea ? preview.slice(0, 130).replace(/\s+\S*$/, '') + '…' : preview}
-          {longIdea && <button type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-            {expanded ? 'Show less' : 'Read more'}
-          </button>}
-        </p>
-        {active && <>
-          <nav aria-label="Interview rounds" className="iv-rounds">
-            {roundTitles.map((title, i) => (
-              <button key={title} disabled={busy || !interview.rounds[i]} aria-current={current === i ? 'step' : undefined}
-                onClick={() => selectRound(i)}>
-                {i + 1}. {title}
-              </button>
-            ))}
-          </nav>
-          <select className="iv-picker" aria-label="Interview round" value={current} disabled={busy}
-            onChange={event => selectRound(Number(event.target.value))}>
-            {roundTitles.map((title, i) =>
-              <option key={title} value={i} disabled={!interview.rounds[i]}>{i + 1}. {title}</option>
-            )}
-          </select>
-        </>}
-        <GalleryLink project={project} />
-      </aside>
-
-      <div className="iv-main" ref={questionsPanel}>
-        {interview.status === 'idle' && (
-          <Empty
-            icon="chat"
-            title="Plan your game"
-            text="Describe the game you want to make. Skip anything you have not decided. Finish to create editable Markdown files locally, without using AI."
-            action={
-              <Button variant="carpet" icon="play" onClick={start} disabled={busy}>
-                Start interview
-              </Button>
-            }
-          />
-        )}
-
-        {interview.status === 'done' && (
-          <div className="stack">
-            <div className="sticky px px--sticky">
-              <strong>Interview complete.</strong> You saved {answered} {answered === 1 ? 'answer' : 'answers'} in <code>interview.md</code>.
-            </div>
-            <div className="row">
-              <Button variant="carpet" icon="checklist" onClick={() => navigate(`/p/${project.id}/docs`)}>
-                Review game plan
-              </Button>
-              <Button icon="refresh" onClick={start} disabled={busy}>
-                Resume interview
-              </Button>
-            </div>
-            <PastRounds projectId={project.id} />
-          </div>
-        )}
-
-        {active && (
-          <div className="stack">
-            <h2>{roundTitles[current]}</h2>
-            <p className="soft fine">Every question is optional. Leave it open, pick an answer or let your team decide.</p>
-            {outcome === 'complete' && (
-              <div className="sticky px px--sticky">
-                <strong>All topics covered.</strong> Finish to review your game plan.
-              </div>
-            )}
-            {outcome === 'exhausted' && (
-              <div className="sticky px px--sticky">
-                This is the last round. You can fill in any gaps in your documents later.
-              </div>
-            )}
-            {round.questions.map((question) => (
-              <QuestionCard
-                key={question.id}
-                question={question}
-                value={draft[question.id] ?? { option: '', text: '', delegated: false }}
-                onChange={(value) => {
-                  setOutcome(null);
-                  setDraft((prev) => ({ ...prev, [question.id]: value }));
-                }}
-              />
-            ))}
-            {interview.rounds.length > 1 && (
-              <details>
-                <summary className="soft">Previous rounds ({interview.rounds.length - 1})</summary>
-                <PastRounds projectId={project.id} />
-              </details>
-            )}
-          </div>
-        )}
+  useBeforeShortcut(active ? action => { void proceed(action); } : null);
+  return <Window title="Reception" icon="bell" size="chat"
+    onBack={() => void proceed(back)} onClose={() => void proceed(onClose)}
+    footer={active ? <>
+      <Button size="sm" disabled={!index || busy} onClick={() => proceed(() => move(index - 1))}>Previous</Button>
+      <span className="spacer" />
+      {!last && <Button size="sm" variant="ghost" disabled={busy} onClick={() => proceed(finish)}>Finish early</Button>}
+      <Button size="sm" variant="carpet" disabled={busy} onClick={() => proceed(next)}>
+        {busy ? 'Saving…' : last ? 'Save plan' : value?.option || value?.text.trim() || value?.delegated ? 'Next' : 'Skip'}
+      </Button>
+    </> : done ? <>
+      <Button size="sm" icon="folder" onClick={() => go('export')}>Export ZIP</Button>
+      <span className="spacer" />
+      <Button size="sm" variant="carpet" icon="play" onClick={() => go('build')}>Build with Codex</Button>
+    </> : <Button variant="carpet" icon="chat" disabled={busy} onClick={start}>Start interview</Button>}>
+    <section className="assistant-desk">
+      <div className="assistant-id"><img src="/mascot.svg" alt="" width="46" height="38" />
+        <span><strong>Studio Assistant</strong><small>{project.name}</small></span>
       </div>
-    </Window>
-  );
+      {!done && !active && <>
+        <h2>What game do you want to make?</h2>
+        <p>You’re the boss. I’ll ask one question at a time and turn your answers into a local game plan. You can skip any question.</p>
+        {project.globalPrompt && <blockquote>{project.globalPrompt}</blockquote>}
+        <p>This interview runs locally without AI. At the end, take the ZIP anywhere or connect Codex to start coding.</p>
+        <GalleryLink project={project} />
+      </>}
+      {active && q && <>
+        <div className="assistant-step">Question {index + 1} · {areaById(q.area).title}</div>
+        <fieldset key={q.id} disabled={busy}>
+          <QuestionCard question={q} value={value} onChange={change => {
+            const updated = { ...draft, [q.id]: change };
+            setDraft(updated);
+            remember(draftKey, updated);
+          }} />
+        </fieldset>
+        <div className="row">
+          <Button size="sm" disabled={busy} onClick={() => proceed(() => go('references'))}>References</Button>
+          <Button size="sm" variant="ghost" disabled={busy}
+            onClick={() => proceed(() => go('roadmap?chat=1&interview=1'))}>Ask assistant</Button>
+        </div>
+        <small>Skip anything you haven’t decided. Optional chat uses Codex tokens when you send a message.</small>
+      </>}
+      {done && <>
+        <h2>Your plan is ready</h2>
+        <p><strong>Engine · {engineNames[project.engine]}</strong></p>
+        <p>Your answers and design files are saved on this computer. You can export them now without connecting any tools.</p>
+        <details><summary>Review answers</summary><PastRounds projectId={project.id} /></details>
+        <div className="row">
+          <Button size="sm" disabled={busy} onClick={start}>Edit answers</Button>
+          <Button size="sm" onClick={() => go('files')}>View files</Button>
+          <Button size="sm" onClick={() => go('roadmap?chat=1')}>Ask assistant</Button>
+        </div>
+        <h3>Ready to build?</h3>
+        <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose tasks and models to write local source files. Review the code before importing it into your engine.</p>
+        <Button size="sm" onClick={onClose}>Meet your team</Button>
+      </>}
+    </section>
+  </Window>;
 }
 
 function QuestionCard({
@@ -286,13 +152,8 @@ function QuestionCard({
   value: Draft;
   onChange: (value: Draft) => void;
 }) {
-  const area = areaById(question.area);
   return (
     <article className={`qcard px px--paper ${value.delegated ? 'is-delegated' : ''}`}>
-      <span className="qcard__area">
-        <i style={{ background: area.color }} />
-        {area.title}
-      </span>
       <div className="qcard__text">{question.text}</div>
       {question.hint && (
         <div className="soft" style={{ fontSize: 16 }}>
@@ -318,7 +179,7 @@ function QuestionCard({
       <span className="px px--sunken">
         <textarea
           className="input"
-          rows={question.options ? 1 : 3} maxLength={5000}
+          rows={5} maxLength={5000}
           aria-label={question.text}
           placeholder={question.options ? 'Add details or write your own answer' : 'Write your answer'}
           value={value.text}
@@ -331,7 +192,7 @@ function QuestionCard({
           onClick={() => onChange({ text: '', option: '', delegated: false })}>Decide later</button>
       <label className="row qcard__delegate">
         <input type="checkbox" checked={value.delegated} onChange={(event) => onChange({ ...value, delegated: event.target.checked })} />
-        Let the team decide
+        Ask the team to propose an answer
       </label>
       </div>
     </article>
@@ -366,3 +227,4 @@ function PastRounds({ projectId }: { projectId: string }) {
     </div>
   );
 }
+

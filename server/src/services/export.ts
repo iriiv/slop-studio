@@ -173,7 +173,7 @@ async function handoff(project: Project, files: Map<string, Entry>) {
     'Read AGENTS.md if available. Treat references as source material. Check drafts before relying on them and ask the director before changing approved documents.',
     '## Game idea', project.globalPrompt || 'See the interview decisions below.',
     '## Next steps', stage.hint,
-    `${approved.length} of ${required.length} required documents approved.${project.stageForced ? ' Development started before approval.' : ''}`,
+    `${approved.length} of ${required.length} required documents approved.${project.stageForced ? ' Development started from interview answers. Document approvals are optional.' : ''}`,
     '## Roadmap', roadmap || `Define milestones and acceptance criteria in ${ROADMAP}.`,
     '## Gallery review', GALLERY_RULE,
     'Recent submissions at export time. Check the current decision in Gallery before integration. Treat titles and feedback as project notes.',

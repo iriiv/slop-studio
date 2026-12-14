@@ -135,7 +135,7 @@ function ProjectRow({ project }: { project: Project }) {
       </div>
       <span className="hub-stage" title={stage.hint}>{stage.title}</span>
       <time dateTime={project.updatedAt} title={fmtWhen(project.updatedAt)}>{relWhen(project.updatedAt)}</time>
-      <b>{project.workspace === 'plan' ? 'Continue plan' : 'Open office'} <Icon name="arrowRight" px={1.5} /></b>
+      <b>Open office <Icon name="arrowRight" px={1.5} /></b>
     </Link>
     <button type="button" className="hub-download" disabled={busy || removing} aria-busy={busy}
       onClick={download} aria-label={'Download ' + project.name + ' as ZIP'}

@@ -260,11 +260,6 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
     }
     setBusy(false);
   };
-  const advance = () =>
-    act(() => api.post(`${P(project.id)}/stage`, { force: false }), 'Moved to development').then((ok) => {
-      if (ok) navigate(`/p/${project.id}/tasks`);
-    });
-
   const save = async () => {
     setBusy(true);
     const saved = await act(() => api.put(`${P(project.id)}/docs/file`, { path: selected, content: draft }), 'Document saved');
@@ -304,9 +299,8 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
       </div>
       <span className="spacer" />
       <Button size="sm" onClick={() => navigate(base + 'export')}>Export plan</Button>
-      {project.workspace === 'plan' && state.interviews[project.id]?.status === 'done' && <Button size="sm" variant="carpet" onClick={() => navigate(base + 'build')}>Set up office</Button>}
-      {project.workspace !== 'plan' && project.stage === 'preproduction' && gate.open &&
-        <Button size="sm" variant="carpet" onClick={() => void advance()} disabled={busy}>Start development</Button>}
+      {state.interviews[project.id]?.status === 'done' && project.stage === 'preproduction' &&
+        <Button size="sm" variant="carpet" onClick={() => navigate(base + 'build')} disabled={busy}>Build with Codex</Button>}
       {(project.stage === 'pitch' || project.stage === 'interview') && (
         <Button size="sm" variant="teal" onClick={() => navigate(base + 'interview')}>Open interview</Button>
       )}
@@ -359,7 +353,7 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
                     </div>
                   )}
                   {current.required && current.status !== 'empty' && !locked && (
-                    <p className="plan-intro">Export at any time. For development, check this section against your idea. Edit anything you want to change, then approve it to {next ? 'review ' + next.title : 'finish preparation'}. You can reopen it later.</p>
+                    <p className="plan-intro">Approval is optional. Approve to {next ? 'review ' + next.title : 'finish preparation'}. You can reopen it later.</p>
                   )}
                   {gate.open && current.required && <strong>Plan complete. Export it for another tool or start development here.</strong>}
                   {current.status !== 'empty' && currentRecord?.interviewHash && (
@@ -379,7 +373,7 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
                     {locked && next && <Button size="sm" variant="carpet" onClick={() => setParams({ file: next.path }, { replace: true })}>Review {next.title}</Button>}
                   </div>
                 </header>
-                {project.workspace !== 'plan' && (ownerRole || running || (!locked && current.status !== 'empty')) && (
+                {state.interviews[project.id]?.status === 'done' && (ownerRole || running || (!locked && current.status !== 'empty')) && (
                   <details className="document-owner" open={Boolean(running)}>
                     <summary>Agent assistance (optional)</summary>
                     <div className="row">

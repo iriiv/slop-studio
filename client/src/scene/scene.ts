@@ -7,7 +7,7 @@ import { departmentRoom, fitOffice, insideRoom, labelLayout, office, roomIds, ty
 
 interface SceneSnapshot {
   employees: EmployeeView[];
-  orchestrator: { look: Look; hasAdvice: boolean };
+  orchestrator: { look: Look; hasAdvice: boolean; intake?: boolean };
   lines: Record<string, string>;
   pendingReviews?: number;
 }
@@ -50,6 +50,7 @@ export class OfficeScene {
   private lastTooltip = '';
   private dirty = true;
   private hasAdvice = false;
+  private intake = false;
   private pendingReviews = 0;
   private playing = false;
   setPlaying(playing: boolean) {
@@ -92,11 +93,12 @@ export class OfficeScene {
   sync(data: SceneSnapshot) {
     this.staff.clear();
     this.staff.set('orchestrator', [{
-      id: 'orchestrator', name: 'Boss', room: 'orchestrator',
+      id: 'orchestrator', name: 'Studio Assistant', room: 'orchestrator',
       status: 'idle', look: data.orchestrator.look, hiredAt: '',
     }]);
     this.lines = data.lines;
     this.hasAdvice = data.orchestrator.hasAdvice;
+    this.intake = Boolean(data.orchestrator.intake);
     this.pendingReviews = data.pendingReviews ?? 0;
     for (const person of data.employees) {
       const id = departmentRoom(person.room);
@@ -370,7 +372,7 @@ export class OfficeScene {
     } else if (hover?.person) {
       const pos = overlays.find((p) => p.id === hover.room)!;
       const p = hover.person;
-      const line = p.id === 'orchestrator' ? 'Open chat' : this.lines[p.id] || (p.status === 'working' ? 'Working' : p.status === 'idle' ? 'View profile' : 'Check task log');
+      const line = p.id === 'orchestrator' ? (this.intake ? 'Open Reception' : 'Ask assistant') : this.lines[p.id] || (p.status === 'working' ? 'Working' : p.status === 'idle' ? 'View profile' : 'Check task log');
       this.onTooltip({ x: pos.x + p.x * scale, y: pos.y + (p.y + signs.rise - 33) * scale }, p.name, line);
       this.lastTooltip = p.id;
     } else if (this.lastTooltip) {

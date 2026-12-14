@@ -244,3 +244,14 @@ export function registerCrew(app: Express) {
     }
   });
 }
+
+export async function ensureStarterTeam(project: Project) {
+  if (project.starterTeamAdded) return;
+  const starter = ['gameplay-developer', 'copywriter', 'code-reviewer'];
+  const missing = () => starter.filter(id => !employeesOf(project.id).some(person => person.roleId === id));
+  await Promise.all(missing().map(id => ensureRoleProfile(project, id)));
+  if (project.starterTeamAdded || getProject(project.id) !== project) return;
+  for (const id of missing()) hire(project, id);
+  autoAssignOpenTasks(project);
+  store.mutate(() => { project.starterTeamAdded = true; touch(project); });
+}

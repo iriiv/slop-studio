@@ -16,7 +16,7 @@ import { Icon, PixelArt } from '../ui/PixelArt';
 import { Badge, Button, Portrait, taskTone } from '../ui/kit';
 
 const pictograms: Record<OfficeId, string[]> = {
-  orchestrator: ['.........','....#....','#..###..#','##.###.##','#########','.#######.','.........','.#######.','.........'],
+  orchestrator: ['...###...','....#....','..#####..','.#.....#.','#.......#','#########','.........','#########','.........'],
   design: ['...###...','..#####..','.##...##.','.#.....#.','.##...##.','..#####..','...###...','.........','...###...'],
   art: ['.......##','......###','.....###.','....###..','...###...','.##.#....','####.....','###......','##.......'],
   dev: ['.....#...','..#..#...','.##..#.##','##..#...#','#...#..##','##..#..#.','.###..#..','...#.....','...#.....'],
@@ -41,6 +41,10 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const selectedId = useApp((s) => s.selectedEmployeeId);
   const advice = useAdvice(projectId);
   const project = state?.projects.find((p) => p.id === projectId);
+  const navigate = useNavigate();
+  const interview = state?.interviews[projectId]?.status;
+  const intake = project?.workspace === 'plan' && !project.starterTeamAdded && interview !== 'done';
+  const action = intake ? interview === 'active' ? 'Resume interview' : 'Start at Reception' : 'Ask assistant';
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
   const [radio, setRadio] = useState<'off' | 'mini' | 'open'>('off');
@@ -49,7 +53,10 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const galleryLabel = useRef<HTMLButtonElement>(null);
   const tooltip = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
-  const openRoom = useEffectEvent(onOpenRoom);
+  const openRoom = useEffectEvent((room: RoomId, person?: string) => {
+    if (!intake && person === 'orchestrator') navigate('/p/' + projectId + '/roadmap?chat=1');
+    else onOpenRoom(room);
+  });
   const { win, dept } = useParams();
   const blocked = Boolean(win || dept);
 
@@ -95,7 +102,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     scene.onPick = (room, person) => {
       useApp.setState({ selectedEmployeeId: person && person !== 'orchestrator' ? person : null });
       if (room === 'radio') { setRadio(mode => mode === 'open' ? 'mini' : 'open'); return; }
-      if (room && (!person || person === 'orchestrator')) openRoom(room);
+      if (room && (!person || person === 'orchestrator')) openRoom(room, person);
     };
     scene.start();
     return () => {
@@ -124,10 +131,10 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     return {
       employees: list,
       pendingReviews: state ? pendingReviews(state, projectId) : 0,
-      orchestrator: { look: orchestratorLook(roleById('orchestrator')), hasAdvice: Boolean(advice && (advice.hires.length || advice.alerts.length)) },
+      orchestrator: { look: orchestratorLook(roleById('orchestrator')), intake, hasAdvice: intake || Boolean(advice && (advice.hires.length || advice.alerts.length)) },
       lines,
     };
-  }, [employees, state, projectId, advice]);
+  }, [employees, state, projectId, advice, intake]);
 
   useEffect(() => {
     sceneRef.current?.sync(snapshot);
@@ -150,12 +157,12 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
       <div className="office-viewport">
         <canvas ref={canvasRef} tabIndex={0} aria-label="Studio map. Drag or use the arrow keys to pan. Scroll or use plus and minus to zoom." />
         <div className="office-overlays">
-          {roomIds.map((id) => {
+          {roomIds.filter(id => !intake || id === 'orchestrator').map((id) => {
             const team = snapshot.employees.filter((person) => departmentRoom(person.room) === id);
             const working = team.filter((p) => p.status === 'working').length;
             const group = roomModelGroup(id);
             const settings = state?.settings;
-            const route = settings?.codexEnabled && project ? modelRoute(settings, project, group) : undefined;
+            const route = !intake && settings?.codexEnabled && project ? modelRoute(settings, project, group) : undefined;
             const model = route && 'Codex · ' + modelDescription(route);
             const note = model && settings && project && group === 'art'
               ? model + '\n3D modeling · ' + modelDescription(modelRoute(settings, project, '3d')) : model;
@@ -169,7 +176,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
                 onClick={() => { useApp.setState({ selectedEmployeeId: null }); onOpenRoom(id); }}>
                 <PixelArt rows={pictograms[id]} px={1.6} />
                 <span className="room-label__name">{ROOMS[id].title}</span>
-                {id === 'orchestrator' && <span className="room-label__short">Boss</span>}
+                {id === 'orchestrator' && <span className="room-label__short">Desk</span>}
                 {team.length > 0 && <small className={working ? 'is-working' : ''}>{working ? working + '/' : ''}{team.length}</small>}
                 {route && <ModelBadge compact route={route} />}
               </button>
@@ -188,11 +195,11 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         </div>
       </div>
       <div className={'map-tools' + (selected ? ' has-profile' : '')}>
-        {project && !selected && !blocked ? (
+        {project && !intake && !selected && !blocked ? (
           <AgentPower key={projectId} floating project={project} team={employees} advice={advice} />
         ) : <span />}
-        <button type="button" className="map-chat" aria-label="Ask the Boss" onClick={() => onOpenRoom('orchestrator')}>
-          <Icon name="crown" px={2} /><span>Ask the Boss</span><Icon name="arrowRight" px={2} />
+        <button type="button" className="map-chat" aria-label={action} onClick={() => intake ? onOpenRoom('orchestrator') : navigate('/p/' + projectId + '/roadmap?chat=1')}>
+          <Icon name={intake ? "bell" : "chat"} px={2} /><span>{action}</span><Icon name="arrowRight" px={2} />
         </button>
         <div className="radio-dock">
           {radio !== 'off' && <Radio onPlayback={onPlayback} mini={radio === 'mini'}

@@ -6,7 +6,7 @@ import type { Project } from '@shared/types';
 import { api, P } from '../lib/api';
 import type { IconName } from '../pixel/icons';
 import { act, pendingReviews, useApp } from '../lib/store';
-import { PlanningDesk, BuildSetup } from './PlanningDesk';
+import { BuildSetup } from './PlanningDesk';
 import { OfficeView } from '../office/OfficeView';
 import { Icon } from '../ui/PixelArt';
 import { Loading } from '../ui/kit';
@@ -29,7 +29,7 @@ export type WindowId = (typeof WINDOWS)[number];
 
 const ROOMS: Record<RoomId, string> = {
   reception: 'reception',
-  orchestrator: 'roadmap?chat=1',
+  orchestrator: 'interview',
   meeting: 'interview',
   design: 'team/design',
   marketing: 'team/marketing',
@@ -48,11 +48,10 @@ const ROOMS: Record<RoomId, string> = {
 const MENU: { group: string; items: [string, IconName, string][] }[] = [
   { group: 'Project', items: [
     ['', 'office', 'Office'],
-    ['plan', 'bulb', 'Game plan'],
     ['build', 'play', 'Build setup'],
-    ['roadmap?chat=1', 'chat', 'Ask the Boss'],
+    ['roadmap?chat=1', 'chat', 'Ask assistant'],
     ['roadmap', 'checklist', 'Game roadmap'],
-    ['interview', 'bulb', 'Interview'],
+    ['interview', 'bulb', 'Reception'],
     ['references', 'image', 'References'],
     ['reception', 'bell', 'Project details'],
   ] },
@@ -104,10 +103,18 @@ export default function ProjectShell() {
     const studio = useApp.getState().state;
     const path = room === 'gallery' && studio && projectId && !pendingReviews(studio, projectId)
       ? 'references' : ROOMS[room];
-    if (path) navigate('/p/' + projectId + '/' + path);
+    const current = studio?.projects.find(p => p.id === projectId);
+    const planning = current?.workspace === 'plan' && !current.starterTeamAdded
+      && projectId && studio?.interviews[projectId]?.status !== 'done';
+    if (path) navigate('/p/' + projectId + '/' + (planning && (path.startsWith('team/') || path === 'tasks') ? 'interview' : path));
   }, [navigate, projectId]);
 
   const project = state && projectId ? state.projects.find((p) => p.id === projectId) : undefined;
+
+  const needsTeam = project && !project.starterTeamAdded && state?.interviews[project.id]?.status === 'done';
+  useEffect(() => {
+    if (projectId && needsTeam) void act(() => api.post(P(projectId) + '/starter-team'));
+  }, [projectId, needsTeam]);
 
   if (!state) {
     return (
@@ -132,18 +139,17 @@ export default function ProjectShell() {
   const back = () => trail.current.length > 1 ? navigate(-1) : close();
   const valid = win && (WINDOWS as readonly string[]).includes(win) ? (win as WindowId) : null;
   const windowProps = { project, onClose: close };
-  const planning = project.workspace === 'plan' || valid === 'plan';
+
 
   return (
     <div className="app">
-      {!planning && <Hud key={project.id} project={project} active={active} go={shortcut} />}
+      <Hud key={project.id} project={project} active={active} go={shortcut} />
       <WindowBack.Provider value={back}>
         <ShortcutGuard.Provider value={beforeShortcut}>
           <main className="main" key={'main-' + project.id}>
-            {planning ? <PlanningDesk project={project} go={go} /> : <>
-              {!win && <OfficeToolbar project={project} go={go} />}
-              <OfficeView projectId={project.id} onOpenRoom={openRoom} />
-            </>}
+            {!win && <OfficeToolbar project={project} go={go} />}
+            <OfficeView projectId={project.id} onOpenRoom={openRoom} />
+            {valid === 'plan' && <Navigate to={'/p/' + project.id + '/interview'} replace />}
             {win && !valid && <Navigate to={`/p/${project.id}`} replace />}
             {valid === 'creator' && <CreatorDialog onClose={back} />}
             {valid && valid !== 'plan' && valid !== 'references' && valid !== 'gallery' && valid !== 'creator' && <div className="panel-stack">
@@ -219,6 +225,7 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
   const running = useApp((s) => s.state!.tasks.filter((t) =>
     t.projectId === project.id && (t.status === 'running' || t.status === 'queued')).length);
   const hires = useApp((s) => s.advice[project.id]?.hires.length ?? 0);
+  const intake = useApp(s => project.workspace === 'plan' && !project.starterTeamAdded && s.state!.interviews[project.id]?.status !== 'done');
   const interviewing = useApp((s) => s.state!.interviews[project.id]?.status === 'active');
   const badges: Record<string, number | string> = { tasks: running, team: hires, gallery: reviews, interview: interviewing ? 'Resume' : '' };
   const teamLabel = busy + ' of ' + team.length + ' agents working';
@@ -234,9 +241,9 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
           <ProjectTitle project={project} />
         </div>
         <ProjectChecklist key={project.id} project={project} go={go} />
-        <button type="button" className="hud__team" title={teamLabel} aria-label={'View team. ' + teamLabel} onClick={() => go('team')}>
+        {!intake && <button type="button" className="hud__team" title={teamLabel} aria-label={'View team. ' + teamLabel} onClick={() => go('team')}>
           <Icon name="user" px={1.5} />{busy}/{team.length}
-        </button>
+        </button>}
       </>}
       {references && <ReferencesDrawer project={project} initialTab="references" onClose={() => setReferences(false)} />}
       <button type="button" className="hud__menu" aria-label="Open studio menu" aria-haspopup="dialog"
@@ -254,7 +261,7 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
           {MENU.map(({ group, items }) => (
             <section key={group}>
               <h3>{group}</h3>
-              {items.map(([path, icon, label]) => (
+              {items.filter(([path]) => !intake || !['team', 'team?profiles=1', 'tasks', 'artwork', 'docs', 'build'].includes(path)).map(([path, icon, label]) => (
                 <button key={path} type="button" aria-current={active === path ? 'page' : undefined}
                   onClick={() => { drawer.current?.close(); if (path === 'references') setReferences(true); else go(path); }}>
                   <Icon name={icon} />

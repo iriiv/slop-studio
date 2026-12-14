@@ -1,28 +1,24 @@
-.planning-desk {
-  height: 100%; overflow: auto; color: #fff3dd; font: 500 18px/1.35 var(--font-ui);
-  background: radial-gradient(ellipse at top, #3a3058, transparent 73%), #211d37;
+.assistant-desk {
+  display: grid; gap: 18px; align-content: start; min-width: 0;
+  font: 500 17px/1.45 var(--font-ui); overflow-wrap: anywhere;
 }
-.planning-desk > div { max-width: 720px; margin: auto; padding: 36px 22px 70px; }
-.planning-desk a, .planning-desk button { display: flex; align-items: center; gap: 12px; color: #dbceff; }
-.planning-desk h1 { margin: 32px 0 4px; font-size: 36px; overflow-wrap: anywhere; }
-.planning-desk h2 { margin: 32px 0 14px; font-size: 23px; }
-.planning-desk p { color: #b0a6ce; margin: 0 0 20px; }
-.planning-desk button {
-  justify-content: space-between; text-align: left; padding: 15px 10px;
-  width: 100%; font: inherit; cursor: pointer; background: none; border: 0; border-top: 2px solid #51476a;
+.assistant-id {
+  display: flex; align-items: center; gap: 14px; color: var(--ink);
+  padding-bottom: 14px; border-bottom: 2px solid var(--putty-3);
 }
-.planning-desk button span { min-width: 0; }
-.planning-desk button small { display: block; color: #c5bddc; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.planning-desk button.suggested, .planning-desk button:hover { color: #ffda71; background: #ffffff08; }
-.planning-desk button:disabled { opacity: .55; cursor: default; }
-.planning-desk button.plan-complete { color: #8ce5be; background: #55da9f0a; }
-.planning-desk button.plan-complete:hover { background: #55da9f17; }
-.planning-desk button > svg { flex: none; }
+.assistant-id img { image-rendering: pixelated; }
+.assistant-id strong { display: block; font-size: 20px; }
+.assistant-id small, .assistant-desk > small { color: var(--ink-soft); }
+.assistant-desk blockquote { padding: 14px 16px; margin: 0; background: var(--paper); border-left: 4px solid var(--carpet); }
+.assistant-desk fieldset { margin: 0; padding: 0; border: 0; min-width: 0; }
+.assistant-step { color: var(--carpet-dark); font-weight: 700; }
+.assistant-desk .qcard { gap: 16px; padding: 18px; }
+.assistant-desk .qcard__text { font-size: 23px; }
+.assistant-desk .qcard textarea { min-height: 120px; line-height: 1.45; }
+.assistant-desk summary { cursor: pointer; color: var(--carpet-dark); font-weight: 700; margin-bottom: 10px; }
+.assistant-desk > a { color: var(--carpet-dark); }
+.project-todo button { transition: color 200ms ease; }
 @media (prefers-reduced-motion: no-preference) {
-  .planning-desk button { transition: color 220ms ease, background-color 220ms ease; }
-  .planning-desk .plan-complete > svg { animation: plan-check 280ms ease-out; }
-  @keyframes plan-check {
-    from { opacity: 0; transform: scale(.6); }
-    70% { transform: scale(1.12); }
-  }
+  .project-todo button.done svg { animation: plan-check 260ms ease-out; }
+  @keyframes plan-check { from { opacity: 0; transform: scale(.55); } }
 }

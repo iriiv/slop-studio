@@ -47,7 +47,7 @@ function TeamModels({ project, level }: { project: Project; level: number }) {
           <div className="power-models__row" key={tier}>
             <ModelBadge route={teams[0]} />
             <span>{teams[0].model || 'Codex default'}</span>
-            <span>{teams.length === routes.length ? 'All teams, interviews and the Boss'
+            <span>{teams.length === routes.length ? 'All teams, interviews and your assistant'
               : teams.map(r => GROUP_LABELS[r.group]).join(' · ')}</span>
           </div>
         );

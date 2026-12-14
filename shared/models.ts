@@ -8,7 +8,7 @@ export const TIER_LABELS: Record<ModelTier, string> = { light: 'Light', balanced
 export const MODEL_GROUPS = ['orchestrator', 'interview', 'design', 'dev', 'art', '3d', 'audio', 'content', 'marketing', 'qa'] as const;
 export type ModelGroup = typeof MODEL_GROUPS[number];
 export const GROUP_LABELS: Record<ModelGroup, string> = {
-  orchestrator: 'Boss', interview: 'Interview', design: 'Design', dev: 'Development',
+  orchestrator: 'Assistant', interview: 'Interview', design: 'Design', dev: 'Development',
   art: 'Art', '3d': '3D modeling', audio: 'Audio', content: 'Writing', marketing: 'Marketing & research', qa: 'QA & review',
 };
 export const DEFAULT_TIERS: Record<ModelGroup, ModelTier> = {

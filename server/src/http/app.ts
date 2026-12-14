@@ -19,7 +19,7 @@ import { askOrchestrator, chatSchema } from '../services/chat';
 import { planTeam } from '../services/teamPlan';
 import { getModelCatalog } from '../services/modelCatalog';
 import { MODEL_TIERS, MODEL_GROUPS, MODEL_ID } from '../../../shared/models';
-import { registerCrew, ensureRoleProfile } from '../services/crew';
+import { registerCrew, ensureRoleProfile, ensureStarterTeam } from '../services/crew';
 import { registerExport } from '../services/export';
 import { pickProjectsFolder } from '../services/folderPicker';
 import { preparePlan } from '../services/preparePlan';
@@ -279,10 +279,18 @@ export function createApp(selectFolder = pickProjectsFolder) {
     res.json({ ok: true });
   });
 
+  app.post('/api/projects/:id/starter-team', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    if (interviewOf(project.id).status !== 'done') throw new ApiError(409, 'Finish the interview first.');
+    await ensureStarterTeam(project);
+    res.json({ ok: true });
+  });
+
   app.post('/api/projects/:id/office', async (req, res) => {
     const project = projects.getProject(req.params.id);
     const { engine } = parse(z.object({ engine: z.enum(['roblox', 'unity', 'unreal', 'godot']) }), req.body);
     await projects.openOffice(project, engine);
+    await ensureStarterTeam(project);
     res.json(project);
   });
 
@@ -512,6 +520,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const project = projects.getProject(req.params.id);
     await writeInterviewFile(project);
     await preparePlan(project);
+    await ensureStarterTeam(project);
     res.json(finishInterview(project));
   });
 
@@ -544,7 +553,16 @@ export function createApp(selectFolder = pickProjectsFolder) {
 
   // Tasks
   app.post('/api/projects/:id/tasks/dispatch', (req, res) => {
-    res.json(dispatchTasks(projects.getProject(req.params.id), parse(dispatchSchema, req.body)));
+    const project = projects.getProject(req.params.id);
+    const result = dispatchTasks(project, parse(dispatchSchema, req.body));
+    if (project.workspace === 'office' && project.stage === 'preproduction' && result.tasks.some(t => t.kind === 'dev')) {
+      store.mutate(() => {
+        project.stage = 'development';
+        project.stageForced = content.templates.some(doc => doc.required && store.state.docs[project.id]?.[doc.path]?.status !== 'approved');
+        projects.touch(project);
+      });
+    }
+    res.json(result);
   });
 
   app.post('/api/projects/:id/tasks', (req, res) => {

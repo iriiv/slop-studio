@@ -14,6 +14,7 @@ export interface Project {
   name: string;
   engine: Engine;
   workspace?: 'plan' | 'office';
+  starterTeamAdded?: boolean;
   folder: string;
   stage: Stage;
   /** The director skipped required approvals to start development. */

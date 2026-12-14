@@ -123,7 +123,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
       <div className="team-run stack">
         {!enabled ? <p><Link to={studio + '/settings'}>Enable Codex</Link> to plan and run a team assignment.</p> : <>
           <div className="row">
-            <h3>Boss</h3>
+            <h3>Studio Assistant</h3>
             <ModelBadge route={route} />{route.model || 'Codex default'}
           </div>
           {!canPlan ? <p><Link to={studio + '/team'}>Hire specialists</Link> to work on this goal.</p> :
@@ -155,7 +155,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
           {!!existing.length && <section><h3>Assigned backlog</h3>{choices(existing)}</section>}
           {!plan && !existing.length && <p className="soft">Already have a plan? Assign a new task in <Link to={studio + '/tasks'}>Tasks</Link> to run it here. Start document drafts and reviews from Documents.</p>}
           {selected.length > 25 && <p role="alert">Select up to 25 tasks per run.</p>}
-          {(!!plan || !!existing.length) && <p className="soft">Each selected task uses tokens and sends the assignment, profile, skills, game brief, interview, team and attached image notes to Codex. {project.workspace === 'office' ? 'Development tasks can save source files alongside Markdown notes in docs/worknotes. With project context enabled, approved design excerpts go to Codex. Review code before importing it.' : 'Results are Markdown drafts. Your game stays unchanged.'}</p>}
+          {(!!plan || !!existing.length) && <p className="soft">Each selected task uses tokens and sends the assignment, profile, skills, game brief, interview, team and attached image notes to Codex. {project.workspace === 'office' ? 'Development starts from the current interview. With project context enabled, Codex also receives approved design excerpts. Documents stay editable unless you approve them. Review source files in docs/worknotes before importing them.' : 'Results are Markdown drafts. Your game stays unchanged.'}</p>}
         </>}
       </div>
     </Window>

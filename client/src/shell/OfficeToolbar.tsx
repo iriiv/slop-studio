@@ -7,8 +7,8 @@ import { modelDescription } from '../ui/ModelBadge';
 import './toolbar.css';
 
 const buttons: { path: string; label: string; group?: ModelGroup }[] = [
-  { path: 'reception', label: 'Reception' },
-  { path: 'interview', label: 'Interview', group: 'interview' },
+  { path: 'interview', label: 'Reception', group: 'interview' },
+  { path: 'reception', label: 'Game idea' },
   { path: 'docs', label: 'Documents' },
   { path: 'team/content', label: 'Writing', group: 'content' },
   { path: 'tasks', label: 'Tasks' },
@@ -18,6 +18,7 @@ const buttons: { path: string; label: string; group?: ModelGroup }[] = [
 ];
 
 export function OfficeToolbar({ project, go }: { project: Project; go: (path: string) => void }) {
+  const intake = useApp(s => project.workspace === 'plan' && !project.starterTeamAdded && s.state!.interviews[project.id]?.status !== 'done');
   const [tour, setTour] = useState(false);
   const settings = useApp(s => s.state!.settings);
   const running = useApp(s => s.state!.tasks.filter(t => t.projectId === project.id &&
@@ -25,7 +26,7 @@ export function OfficeToolbar({ project, go }: { project: Project; go: (path: st
   return (
     <>
       <nav className="office-dock" aria-label="Studio shortcuts">
-        {buttons.map(({ path, label, group }) => {
+        {buttons.filter(b => !intake || !['docs', 'team/content', 'tasks'].includes(b.path)).map(({ path, label, group }) => {
           const model = settings.codexEnabled && group ? modelDescription(modelRoute(settings, project, group)) : undefined;
           const count = path === 'tasks' && running > 0 ? running : null;
           const hint = count ? count + ' tasks queued or running' : model;

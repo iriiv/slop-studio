@@ -8,12 +8,12 @@ const steps = [
   {
     targets: [shortcut('Reception')],
     title: 'Start at Reception',
-    text: 'Give your game a name and describe what players do. You can come back here to change the idea at any time.',
+    text: 'Select the gold Reception sign. Your assistant guides you through one question at a time.',
   },
   {
-    targets: [shortcut('Interview')],
+    targets: [shortcut('Game idea')],
     title: 'Shape the gameplay',
-    text: 'Open Interview to plan mechanics, controls and art. Every question is optional. Choose “Save & discuss” to talk through a decision.',
+    text: 'Describe your game in your own words. You can edit the idea or add references at any time.',
   },
   {
     targets: [shortcut('References')],
@@ -22,13 +22,13 @@ const steps = [
   },
   {
     targets: ['.room-label--orchestrator', '.map-chat'],
-    title: 'Meet the Boss',
-    text: 'Select the gold office sign or “Ask the Boss” to discuss your plan. Sending a message to Codex uses tokens.',
+    title: 'Meet your assistant',
+    text: 'You direct the game. Your assistant collects decisions locally. Use Ask assistant for optional Codex feedback.',
   },
   {
     targets: ['.room-label--dev', '.room-label--art', '.hud__team'],
     title: 'Choose your team',
-    text: 'Select a department to hire specialists or a character to see their task. With Codex on, the bars show each team’s model tier.',
+    text: 'Finish the interview to meet your developer, writer and code reviewer. Select a department to hire more specialists. With Codex on, the bars show each team’s model tier.',
   },
   {
     targets: ['.power--map', '.hud__team'],
