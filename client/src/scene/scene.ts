@@ -1,6 +1,6 @@
 import type { RoomId } from '@shared/roles';
 import type { Look } from '../pixel/characters';
-import { drawAmenities, foundation } from './foundation';
+import { drawAmenities, drawRadio, foundation } from './foundation';
 import { Interior } from './art';
 import { occupants, drawPerson, drawCat, type Person, type EmployeeView } from './actors';
 import { departmentRoom, fitOffice, insideRoom, labelLayout, office, roomIds, type OfficeId, type Pt, type Room } from './map';
@@ -12,7 +12,7 @@ interface SceneSnapshot {
   pendingReviews?: number;
 }
 
-type Target = { room: OfficeId; person?: Person } | { room: 'kitchen' | 'gallery'; person?: never };
+type Target = { room: OfficeId; person?: Person } | { room: 'kitchen' | 'gallery' | 'radio'; person?: never };
 
 export interface OverlayPos extends Pt {
   id: OfficeId;
@@ -51,9 +51,15 @@ export class OfficeScene {
   private dirty = true;
   private hasAdvice = false;
   private pendingReviews = 0;
+  private playing = false;
+  setPlaying(playing: boolean) {
+    if (playing === this.playing) return;
+    this.playing = playing;
+    this.invalidate();
+  }
   private lines: Record<string, string> = {};
 
-  onPick: (room: RoomId | null, employee?: string) => void = () => {};
+  onPick: (room: RoomId | 'radio' | null, employee?: string) => void = () => {};
   onOverlays: (positions: OverlayPos[], zoom: number, layout: ReturnType<typeof labelLayout>) => void = () => {};
   onGalleryLabel?: (x: number, y: number, active: boolean) => void;
   onTooltip: (pos: Pt | null, name?: string, line?: string) => void = () => {};
@@ -181,6 +187,10 @@ export class OfficeScene {
     const counter = cx >= -44 && cx <= 19 && cy >= Math.abs(cx) / 2 - 28 && cy <= 27;
     if (counter || Math.abs(cx) / 2 + Math.abs(cy - 27) <= 25) {
       return { room: 'kitchen' };
+    }
+    const rx = mx - this.layout.turntable.x, ry = my - this.layout.turntable.y;
+    if (rx >= -12 && rx <= 42 && ry >= rx / 2 - 28 && ry <= 30 - Math.abs(rx - 16) / 2) {
+      return { room: 'radio' };
     }
     const gallery = this.layout.gallery;
     const gx = mx - gallery.x, gy = my - gallery.y;
@@ -316,7 +326,7 @@ export class OfficeScene {
     }
     const hover = this.cursor && !this.gesture?.moved ? this.hit(this.cursor) : null;
     // Pause the hovered department so a walking employee stays under the pointer until the click.
-    if (hover?.room === 'kitchen' || hover?.room === 'gallery' || !hover?.person) this.paused = undefined;
+    if (hover?.room === 'kitchen' || hover?.room === 'gallery' || hover?.room === 'radio' || !hover?.person) this.paused = undefined;
     else if (this.paused?.room !== hover.room) this.paused = { room: hover.room, at: t };
     const activeId = this.hoveredLabel ?? hover?.room;
     const cursor = this.gesture?.moved ? 'grabbing' : hover ? 'pointer' : 'grab';
@@ -324,6 +334,7 @@ export class OfficeScene {
     c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(origin.x * dpr), Math.round(origin.y * dpr));
     if (this.floor) c.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2);
     drawAmenities(c, t, activeId === 'kitchen', activeId === 'gallery', this.pendingReviews > 0);
+    drawRadio(c, t, activeId === 'radio', this.playing);
     const lounge = this.layout.lounge;
     c.save();
     c.translate(lounge.x, lounge.y);
@@ -346,7 +357,11 @@ export class OfficeScene {
     this.onOverlays(overlays, this.zoom, signs);
     const gallery = this.layout.gallery;
     this.onGalleryLabel?.(origin.x + gallery.x * scale, origin.y + (gallery.y - 34) * scale, activeId === 'gallery');
-    if (hover?.room === 'gallery') {
+    if (hover?.room === 'radio') {
+      const { x, y } = this.layout.turntable;
+      this.onTooltip({ x: origin.x + (x + 14) * scale, y: origin.y + (y - 32) * scale }, 'Lo-fi radio', this.playing ? 'Now playing' : 'Listen on YouTube');
+      this.lastTooltip = 'radio';
+    } else if (hover?.room === 'gallery') {
       const { x, y } = this.layout.gallery;
       const count = this.pendingReviews;
       const line = count ? count + (count === 1 ? ' item' : ' items') + ' awaiting review' : 'Browse project work';

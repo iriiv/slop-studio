@@ -66,6 +66,8 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 Drag to pan, scroll or pinch to zoom, and select the zoom percentage to reset the view. With the map focused, use arrows, plus, minus and zero. Use the back arrow to return to the previous window or the close button to return to the office.
 
+Select the record player near the coffee bar for **Lo-fi radio**. It connects to YouTube only when opened. If playback does not start automatically, press Play in the video. Use the minus button to keep a compact player open or close it to stop the stream.
+
 ## Gallery review
 
 Before adding any new visual object or 3D model to the game, open **Gallery → Submit preview**. Submit a real image or video of one version. Describe where players will see it, its scale, materials, behavior and any changes since the previous version. For a model, show its silhouette from multiple angles. For motion, include a clip of the action.

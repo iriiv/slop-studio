@@ -34,6 +34,7 @@ export const office = {
   height: 516,
   lounge: { x: -66, y: 104 },
   cafe: { x: -354, y: -2 },
+  turntable: { x: -291, y: 30 },
   gallery: { x: 0, y: -180 },
   rooms: [
     { id: 'dev', x: 120, y: -103 },

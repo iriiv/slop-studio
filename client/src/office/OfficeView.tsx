@@ -1,4 +1,5 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Radio } from './Radio';
 import { useNavigate, useParams } from 'react-router';
 import { roleById, type RoomId } from '@shared/roles';
 import { modelRoute, roleRoute } from '@shared/models';
@@ -42,6 +43,8 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const project = state?.projects.find((p) => p.id === projectId);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
+  const [radio, setRadio] = useState(false);
+  const onPlayback = useCallback((active: boolean) => sceneRef.current?.setPlaying(active), []);
   const nodes = useRef(new Map<OfficeId, HTMLButtonElement>());
   const galleryLabel = useRef<HTMLButtonElement>(null);
   const tooltip = useRef<HTMLDivElement>(null);
@@ -91,6 +94,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     };
     scene.onPick = (room, person) => {
       useApp.setState({ selectedEmployeeId: person && person !== 'orchestrator' ? person : null });
+      if (room === 'radio') { setRadio(open => !open); return; }
       if (room && (!person || person === 'orchestrator')) openRoom(room);
     };
     scene.start();
@@ -196,6 +200,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
           <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 400} onClick={() => sceneRef.current?.zoomBy(1.3)}>+</button>
         </div>
       </div>
+      {radio && <Radio onPlayback={onPlayback} close={() => setRadio(false)} />}
       {!blocked && selected && project && <EmployeePanel employee={selected} project={project} />}
     </div>
   );

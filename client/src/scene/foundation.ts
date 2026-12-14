@@ -169,7 +169,6 @@ export function foundation() {
   divider(c, 78, -26, 96, 1);
   divider(c, -79, 8, 72, -1);
   place('garden', -81, 45, true);
-  place('turntable', -291, 30);
   place('bench', 269, 34);
   place('book-trolley', 136, 123);
   place('doormat', 7, 179);
@@ -204,6 +203,27 @@ function drawGallery(c: CanvasRenderingContext2D, t: number, active: boolean, pe
       c.fillRect(x, y - r, 1, 2 * r + 1);
       c.fillStyle = '#fffee8';
       c.fillRect(x - 1, y - 1, 3, 3);
+    }
+  }
+  c.restore();
+}
+
+export function drawRadio(c: CanvasRenderingContext2D, t: number, active: boolean, playing: boolean) {
+  c.save();
+  c.translate(office.turntable.x, office.turntable.y);
+  drawFurniture(c, active ? 'turntable-active' : 'turntable', t);
+  if (playing) {
+    for (let i = 0; i < 3; i++) {
+      const progress = (t * .48 + i / 3) % 1;
+      const x = Math.round([0, 17, 31][i] + 4 * Math.sin(progress * 6 + i));
+      const y = Math.round(-22 + i * 7 - progress * 29);
+      c.globalAlpha = Math.min(1, progress * 8, (1 - progress) * 5);
+      for (const offset of [1, 0]) {
+        c.fillStyle = offset ? '#241a3d' : ['#ffdf79', '#ffb1dc', '#8fffe6'][i];
+        c.fillRect(x, y + offset, 2, 7);
+        c.fillRect(x, y + offset, 5, 2);
+        c.fillRect(x - 3, y + 5 + offset, 4, 3);
+      }
     }
   }
   c.restore();

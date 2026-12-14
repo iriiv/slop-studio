@@ -19,7 +19,7 @@ const paper = '#fff9da';
 const shadow = (col('#362042') & 0xffffff) | 0x56000000;
 
 type Furnishing = RoomId | 'lounge' | 'cafe' | 'arcade' | 'garden' | 'aquarium' | 'turntable' | 'doormat'
-  | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active';
+  | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active' | 'turntable-active';
 function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   const layer = new PixelBuffer(floor.w, floor.h);
   // a and b run along the two walls. One vertical unit is one screen pixel.
@@ -461,23 +461,30 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       top(6, 6, 34, 19, 1, teal[0]);
       break;
     }
+    case 'turntable-active':
     case 'turntable': {
       // Record player over a small crate of vinyl with a pair of speakers.
       shelves(3, 2, 37, 1);
-      for (const a of [3, 34]) {
-        box(a, 2, 14, 6, 8, 10, coal);
-        face(a + 1, 10, 15, 5, 5, ink);
-        face(a + 2, 10, 16, 3, 3, steel[2]);
-        face(a + 2, 10, 21, 3, 2, brass[1]);
+      for (const a of [2, 33]) {
+        box(a, 1, 14, 8, 9, 13, darkWood);
+        face(a + 1, 10, 15, 7, 11, ink);
+        face(a + 2, 10, 16, 5, 5, steel[2]);
+        face(a + 3, 10, 17, 3, 3, coal[3]);
+        face(a + 3, 10, 22, 3, 2, brass[1]);
+        face(a + 2, 10, 25, 5, 1, teal[1]);
       }
       box(12, 1, 14, 19, 11, 3, ivory);
       for (let i = -5; i <= 5; i++) {
         const d = Math.round(Math.sqrt(25 - i * i));
         top(19 + i, 6 - d, 17, 0, d * 2, ink);
       }
+      top(16, 5, 17, 1, 2, steel[2]);
       top(18, 5, 17, 2, 2, pink[1]);
-      top(26, 3, 17, 1, 6, steel[2]);
-      top(23, 8, 17, 3, 1, steel[2]);
+      top(19, 6, 17, 0, 0, ivory[0]);
+      top(26, 3, 17, 1, 6, brass[2]);
+      top(23, 8, 17, 3, 1, brass[2]);
+      face(14, 12, 15, 8, 1, teal[2]);
+      face(26, 12, 15, 3, 1, wine[1]);
       break;
     }
     case 'garden': {
@@ -874,7 +881,7 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       break;
     }
   }
-  if (id === 'cafe-active') {
+  if (id === 'cafe-active' || id === 'turntable-active') {
     // Keep the rim on the same pixel grid as the counter and rug, excluding shadows.
     layer.outline(col('#fff9ce'));
     layer.outline(col('#fff9ce'));
