@@ -359,7 +359,7 @@ export class OfficeScene {
     this.onGalleryLabel?.(origin.x + gallery.x * scale, origin.y + (gallery.y - 34) * scale, activeId === 'gallery');
     if (hover?.room === 'radio') {
       const { x, y } = this.layout.turntable;
-      this.onTooltip({ x: origin.x + (x + 14) * scale, y: origin.y + (y - 32) * scale }, 'Lo-fi radio', this.playing ? 'Now playing' : 'Listen on YouTube');
+      this.onTooltip({ x: origin.x + (x + 14) * scale, y: origin.y + (y - 32) * scale }, 'Studio radio', this.playing ? 'Now playing' : 'Listen to live radio');
       this.lastTooltip = 'radio';
     } else if (hover?.room === 'gallery') {
       const { x, y } = this.layout.gallery;
