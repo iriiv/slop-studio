@@ -92,19 +92,17 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
     return (
       <>
         <div className="tool-check">
-          <div className="tool-description">
-            <strong>{label}</strong>
-            {detail && <p className="soft">{detail}</p>}
-          </div>
-          <ToolStatus item={item} off={off} checking={checking} />
-          <div className="tool-actions">
+          <strong>{label}</strong>
+          {(id === 'codex' || guide) && <div className="tool-actions">
             {id === 'codex' && <Link to={projectId ? '/p/' + projectId + '/settings' : '/settings'}>Configure</Link>}
             {guide && <button type="button" aria-expanded={expanded} aria-controls={expanded ? guideId : undefined}
               aria-label={(expanded ? 'Hide' : 'Show') + ' ' + (item?.title ?? label) + ' guide'}
               onClick={() => setOpen(expanded ? undefined : id)}>
-              <span>{expanded ? 'Hide guide' : 'Guide'}</span>
+              Guide <Icon name="arrowRight" px={1} />
             </button>}
-          </div>
+          </div>}
+          <ToolStatus item={item} off={off} checking={checking} />
+          {detail && <p className="soft">{detail}</p>}
         </div>
         {expanded && guide && (
           <section id={guideId} className="tool-guide px px--paper">

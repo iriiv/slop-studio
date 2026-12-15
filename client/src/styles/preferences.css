@@ -151,17 +151,19 @@
 }
 
 .win__body:has(> .tool-checks) { scrollbar-gutter: stable; }
-.tool-checks { display: grid; gap: 20px; min-width: 0; }
+.tool-checks { display: grid; gap: 20px; min-width: 0; padding-inline: 8px; container: tool-list / inline-size; }
 .tool-checks > section { min-width: 0; }
 .tool-checks > section > h3 { display: flex; gap: 12px; align-items: center; color: var(--carpet-dark); font-size: 20px; }
 .tool-checks > section > h3::after { content: ''; flex: 1; border-top: 2px dotted #c1bacb; }
-.tool-upcoming { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
-.tool-upcoming span, .tool-hint { font-size: 15px; color: var(--ink-soft); }
+.tool-upcoming { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; }
+.tool-upcoming span, .tool-hint { color: var(--ink-soft); }
+.tool-hint { font-size: 15px; }
+.tool-upcoming span, .tool-checks .tool-indicator { font: var(--button-font); white-space: nowrap; }
 .tool-upcoming span { flex: none; margin-left: auto; }
 .tool-checks .brand-icon { flex: none; }
 .tool-checks .brand-icon--roblox { color: #2058a4; }
 .tool-codex { position: relative; padding-left: 36px; }
-.tool-codex > .brand-icon { color: #096859; position: absolute; top: 11px; left: 0; }
+.tool-codex > .brand-icon { color: #096859; position: absolute; top: 10px; left: 0; }
 .tool-engine summary { display: flex; align-items: center; gap: 12px; min-height: 44px; list-style: none; }
 .tool-engine summary::-webkit-details-marker { display: none; }
 .tool-engine summary:hover strong { color: var(--carpet); }
@@ -174,14 +176,15 @@
 .tool-components .tool-check + .tool-check { border-top: 1px dotted #c1bacb; }
 .tool-check {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 120px max-content;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 4px 16px;
-  padding: 9px 0;
+  column-gap: 16px;
+  padding: 2px 0 10px;
 }
-.tool-description p { font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
-.tool-actions { display: inline-flex; flex-wrap: nowrap; gap: 15px; align-items: center; white-space: nowrap; }
-.tool-actions:empty { display: none; }
+.tool-check:has(.tool-actions) { grid-template-columns: minmax(0, 1fr) auto auto; }
+.tool-check > strong { min-height: var(--button-height); display: flex; align-items: center; }
+.tool-check > p { grid-column: 1 / -1; margin: 0; font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
+.tool-actions { display: inline-flex; gap: 16px; align-items: center; white-space: nowrap; }
 .tool-actions button, .tool-actions a {
   min-height: var(--button-height);
   display: inline-flex;
@@ -195,10 +198,8 @@
   background: none;
   border: 0;
 }
-/* Size the toggle against its longer label in both states, even before the pixel font loads. */
-.tool-actions button { display: inline-grid; }
-.tool-actions button::before, .tool-actions button span { grid-area: 1 / 1; }
-.tool-actions button::before { content: 'Hide guide'; visibility: hidden; }
+.tool-actions button { gap: 5px; }
+.tool-actions button[aria-expanded="true"] svg { transform: rotate(90deg); }
 .tool-actions button:hover, .tool-actions a:hover { color: var(--ink); }
 .tool-indicator { display: flex; align-items: center; gap: 7px; font-size: 16px; font-weight: 600; color: #92531b; }
 .tool-indicator.is-ok { color: #167054; }
@@ -223,14 +224,13 @@
 @container tools (max-width: 300px) {
   .tool-summary .tool-pair { grid-column: 2 / -1; }
 }
-@media (max-width: 710px) {
-  .tool-check { grid-template-columns: minmax(0,1fr) auto; gap: 3px 8px; }
-  .tool-description { display: contents; }
-  .tool-description p { grid-column: 1 / -1; grid-row: 2; }
-  .tool-indicator { font-size: 15px; }
-  .tool-actions { grid-column: 1 / -1; justify-content: start; }
+@container tool-list (max-width: 525px) {
+  .tool-check:has(.tool-actions) { grid-template-columns: minmax(0,1fr) auto; column-gap: 8px; }
+  .tool-actions { grid-column: 1 / -1; grid-row: 3; }
   .tool-upcoming { font-size: 16px; }
   .tool-guide { margin-left: -34px; }
+}
+@media (max-width: 710px) {
   .tool-hint { flex: 1 1 140px; line-height: 1.3; }
   .tool-hint + .spacer { display: none; }
 }
