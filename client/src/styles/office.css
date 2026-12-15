@@ -112,6 +112,7 @@
 .has-profile .map-zoom { visibility: hidden; }
 .room-label--orchestrator { filter: drop-shadow(0 0 8px #ffbd31b0); }
 .room-label--gallery { --accent: #ffb798; }
+.room-label--plan { --accent: #78f3cd; }
 .room-label--gallery small { background: #ffe47e; }
 .room-label--gallery:has(small) { filter: drop-shadow(0 0 6px #ffba6d99); }
 [data-label-size="mini"] .room-label--gallery:has(small) svg { display: none; }

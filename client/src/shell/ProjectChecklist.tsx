@@ -20,7 +20,7 @@ export function ProjectChecklist({ project, go }: { project: Project; go: (path:
   const steps = [
     { title: 'Game idea', done: !!(project.globalPrompt.trim() || iv?.answers.find(a => a.questionId === 'core-0')?.text.trim()), path: 'reception' },
     { title: 'References · ' + refs, done: refs > 0, path: 'references' },
-    { title: done ? 'Game plan' : iv?.status === 'active' ? 'Resume interview' : 'Interview', done, path: 'interview' },
+    { title: done ? 'Review answers' : iv?.status === 'active' ? 'Resume interview' : 'Interview', done, path: 'interview' },
   ];
   return <nav className="project-todo" aria-label="Game roadmap">
     <button className="todo-heading" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
@@ -32,6 +32,7 @@ export function ProjectChecklist({ project, go }: { project: Project; go: (path:
         className={step.done ? 'done' : step.path === 'interview' ? 'next' : ''}>
         <i aria-hidden="true">{step.done && <Icon name="check" px={1.2} />}</i>{step.title}
       </button>)}
+      <button onClick={() => go('plan')}>Full checklist ↗</button>
       <button onClick={() => go('export')}>Export ZIP ↗</button>
       {done && <button className="next" onClick={() => go('build')}>Build with Codex →</button>}
       {project.workspace !== 'plan' && <>

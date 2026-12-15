@@ -4,6 +4,7 @@ import { drawAmenities, drawRadio, foundation } from './foundation';
 import { Interior } from './art';
 import { drawVisitors } from './visitors';
 import { drawCat } from './cat';
+import { drawPlanBoard, insidePlanBoard, planSign } from './planBoard';
 import { occupants, drawPerson, type Person, type EmployeeView } from './actors';
 import {
   departmentRoom, fitOffice, gallerySign, insideRoom, labelLayout, office, roomIds,
@@ -15,9 +16,10 @@ interface SceneSnapshot {
   orchestrator: { look: Look; hasAdvice: boolean; intake?: boolean };
   lines: Record<string, string>;
   pendingReviews?: number;
+  planChecks: boolean[];
 }
 
-type Target = { room: OfficeId; person?: Person } | { room: 'kitchen' | 'gallery' | 'radio'; person?: never };
+type Target = { room: OfficeId; person?: Person } | { room: 'kitchen' | 'gallery' | 'radio' | 'plan'; person?: never };
 
 export interface OverlayPos extends Pt {
   id: OfficeId;
@@ -36,7 +38,7 @@ export class OfficeScene {
   private readonly pointers = new Map<number, Pt>();
   private gesture: Gesture | null = null;
   private cursor: Pt | null = null;
-  private hoveredLabel: OfficeId | 'gallery' | null = null;
+  private hoveredLabel: OfficeId | 'gallery' | 'plan' | null = null;
   private selected: string | null = null;
   private readonly layout = office;
   private floor?: HTMLCanvasElement;
@@ -58,6 +60,7 @@ export class OfficeScene {
   private hasAdvice = false;
   private intake = false;
   private pendingReviews = 0;
+  private planChecks: boolean[] = [];
   private playing = false;
   setPlaying(playing: boolean) {
     if (playing === this.playing) return;
@@ -66,10 +69,10 @@ export class OfficeScene {
   }
   private lines: Record<string, string> = {};
 
-  onPick: (room: RoomId | 'radio' | null, employee?: string) => void = () => {};
+  onPick: (room: RoomId | 'radio' | 'plan' | null, employee?: string) => void = () => {};
   onSignals: (anchors: (Pt & { id: string })[]) => void = () => {};
   onOverlays: (positions: OverlayPos[], zoom: number, layout: ReturnType<typeof labelLayout>) => void = () => {};
-  onGalleryLabel?: (x: number, y: number, active: boolean) => void;
+  onFeatureLabel?: (id: 'gallery' | 'plan', x: number, y: number, active: boolean) => void;
   onTooltip: (pos: Pt | null, name?: string, line?: string) => void = () => {};
 
   constructor(private readonly canvas: HTMLCanvasElement) {
@@ -107,6 +110,7 @@ export class OfficeScene {
     this.hasAdvice = data.orchestrator.hasAdvice;
     this.intake = Boolean(data.orchestrator.intake);
     this.pendingReviews = data.pendingReviews ?? 0;
+    this.planChecks = data.planChecks;
     for (const person of data.employees) {
       const id = departmentRoom(person.room);
       const team = this.staff.get(id) ?? [];
@@ -183,7 +187,7 @@ export class OfficeScene {
     this.invalidate();
   }
 
-  hover(id: OfficeId | 'gallery' | null) {
+  hover(id: OfficeId | 'gallery' | 'plan' | null) {
     this.hoveredLabel = id;
     this.cursor = null;
     this.invalidate();
@@ -197,6 +201,7 @@ export class OfficeScene {
   private hit(at: Pt): Target | null {
     const mx = (at.x - this.origin.x) / this.scale;
     const my = (at.y - this.origin.y) / this.scale;
+    if (insidePlanBoard(mx, my)) return { room: 'plan' };
     const cafe = this.layout.cafe;
     const cx = mx - cafe.x, cy = my - cafe.y;
     const counter = cx >= -44 && cx <= 19 && cy >= Math.abs(cx) / 2 - 28 && cy <= 27;
@@ -343,13 +348,14 @@ export class OfficeScene {
     }
     const hover = this.cursor && !this.gesture?.moved ? this.hit(this.cursor) : null;
     // Pause the hovered department so a walking employee stays under the pointer until the click.
-    if (hover?.room === 'kitchen' || hover?.room === 'gallery' || hover?.room === 'radio' || !hover?.person) this.paused = undefined;
+    if (!hover?.person) this.paused = undefined;
     else if (this.paused?.room !== hover.room) this.paused = { room: hover.room, at: t };
     const activeId = this.hoveredLabel ?? hover?.room;
     const cursor = this.gesture?.moved ? 'grabbing' : hover ? 'pointer' : 'grab';
     if (this.canvas.style.cursor !== cursor) this.canvas.style.cursor = cursor;
     c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(origin.x * dpr), Math.round(origin.y * dpr));
     if (this.floor) c.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2);
+    drawPlanBoard(c, activeId === 'plan', this.planChecks);
     drawAmenities(c, t, activeId === 'kitchen', activeId === 'gallery', this.pendingReviews > 0);
     // The cat crosses the café behind the speakers, then follows the open aisle.
     drawCat(c, t, office.catRoute, this.cursor ? {
@@ -386,7 +392,8 @@ export class OfficeScene {
     }
     this.onSignals(signals);
     this.onOverlays(overlays, this.zoom, signs);
-    this.onGalleryLabel?.(origin.x + gallerySign.x * scale, origin.y + gallerySign.y * scale, activeId === 'gallery');
+    this.onFeatureLabel?.('gallery', origin.x + gallerySign.x * scale, origin.y + gallerySign.y * scale, activeId === 'gallery');
+    this.onFeatureLabel?.('plan', origin.x + planSign.x * scale, origin.y + planSign.y * scale, activeId === 'plan');
     if (hover?.room === 'radio') {
       const { x, y } = this.layout.turntable;
       this.onTooltip({ x: origin.x + (x + 14) * scale, y: origin.y + (y - 32) * scale }, 'Studio radio', this.playing ? 'Now playing' : 'Listen to live radio');

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEPARTMENTS, HIRABLE_ROLES, ORCHESTRATOR, type RoleDef } from '../../../shared/roles';
 import { occupants, type EmployeeView } from './actors';
+import { insidePlanBoard, planSign } from './planBoard';
 import {
   departmentRoom, fitOffice, gallerySign, halfSide, insideRoom, labelLayout, office, project,
   roomIds, roomModelGroup, section, signPosition, type OfficeId, type Pt,
@@ -53,6 +54,7 @@ test('labels have sufficient separation from minimum scale through maximum zoom'
     const signs = [
       ...office.rooms.map(room => ({ id: room.id, ...signPosition(room, scale) })),
       { id: 'gallery', ...gallerySign },
+      { id: 'plan', ...planSign },
     ];
     for (const a of signs) for (const b of signs) {
       if (a.id === b.id) continue;
@@ -61,6 +63,23 @@ test('labels have sufficient separation from minimum scale through maximum zoom'
       const h = size === 'overview' ? 24 : width < 178 ? 32 : 47;
       const w = size === 'overview' ? (scale < .32 ? 24 : 38) : width + 8;
       assert.ok(dx > w || dy > h, a.id + ' and ' + b.id + ' at ' + scale);
+    }
+  }
+});
+
+test('the game plan covers both ends of the sloped board and leaves other rooms clickable', () => {
+  const { x, y } = project(-134, 116);
+  for (const dx of [0, 32, 63]) {
+    const bottom = y - Math.floor(dx / 2);
+    assert.ok(insidePlanBoard(x + dx, bottom - 42));
+    assert.ok(insidePlanBoard(x + dx, bottom - 5));
+    assert.ok(!insidePlanBoard(x + dx, bottom + 2));
+    assert.ok(!insidePlanBoard(x + dx, bottom - 50));
+  }
+  for (let u = -5; u < 68; u++) for (let v = -84; v < 5; v++) {
+    if (!insidePlanBoard(x + u, y + v)) continue;
+    for (const room of office.rooms) {
+      assert.ok(!insideRoom(x + u - room.x, y + v - room.y, room.id), room.id);
     }
   }
 });

@@ -13,7 +13,9 @@ import { content } from '../content/loader';
 import { checkIntegrations } from '../integrations/checks';
 import { ApiError } from '../lib/errors';
 import { isInside, safeJoin, writeFileAtomic } from '../lib/fsx';
-import { now, shortId } from '../lib/ids';
+import { newId, now, shortId } from '../lib/ids';
+import { planSteps, type PlanChange } from '../../../shared/gamePlan';
+import { ROADMAP } from '../../../shared/stages';
 import { setAgentBackend, currentBackend } from '../services/tasks';
 import { dispatchSchema, dispatchTasks } from '../services/dispatch';
 import { advise } from '../services/advice';
@@ -91,6 +93,11 @@ const S = {
   patchProject: z
     .object({ assistant: z.enum(['local', 'codex']), name: z.string().trim().min(1).max(80), globalPrompt: z.string().max(20000), docLanguage: z.enum(['ru', 'en']) })
     .partial(),
+  planChange: z.discriminatedUnion('action', [
+    z.object({ action: z.literal('check'), id: z.string(), done: z.boolean() }),
+    z.object({ action: z.literal('add'), stage: z.enum(ROADMAP.map(s => s.id)), title: z.string().trim().min(1).max(160) }),
+    z.object({ action: z.literal('remove'), id: z.string() }),
+  ]),
   stage: z.object({ force: z.boolean().optional(), skipQA: z.boolean().optional() }),
   review: z.object({ path: z.string().min(1), useCodex: z.boolean().optional() }),
   run: z.object({
@@ -306,6 +313,29 @@ export function createApp(selectFolder = pickProjectsFolder) {
     if (changes.assistant === 'local') tasks.cancelQueuedCodex(project.id);
     if (changes.globalPrompt !== undefined || changes.name !== undefined) await writeInterviewFile(project);
     res.json(project);
+  });
+
+  app.patch('/api/projects/:id/plan', (req, res) => {
+    const project = projects.getProject(req.params.id);
+    const change: PlanChange = parse(S.planChange, req.body);
+    const plan = project.gamePlan ?? { checked: [], items: [] };
+    if (change.action !== 'add') {
+      const custom = plan.items.some(item => item.id === change.id);
+      const preset = change.action === 'check' && Object.values(planSteps).flat().some(item => item.id === change.id);
+      if (!custom && !preset) throw new ApiError(404, 'Plan item not found.');
+    }
+    store.mutate(() => {
+      if (change.action === 'add') {
+        plan.items.push({ id: newId(), stage: change.stage, title: change.title });
+      } else {
+        plan.checked = plan.checked.filter(id => id !== change.id);
+        if (change.action === 'remove') plan.items = plan.items.filter(item => item.id !== change.id);
+        else if (change.done) plan.checked.push(change.id);
+      }
+      project.gamePlan = plan;
+      projects.touch(project);
+    });
+    res.json(plan);
   });
 
   app.delete('/api/projects/:id', (req, res) => {

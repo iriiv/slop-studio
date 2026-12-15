@@ -7,6 +7,7 @@ import { Radio } from './Radio';
 import { useNavigate, useParams } from 'react-router';
 import { roleById, type RoomId } from '@shared/roles';
 import { modelRoute, roleRoute } from '@shared/models';
+import { planItems } from '@shared/gamePlan';
 import type { Employee, Project } from '@shared/types';
 import { API_BASE, P, api } from '../lib/api';
 import { act, employeesOf, latestLog, pendingReviews, tasksOf, useAdvice, useApp, useAssistantEnabled } from '../lib/store';
@@ -61,10 +62,16 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const signalNodes = useRef(new Map<string, HTMLButtonElement>());
   const signals = useMemo(() => state ? employeeSignals(state, projectId) : new Map<string, EmployeeSignal>(), [state, projectId]);
   const galleryLabel = useRef<HTMLButtonElement>(null);
+  const planLabel = useRef<HTMLButtonElement>(null);
   const tooltip = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
-  const openRoom = useEffectEvent((room: RoomId, person?: string) => {
-    if (!reception && person === 'orchestrator') navigate('/p/' + projectId + '/roadmap?chat=1');
+  const openPlan = () => {
+    useApp.setState({ selectedEmployeeId: null });
+    navigate('/p/' + projectId + '/plan');
+  };
+  const openRoom = useEffectEvent((room: RoomId | 'plan', person?: string) => {
+    if (room === 'plan') openPlan();
+    else if (!reception && person === 'orchestrator') navigate('/p/' + projectId + '/roadmap?chat=1');
     else onOpenRoom(room);
   });
   const { win, dept } = useParams();
@@ -85,7 +92,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     let prevZoom = 100;
     let prevWidth = 0;
     scene.onSignals = anchors => positionSignals(signalNodes.current, anchors);
-    scene.onGalleryLabel = (x, y, active) => positionLabel(galleryLabel.current, x, y, active);
+    scene.onFeatureLabel = (id, x, y, active) => positionLabel(id === 'plan' ? planLabel.current : galleryLabel.current, x, y, active);
     scene.onOverlays = (positions, ratio, { width, size }) => {
       if (prevWidth !== width) {
         prevWidth = width;
@@ -145,11 +152,12 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     }
     return {
       employees: list,
+      planChecks: project ? planItems(project).map(item => item.done) : [],
       pendingReviews: state ? pendingReviews(state, projectId) : 0,
       orchestrator: { look: orchestratorLook(roleById('orchestrator')), intake: reception, hasAdvice: intake || Boolean(assistant && advice && (advice.hires.length || advice.alerts.length)) },
       lines,
     };
-  }, [draft, employees, state, projectId, advice, intake, reception, assistant, signals]);
+  }, [draft, employees, state, project, projectId, advice, intake, reception, assistant, signals]);
 
   useEffect(() => {
     sceneRef.current?.sync(snapshot);
@@ -197,6 +205,14 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
               </button>
             );
           })}
+          <button type="button" ref={planLabel} className="room-label room-label--plan"
+            aria-label="Game plan" aria-description="Open the project checklist"
+            onMouseEnter={() => sceneRef.current?.hover('plan')} onMouseLeave={() => sceneRef.current?.hover(null)}
+            onFocus={() => sceneRef.current?.hover('plan')} onBlur={() => sceneRef.current?.hover(null)}
+            onClick={openPlan}>
+            <Icon name="checklist" px={1.5} />
+            <span className="room-label__name">Game plan</span>
+          </button>
           <button type="button" ref={galleryLabel} className="room-label room-label--gallery"
             aria-label="References" aria-description={snapshot.pendingReviews + ' previews waiting for review'}
             onMouseEnter={() => sceneRef.current?.hover('gallery')} onMouseLeave={() => sceneRef.current?.hover(null)}
@@ -229,7 +245,11 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         {project && !intake && !selected && !blocked ? (
           <AgentPower key={projectId} floating project={project} team={employees} advice={advice} />
         ) : <span />}
-        <button type="button" className="map-chat" aria-label={action} onClick={() => reception ? onOpenRoom('orchestrator') : navigate('/p/' + projectId + '/roadmap?chat=1')}>
+        <button type="button" className="map-chat" aria-label={action} onClick={() => {
+          if (!reception) navigate('/p/' + projectId + '/roadmap?chat=1');
+          else if (interview === 'done') openPlan();
+          else onOpenRoom('orchestrator');
+        }}>
           <Icon name={actionIcon} px={2} /><span>{action}</span><Icon name="arrowRight" px={2} />
         </button>
         <div className="radio-dock">

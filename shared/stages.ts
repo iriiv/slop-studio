@@ -12,7 +12,7 @@ export type Stage = (typeof STAGES)[number]['id'];
 export const stageIndex = (stage: Stage) => STAGES.findIndex((s) => s.id === stage);
 
 // Older projects begin at "pitch". Both initial states share one visible interview step.
-export const ROADMAP = STAGES.slice(1);
+export const ROADMAP = STAGES.filter(stage => stage.id !== 'pitch');
 export const roadmapIndex = (stage: Stage) => Math.max(0, stageIndex(stage) - 1);
 
 export function nextStage(stage: Stage): Stage | null {

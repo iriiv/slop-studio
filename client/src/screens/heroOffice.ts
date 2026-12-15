@@ -4,6 +4,7 @@ import { drawAmenities, drawRadio, foundation } from '../scene/foundation';
 import { office, project, type OfficeId } from '../scene/map';
 import { drawVisitors } from '../scene/visitors';
 import { drawCat } from '../scene/cat';
+import { drawPlanBoard } from '../scene/planBoard';
 
 const shirts = ['#fa8865', '#55d7bc', '#a88aea', '#589bdf', '#ffce51', '#ec77a4'];
 function agent(room: OfficeId, index: number): EmployeeView {
@@ -31,6 +32,7 @@ export function createPreview(canvas: HTMLCanvasElement) {
   return (t: number) => {
     c.setTransform(1, 0, 0, 1, canvas.width / 2, canvas.height / 2 - 12);
     c.drawImage(floor, -floor.width / 2, -floor.height / 2);
+    drawPlanBoard(c, false, [true, true, false]);
     drawAmenities(c, t, false, false, false);
     drawRadio(c, t, false, true);
     drawVisitors(c, t);

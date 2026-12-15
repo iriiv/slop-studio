@@ -1,0 +1,69 @@
+.game-plan { display: grid; gap: 16px; overflow-wrap: anywhere; }
+.game-plan header, .game-plan header a, .plan-progress, .plan-paper form {
+  display: flex; align-items: center; gap: 12px;
+}
+.game-plan header { justify-content: space-between; }
+.game-plan header p {
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+  overflow: hidden; margin-top: 6px; font-size: 15px; line-height: 1.4; color: var(--ink-soft);
+}
+.game-plan header a { flex: none; gap: 7px; color: var(--carpet-dark); font: var(--button-font); }
+.game-plan nav { display: flex; flex-wrap: wrap; gap: 6px; }
+.game-plan nav button {
+  display: grid; align-content: center; justify-items: center; gap: 2px;
+  flex: 1 1 auto; min-height: 48px; padding: 6px 12px;
+  border: 2px solid var(--ink); background: var(--paper); color: var(--ink);
+  box-shadow: inset 0 2px white, inset 0 -3px var(--putty-3);
+  font: 700 17px/1.1 var(--font-display);
+}
+.game-plan nav button:hover { background: white; }
+.game-plan nav button[aria-pressed=true] {
+  background: var(--carpet); color: white; box-shadow: inset 0 2px var(--carpet-light), inset 0 -3px #331e6b;
+}
+.game-plan nav span { font: 600 12px/1 var(--font-ui); color: var(--teal); }
+.game-plan nav [aria-pressed=true] span { color: #8dffd4; }
+.plan-paper {
+  background: #fffae9; border: 2px solid var(--ink); box-shadow: 0 4px #847991;
+  padding: clamp(14px, 2vw, 26px); min-width: 0;
+}
+.plan-progress { margin-bottom: 16px; }
+.plan-progress h3 { margin-right: auto; font-size: 23px; }
+.plan-progress progress {
+  width: 30%; height: 14px; border: 2px solid var(--ink); background: #e6decb; accent-color: var(--teal);
+}
+.plan-progress progress::-webkit-progress-bar { background: #e6decb; }
+.plan-progress progress::-webkit-progress-value { background: #36ba96; }
+.plan-progress strong { font: 700 17px/1 var(--font-display); white-space: nowrap; }
+.plan-paper ul { padding: 0; margin: 0; list-style: none; border-top: 2px solid #d5cbb7; }
+.plan-paper li { display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: 2px solid #d5cbb7; }
+.plan-paper .is-next { background: #fff0ba; }
+.plan-paper label { display: flex; align-items: start; gap: 14px; flex: 1; cursor: pointer; padding: 16px 0; }
+.plan-paper input[type=checkbox] {
+  appearance: none; width: 22px; height: 22px; flex: none; margin: 1px 0;
+  border: 2px solid var(--ink); background: white; box-shadow: inset 2px 2px #d4cbba; cursor: pointer;
+}
+.plan-paper input[type=checkbox]:checked { background: var(--teal); box-shadow: none; }
+.plan-paper input[type=checkbox]:checked::after {
+  content: ''; display: block; width: 3px; height: 3px;
+  box-shadow: 0 6px white, 3px 9px white, 6px 12px white, 9px 9px white, 12px 6px white, 15px 3px white;
+}
+.plan-paper label strong { display: block; font: 700 20px/1.2 var(--font-display); }
+.plan-paper .is-checked strong { text-decoration: line-through; color: var(--teal); }
+.plan-paper small { display: block; margin-top: 5px; font-size: 15px; color: var(--ink-soft); line-height: 1.4; }
+.plan-paper li a {
+  flex: none; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 6px;
+  min-width: 40px; min-height: 40px; color: var(--carpet); font: var(--button-font);
+}
+.plan-paper li a:hover { background: #e5dcff; }
+.plan-paper form { margin-top: 18px; }
+.plan-paper form input { min-width: 0; flex: 1; border: 2px solid #847991; background: white; }
+@media (max-width: 560px) {
+  .game-plan { gap: 12px; }
+  .game-plan nav button { flex-basis: 27%; font-size: 15px; padding-inline: 4px; min-height: 40px; }
+  .plan-paper li { padding: 0 3px; gap: 0; }
+  .plan-paper li a span { display: none; }
+  .plan-paper label { gap: 9px; }
+  .plan-paper label strong { font-size: 18px; }
+  .plan-progress { gap: 8px; }
+  .plan-progress h3 { font-size: 19px; }
+}

@@ -1,5 +1,6 @@
 import type { Area } from './areas';
 import type { Stage } from './stages';
+import type { GamePlan } from './gamePlan';
 import type { ModelGroup, ModelRoute, ModelTier, TierModels } from './models';
 
 export const engineNames = {
@@ -24,6 +25,7 @@ export interface Project {
   name: string;
   engine: Engine;
   workspace?: 'plan' | 'office';
+  gamePlan?: GamePlan;
   starterTeamAdded?: boolean;
   autoApprove?: boolean;
   folder: string;

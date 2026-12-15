@@ -18,6 +18,7 @@ import { SettingsPanel } from '../screens/SettingsPanel';
 import { TasksWindow } from '../windows/TasksWindow';
 import { TeamWindow } from '../windows/TeamWindow';
 import { RoadmapWindow } from '../windows/RoadmapWindow';
+import { GamePlanWindow } from '../windows/GamePlanWindow';
 import { SessionsWindow } from '../windows/SessionsWindow';
 import { ArtworkWindow } from '../windows/ArtworkWindow';
 import { Window, WindowBack, ShortcutGuard, type BeforeShortcut } from '../ui/Window';
@@ -49,6 +50,7 @@ const ROOMS: Record<RoomId, string> = {
 const MENU: { group: string; items: [string, IconName, string][] }[] = [
   { group: 'Project', items: [
     ['', 'office', 'Office'],
+    ['plan', 'checklist', 'Game plan'],
     ['build', 'play', 'Build setup'],
     ['roadmap?chat=1', 'chat', 'Ask assistant'],
     ['sessions', 'resume', 'Codex sessions'],
@@ -151,10 +153,10 @@ export default function ProjectShell() {
           <main className="main" key={'main-' + project.id}>
             {!win && <OfficeToolbar project={project} go={go} />}
             <OfficeView projectId={project.id} onOpenRoom={openRoom} />
-            {valid === 'plan' && <Navigate to={'/p/' + project.id + '/interview'} replace />}
             {win && !valid && <Navigate to={`/p/${project.id}`} replace />}
             {valid === 'creator' && <CreatorDialog onClose={back} />}
-            {valid && valid !== 'plan' && valid !== 'references' && valid !== 'gallery' && valid !== 'creator' && <div className="panel-stack">
+            {valid && valid !== 'references' && valid !== 'gallery' && valid !== 'creator' && <div className="panel-stack">
+              {valid === 'plan' && <GamePlanWindow {...windowProps} />}
               {(valid === 'roadmap' || valid === 'export') && <RoadmapWindow {...windowProps} />}
               {valid === 'sessions' && (project.assistant === 'local' ? <Navigate to={`/p/${project.id}`} replace /> :
                 <SessionsWindow key={String(state.settings.codexProjectContext) + state.settings.codexEnabled} {...windowProps} />)}
