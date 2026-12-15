@@ -1,0 +1,42 @@
+.task-decision {
+  display: grid;
+  gap: 12px;
+  padding: 18px;
+  background: var(--paper);
+  border-left: 5px solid #6745b4;
+  line-height: 1.5;
+}
+.task-decision :is(h3,p) { margin: 0; }
+.task-decision h3 { font-size: 24px; }
+.task-connect { justify-self: start; color: #472689; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+.task-auto {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  text-align: left;
+  background: var(--putty-1);
+  border: 0;
+  color: inherit;
+  padding: 10px 14px;
+  cursor: pointer;
+}
+.task-auto:hover { background: var(--putty-0); }
+.task-auto small { display: block; font-size: 14px; margin-top: 3px; }
+.task-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 2px solid #282242;
+  background: #595273;
+  color: white;
+  font: 600 15px var(--font-ui);
+}
+.task-switch::before { content: ''; width: 14px; height: 14px; background: var(--paper); box-shadow: 0 2px #282242; }
+.task-auto[aria-checked=true] .task-switch { background: #116956; flex-direction: row-reverse; }
+.task-logs { border-top: 2px solid var(--putty-3); overflow-wrap: anywhere; }
+.task-logs summary { padding: 14px 4px; cursor: pointer; font-weight: bold; }
+.task-logs summary:hover { color: #472689; }
+.task-logs code { white-space: pre-wrap; min-width: 0; }

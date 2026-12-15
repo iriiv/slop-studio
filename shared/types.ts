@@ -15,6 +15,7 @@ export interface Project {
   engine: Engine;
   workspace?: 'plan' | 'office';
   starterTeamAdded?: boolean;
+  autoApprove?: boolean;
   folder: string;
   stage: Stage;
   studioBuild?: string;

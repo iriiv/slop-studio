@@ -400,7 +400,9 @@ export function createApp(selectFolder = pickProjectsFolder) {
   }, galleryUpload.array('files', gallery.MAX_FILES), async (req, res) => {
     const project = projects.getProject(req.params.id);
     const fields = parse(gallery.submissionSchema, req.body);
-    res.status(201).json(await gallery.submitGalleryItem(project, fields, Array.isArray(req.files) ? req.files : []));
+    const item = await gallery.submitGalleryItem(project, fields, Array.isArray(req.files) ? req.files : []);
+    if (item.taskId) await tasks.autoReview(project, tasks.getTask(project.id, item.taskId));
+    res.status(201).json(item);
   });
 
   app.get('/api/projects/:id/gallery/:itemId/media/:mediaId', async (req, res) => {
@@ -589,6 +591,23 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const input = parse(S.taskCreate, req.body);
     const task = tasks.createTask(project, { ...input, createdBy: 'user' });
     res.status(201).json(task);
+  });
+
+  app.post('/api/projects/:id/auto-approve', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    const { enabled } = parse(z.strictObject({ enabled: z.boolean() }), req.body);
+    store.mutate(() => { project.autoApprove = enabled; });
+    if (enabled) {
+      for (const task of tasks.tasksOf(project.id)) await tasks.autoReview(project, task);
+    }
+    res.json(project);
+  });
+
+  app.post('/api/projects/:id/tasks/:taskId/approve', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    const task = tasks.getTask(project.id, req.params.taskId);
+    await tasks.approveTask(project, task);
+    res.json(task);
   });
 
   app.patch('/api/projects/:id/tasks/:taskId', (req, res) => {

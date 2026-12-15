@@ -7,8 +7,8 @@ import { taskRoute, TIER_LABELS, type ModelRoute } from '../../../shared/models'
 import { POWER_LEVELS } from '../../../shared/power';
 import { roleById, rolesTaking } from '../../../shared/roles';
 import type { ActivityKind, Employee, GalleryItem, Project, Task, TaskKind } from '../../../shared/types';
-import { galleryItem, prepareTaskReview, reviewForTask, type GalleryDecision } from './gallery';
-import { assertDocPath, docRecord, touch } from './projects';
+import { getMedia, galleryItem, prepareTaskReview, reviewForTask, type GalleryDecision } from './gallery';
+import { setApproved, assertDocPath, docRecord, touch } from './projects';
 
 const FINISHED: Task['status'][] = ['done', 'failed', 'cancelled'];
 const LOG_LIMIT = 300;
@@ -163,6 +163,43 @@ export function decideGalleryItem(project: Project, itemId: string, decision: Ga
     touch(project);
     return item;
   });
+}
+
+
+export async function approveTask(project: Project, task: Task, automatic = false) {
+  const started = task.startedAt;
+  const current = () => task.status === 'review' && task.startedAt === started &&
+    store.state.tasks.includes(task) && (!automatic || project.autoApprove);
+  if (!current()) throw new ApiError(409, 'This task is no longer waiting for approval.');
+  const item = reviewForTask(task);
+  if (needsStudio(project, task.kind) && !item?.playtest) {
+    throw new ApiError(409, 'Run in Studio first.');
+  }
+  if (item) {
+    if (!item.media.length) throw new ApiError(409, 'Missing preview.');
+    for (const media of item.media) await getMedia(project, item.id, media.id);
+    if (!current()) return;
+    decideGalleryItem(project, item.id, { status: 'approved', feedback: automatic ? 'Auto-approved' : undefined });
+  } else {
+    if (task.docPath) await setApproved(project, task.docPath, true);
+    if (!current() || reviewForTask(task)) return;
+    store.mutate(() => {
+      task.status = 'done';
+      task.finishedAt = now();
+      touch(project);
+    });
+  }
+  log(task, 'status', automatic ? 'Auto-approved by project setting.' : 'Approved.');
+}
+
+export async function autoReview(project: Project, task: Task) {
+  if (!project.autoApprove || task.status !== 'review') return;
+  if (needsStudio(project, task.kind) && !reviewForTask(task)?.playtest) return;
+  try {
+    await approveTask(project, task, true);
+  } catch (error) {
+    if (task.status === 'review') log(task, 'error', 'Needs manual review. ' + String(error));
+  }
 }
 
 /** Match document tasks by owner and all other tasks by kind. */
@@ -449,6 +486,7 @@ async function execute(task: Task, signal: AbortSignal): Promise<void> {
     signal.throwIfAborted();
     if (item) emit('status', 'Waiting for gallery review.');
     finish(result.status, result.summary, result.files, item);
+    await autoReview(project, task);
   } catch (err) {
     if (signal.aborted) finish('cancelled', 'Task canceled.');
     else {

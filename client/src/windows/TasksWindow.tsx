@@ -15,6 +15,7 @@ import { ModelBadge } from '../ui/ModelBadge';
 import { TeamRunWindow } from './TeamRunWindow';
 import { ReferencesDrawer, refName } from './References';
 import '../styles/task-references.css';
+import '../styles/task-review.css';
 
 const KINDS = (Object.keys(TASK_KIND_LABEL) as TaskKind[]).filter((k) => k !== 'doc' && k !== 'review');
 const referencePath = (image: Reference) => 'docs/references/' + image.filename;
@@ -154,6 +155,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
           </Button>
         </div>
 
+        {!creating && <AutoApprove project={project} />}
         {project.engine === 'roblox' && !creating && <p className="soft">
           {target ? <>Next up · <strong>{target.title}</strong><br />Open a copy of your place in Roblox Studio in Edit mode, then click Run in Studio below.</> :
             'Open Studio → Run development → Approve screenshots → Run QA → Approve playtest → Release'}
@@ -216,6 +218,24 @@ function Assignee({ task }: { task: Task }) {
   );
 }
 
+function AutoApprove({ project }: { project: Project }) {
+  const [saving, setSaving] = useState(false);
+  const toggle = async () => {
+    const enabled = !project.autoApprove;
+    if (enabled && !window.confirm('Automatically accept pending and future task results in this project, including documents and screenshots? This cannot verify that gameplay is correct. Turning it off will only affect future decisions.')) return;
+    setSaving(true);
+    await act(() => api.post(P(project.id) + '/auto-approve', { enabled }), enabled ? 'Auto-approve on' : 'Auto-approve off');
+    setSaving(false);
+  };
+  return <button type="button" className="task-auto" role="switch" aria-checked={!!project.autoApprove}
+    disabled={saving} onClick={toggle}>
+    <span><strong>Auto-approve</strong><small>{project.autoApprove
+      ? 'Task results are accepted automatically. You still start Studio runs.'
+      : 'You decide which results to accept.'}</small></span>
+    <span className="task-switch">{saving ? '...' : project.autoApprove ? 'On' : 'Off'}</span>
+  </button>;
+}
+
 function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
   return (
     <button type="button" className={`taskcard px px--flat ${task.status === 'running' ? 'is-running' : ''}`} onClick={onOpen}>
@@ -226,11 +246,9 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
       </span>
       <span className="taskcard__title">{task.title}</span>
       <Assignee task={task} />
-      {task.summary && (
-        <span className="soft" style={{ fontSize: 15 }}>
-          {task.summary}
-        </span>
-      )}
+      {task.status === 'review' && <span className="soft">{
+        task.kind === 'doc' ? 'Open the draft' : 'Open to see the next step'
+      }</span>}
     </button>
   );
 }
@@ -267,6 +285,36 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
   const [gallery, setGallery] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  const needsOwner = !task.assigneeId && !preview && !running;
+  const ownerField = (
+        <label className="field">
+          <span className="field__label">Assignee</span>
+          <span className="px px--sunken">
+            <select
+              className="input"
+              value={task.assigneeId ?? ''}
+              disabled={running || busy || Boolean(preview)}
+              onChange={(event) => {
+                setUseCodex(false);
+                void act(() => api.patch(base, { assigneeId: event.target.value || null }), 'Assignment updated');
+              }}
+            >
+              <option value="">Unassigned</option>
+              {team.map((employee) => (
+                <option key={employee.id} value={employee.id} disabled={employee.status !== 'idle' && employee.id !== task.assigneeId}>
+                  {employee.name} · {roleById(employee.roleId)?.title} · {EMPLOYEE_STATUS_LABEL[employee.status]}
+                </option>
+              ))}
+            </select>
+          </span>
+        </label>
+  );
+  const reviewing = task.status === 'review' && !approved;
+  const approve = async () => {
+    setBusy(true);
+    await act(() => api.post(base + '/approve'), 'Approved');
+    setBusy(false);
+  };
   const run = async () => {
     const status = task.docPath && state.docs[project.id]?.[task.docPath]?.status;
     if (task.kind === 'doc' && status !== 'empty' && !window.confirm('Replace this document with a new draft?')) return;
@@ -294,14 +342,18 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
       footer={
         <>
           <span className="spacer" />
-          <Button size="sm" onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
-            <Icon name="trash" /> Delete
-          </Button>
+
+          {!running && (reviewing || (live && !preview)) && <Button size="sm" onClick={onClose}>Not now</Button>}
           {preview ? (
             <Button size="sm" variant="carpet" icon="image" onClick={() => openPreview(preview.id)}>
-              {preview.status === 'pending' ? 'Review preview' : 'View decision'}
+              {preview.status === 'pending' ? (live ? 'Review screenshots' : 'Review preview') : 'View decision'}
             </Button>
-          ) : running ? (
+          ) : reviewing && !live ? (
+            <>
+              {task.docPath && <Button size="sm" onClick={() => navigate('/p/' + project.id + '/docs?file=' + encodeURIComponent(task.docPath!))}>Read draft</Button>}
+              <Button size="sm" variant="teal" disabled={busy} onClick={approve}>Approve</Button>
+            </>
+          ) : approved || task.status === 'done' ? <Button size="sm" onClick={onClose}>Close</Button> : running ? (
             <Button size="sm" icon="stop" onClick={() => void act(() => api.post(`${base}/cancel`), 'Task canceled')}>
               Cancel task
             </Button>
@@ -321,58 +373,49 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
       }
     >
       <div className="stack">
-        {live && !preview && <section className="stack">
-          <h3>{running ? 'Live progress' : task.kind === 'dev' ? 'Build & play in Roblox Studio' : 'Playtest in Roblox Studio'}</h3>
-          {running ? <p role="status">{task.log.at(-1)?.text || 'Waiting for the assigned agent…'}</p>
-            : !state.settings.codexEnabled ? <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>
-            : <>
-              <p>1. Open a copy of your place in Roblox Studio. Leave it in Edit mode with MCP enabled.</p>
-              <p>2. Click <strong>Run in Studio</strong> below and confirm the place. Codex uses tokens.</p>
-              <p>3. Watch Studio enter Play. Review the screenshots when it stops.</p>
-              {!task.assigneeId && <p>Choose an assignee first.</p>}
-            </>}
-        </section>}
-        {problem && <div role="alert" className="sticky px px--sticky">{problem}
-          {live && <Button size="sm" onClick={() => navigate('/p/' + project.id + '/server')}>Check tools</Button>}
-        </div>}
-        <div className="row">
-          <Badge tone={taskTone(task.status)}>{TASK_STATUS_LABEL[task.status]}</Badge>
-          <Badge tone="info">{TASK_KIND_LABEL[task.kind]}</Badge>
-          {task.mode && <Badge tone={task.mode === 'codex' ? 'sticky' : 'flat'}>{task.mode === 'codex' ? 'Codex' : 'Demo'}</Badge>}
-          {task.modelRoute && <span className="row run-preview">
-            {running ? 'Running on' : 'Last run'} <ModelBadge route={task.modelRoute} />{task.modelRoute.model || 'Codex default'}
-          </span>}
-          <span className="soft" style={{ fontSize: 16 }}>
-            Created {relWhen(task.createdAt)}
-          </span>
-        </div>
-        <label className="field">
-          <span className="field__label">Assignee</span>
-          <span className="px px--sunken">
-            <select
-              className="input"
-              value={task.assigneeId ?? ''}
-              disabled={running || busy || Boolean(preview)}
-              onChange={(event) => {
-                setUseCodex(false);
-                void act(() => api.patch(base, { assigneeId: event.target.value || null }), 'Assignment updated');
-              }}
-            >
-              <option value="">Unassigned</option>
-              {team.map((employee) => (
-                <option key={employee.id} value={employee.id} disabled={employee.status !== 'idle' && employee.id !== task.assigneeId}>
-                  {employee.name} · {roleById(employee.roleId)?.title} · {EMPLOYEE_STATUS_LABEL[employee.status]}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
+        <section className="task-decision">
+          <Assignee task={task} />
+          <h3>{running ? 'Work in progress' : preview?.status === 'pending'
+            ? live ? 'Ready to check the game?' : 'Ready to review the preview?'
+            : approved || task.status === 'done' ? 'All done'
+            : task.status === 'cancelled' ? 'Task canceled'
+            : task.status === 'failed' ? 'This task stopped early'
+            : live ? task.kind === 'dev' ? 'Ready to build and play?' : 'Ready to test your game?'
+            : reviewing ? 'Ready for your approval' : 'Ready to start?'}</h3>
+          {running ? <p role="status">{live ? 'Keep Roblox Studio open. Screenshots will appear here after the game runs.' : 'Your teammate is working on this task.'}</p>
+            : preview ? <p>{preview.status === 'pending' ? live ? 'The game ran in Studio. Check the screenshots before accepting the result.' : 'Check the preview and accept it or ask for changes.' : 'You can revisit the decision below.'}</p>
+            : live ? <>
+              <p>{reviewing ? 'The game has not been run yet. ' : ''}Open a copy of your game in Roblox Studio in Edit mode. Choose <strong>Run in Studio</strong> and confirm the place. This uses Codex tokens.</p>
+              {!state.settings.codexEnabled && <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>}
+              <button type="button" className="task-connect" onClick={() => navigate('/p/' + project.id + '/server')}>Check Studio connection</button>
+            </> : reviewing ? <p>{task.docPath ? 'Read the draft or accept it now.' : 'Accept this result or come back later.'}</p>
+            : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
+        </section>
+        {problem && <div role="alert" className="sticky px px--sticky">{problem}</div>}
+        <AutoApprove project={project} />
+        {!running && !preview && !approved && !reviewing && !live && state.settings.codexEnabled &&
+          <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+        {needsOwner && ownerField}
+        <details className="task-logs">
+          <summary>Task details, files &amp; activity</summary>
+          <div className="stack">
+          <div className="row">
+            <Badge tone={taskTone(task.status)}>{TASK_STATUS_LABEL[task.status]}</Badge>
+            <Badge tone="info">{TASK_KIND_LABEL[task.kind]}</Badge>
+            {task.modelRoute && <ModelBadge route={task.modelRoute} />}
+            <span className="soft">Created {relWhen(task.createdAt)}</span>
+          </div>
+        {!needsOwner && ownerField}
         {state.settings.codexEnabled && !running && !approved && !preview && (
           <div className="run-preview">
             {task.assigneeId && <div className="row">Next Codex run <ModelBadge route={next} />{next.model || 'Codex default'}</div>}
-            {!live && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+
           </div>
         )}
+        {!live && !preview && !approved && (reviewing || task.status === 'done') && <div className="stack">
+          {state.settings.codexEnabled && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+          <Button size="sm" disabled={busy || !task.assigneeId} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
+        </div>}
         {(previous || (canSubmit && !preview)) && <div className="row">
           {previous && <Button size="sm" onClick={() => openPreview(previous.id)}>Previous version</Button>}
           {canSubmit && !preview && <Button size="sm" variant="carpet" icon="upload"
@@ -427,7 +470,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
         <section>
           <h3 className="section-title">Activity</h3>
           {task.log.length === 0 && <p className="soft">Run this task to see progress here.</p>}
-          {task.log.slice(-12).map((item) => (
+          {task.log.map((item) => (
             <div key={item.id} className={`logline logline--${item.kind}`}>
               <i />
               <span>
@@ -439,6 +482,11 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
             </div>
           ))}
         </section>
+          </div>
+          <Button size="sm" onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
+            <Icon name="trash" /> Delete
+          </Button>
+        </details>
       </div>
     </Window>
   );
