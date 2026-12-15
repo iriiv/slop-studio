@@ -33,6 +33,7 @@ function log(task: Task, kind: ActivityKind, text: string): void {
 }
 
 export interface TaskInput {
+  imageKind?: Task['imageKind'];
   title: string;
   description: string;
   kind: TaskKind;
@@ -64,6 +65,7 @@ export function createTask(project: Project, input: TaskInput): Task {
     title: input.title.trim().slice(0, 120),
     description: input.description.trim(),
     kind: input.kind,
+    imageKind: input.imageKind,
     status: 'backlog',
     assigneeId: input.assigneeId || null,
     docPath: input.docPath ?? null,
@@ -137,6 +139,7 @@ export function decideGalleryItem(project: Project, itemId: string, decision: Ga
     const assignee = findEmployee(project.id, item.assigneeId ?? source?.assigneeId)
       ?? pickAssignee(project, rolesTaking(kind).filter(r => r.department === kind).map(r => r.id));
     revision = createTask(project, {
+      imageKind: source?.imageKind,
       kind, assigneeId: assignee?.id, createdBy: 'user', title: 'Revise ' + item.title,
       description: [
         `Revise the ${item.kind} “${item.title}” (Gallery ID ${item.id}).`,
@@ -195,7 +198,7 @@ export async function approveTask(project: Project, task: Task, automatic = fals
 }
 
 export async function autoReview(project: Project, task: Task) {
-  if (!project.autoApprove || task.status !== 'review') return;
+  if (!project.autoApprove || task.status !== 'review' || task.imageKind) return;
   if (project.engine === 'godot' && (task.kind === 'dev' || task.kind === 'qa')) return;
   const verdict = reviewForTask(task)?.playtest?.verdict;
   if (reviewForTask(task)?.playtest && verdict !== 'pass') return;
@@ -362,6 +365,7 @@ export function checkTaskRun(
 }
 
 export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview, studioId?: string, autopilot = false, repairRound = 0): Task {
+  if (task.imageKind && !useCodex) throw new ApiError(409, 'Use Codex to generate images.');
   if (reviewForTask(task)) throw new ApiError(409, 'This task has a gallery submission. Start a new task for a new version.');
   const live = needsStudio(project, task.kind);
   if (live && !studioId) throw new ApiError(409, 'Confirm the Studio session first.');
@@ -449,7 +453,7 @@ async function runWithRecovery(agent: AgentBackend, ctx: TaskContext, emit: Emit
       const transient = error instanceof ApiError && ([502, 504].includes(error.status) ||
         /returned no screenshot|could not perform (screen_capture|script_read|get_console_output)/i.test(error.message));
       const limit = task.studioId ? 2 : task.mode === 'codex' && ctx.project.autoApprove ? 1 : 0;
-      if (!transient || attempt >= limit) throw error;
+      if (task.imageKind || !transient || attempt >= limit) throw error;
       const context = task.log.slice(-5).map(e => e.text).join('\n');
       task.recovery = (context + '\n' + error.message).slice(-1800);
       emit('error', error.message);

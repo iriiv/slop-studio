@@ -17,6 +17,7 @@ type ThreadOptions = {
 };
 
 type TurnOptions = ThreadOptions & {
+  onImage?: (image: ImageOutput) => void;
   threadId?: string;
   prompt: string;
   timeout: number;
@@ -26,6 +27,7 @@ type TurnOptions = ThreadOptions & {
 };
 
 type Message = { role: 'user' | 'assistant'; text: string };
+export type ImageOutput = { savedPath?: string | null; result?: string | null };
 const threadIdSchema = z.uuid();
 const threadSchema = z.object({
   id: threadIdSchema, cwd: z.string(), ephemeral: z.literal(false),
@@ -34,6 +36,7 @@ const threadSchema = z.object({
 const itemSchema = z.object({
   type: z.string(), text: z.string().optional(), phase: z.string().nullish(),
   content: z.unknown().optional(),
+  savedPath: z.string().nullish(), result: z.unknown().optional(), status: z.unknown().optional(),
 });
 const turnSchema = z.object({ id: z.string(), status: z.string(), error: z.unknown(), items: z.array(itemSchema) });
 const envelope = z.object({
@@ -71,7 +74,7 @@ function failure(error: unknown, model?: string) {
 // A short-lived stdio connection owns one operation. Only the Codex thread persists.
 // Serialize requests so an interrupted turn can never be replayed automatically.
 async function withServer<T>(cwd: string, signal: AbortSignal, timeout: number, model: string | undefined,
-  operation: (rpc: Rpc) => Promise<T>): Promise<T> {
+  operation: (rpc: Rpc) => Promise<T>, generateImage = false): Promise<T> {
   if (store.state.settings.codexEnabled === false) throw new ApiError(409, 'Enable Codex in Settings first.');
   if (!path.isAbsolute(cwd)) throw new ApiError(400, 'Choose a project folder first.');
   if (model && !MODEL_ID.test(model)) throw new ApiError(400, 'Check the model ID in Settings.');
@@ -82,7 +85,9 @@ async function withServer<T>(cwd: string, signal: AbortSignal, timeout: number, 
 
   // app-server lacks exec's --ignore-user-config. Keep project layers untrusted
   // for this process only and keep the CLI's normal account and thread store.
-  const args = ['app-server', '--stdio', ...codexConfigArgs,
+  const config = generateImage ? codexConfigArgs.map(arg =>
+    arg === 'features.image_generation=false' ? 'features.image_generation=true' : arg) : codexConfigArgs;
+  const args = ['app-server', '--stdio', ...config,
     '-c', 'sandbox_mode="read-only"', '-c', 'notify=[]', '-c', 'features.skip_host_skill_discovery=true',
     '-c', 'agents.max_depth=0',
     '-c', 'projects={' + JSON.stringify(path.resolve(cwd)) + '={trust_level="untrusted"}}'];
@@ -233,7 +238,9 @@ export function runThread(options: TurnOptions): Promise<string> {
     // Codex keeps the first developer message on resume. Put changing guidance
     // in the turn itself, separate from the question displayed in Desktop.
     const threadId = await openThread(rpc, {
-      ...options, instructions: 'Answer in text. Follow the latest Studio guidance. Do not use tools or delegate.',
+      ...options, instructions: options.onImage
+        ? 'Use only the built-in image_gen tool, exactly once. Follow Studio guidance. No delegation, shell commands or file access.'
+        : 'Answer in text. Follow the latest Studio guidance. Do not use tools or delegate.',
     }, options.threadId);
     options.onThread(threadId);
     const input = [{ type: 'text', text: prompt, text_elements: [] }, ...frames.map(frame => {
@@ -246,6 +253,14 @@ export function runThread(options: TurnOptions): Promise<string> {
     const { turn: { id: turnId } } = z.object({ turn: z.object({ id: z.string() }) }).parse(started);
     rpc.interrupt = { threadId, turnId };
     let reply = '';
+    let image: ImageOutput | undefined;
+    function collect(item: z.infer<typeof itemSchema>) {
+      if (item.type === 'agentMessage' && item.phase !== 'commentary' && item.text) reply = item.text;
+      if (options.onImage && item.type === 'imageGeneration' && item.status === 'completed') {
+        const result = typeof item.result === 'string' ? item.result : undefined;
+        if (result || item.savedPath) image = { result: result || image?.result, savedPath: item.savedPath || image?.savedPath };
+      }
+    }
     for (;;) {
       const { method, params } = await rpc.receive();
       if (params?.threadId !== threadId) continue;
@@ -255,8 +270,11 @@ export function runThread(options: TurnOptions): Promise<string> {
         rpc.interrupt = undefined;
         if (turn.status === 'interrupted') throw new ApiError(499, 'Codex request canceled.');
         if (turn.status !== 'completed') throw failure(turn.error, model);
-        for (const item of turn.items) {
-          if (item.type === 'agentMessage' && item.phase !== 'commentary' && item.text) reply = item.text;
+        for (const item of turn.items) collect(item);
+        if (options.onImage) {
+          if (!image) throw new ApiError(502, 'Codex returned no image. Check image generation access and model support. No automatic retry.');
+          options.onImage(image);
+          return reply.trim() || 'Image ready';
         }
         if (!reply.trim()) throw new ApiError(502, 'Codex did not finish the answer. Try again.');
         return reply.trim();
@@ -264,11 +282,10 @@ export function runThread(options: TurnOptions): Promise<string> {
       if (params.turnId !== turnId) continue;
       if (method === 'item/agentMessage/delta' && typeof params.delta === 'string') options.onDelta?.(params.delta);
       if (method === 'item/completed') {
-        const item = itemSchema.parse(params.item);
-        if (item.type === 'agentMessage' && item.phase !== 'commentary' && item.text) reply = item.text;
+        collect(itemSchema.parse(params.item));
       }
     }
-  });
+  }, !!options.onImage);
 }
 
 export function readThread(threadId: string, cwd: string): Promise<Message[]> {

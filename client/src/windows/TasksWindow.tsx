@@ -1,3 +1,4 @@
+import { ArtOffer } from './ArtOffer';
 import { reviewNote } from '@shared/reviewNote';
 import { nextStudioStep } from '../lib/nextStudioStep';
 import { confirmStudio } from '../lib/studioRun';
@@ -302,7 +303,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
   const approved = task.docPath && state.docs[project.id]?.[task.docPath]?.status === 'approved';
   const next = taskRoute(state.settings, project, task, team.find(e => e.id === task.assigneeId)?.roleId);
   const [optedIn, setUseCodex] = useState(false);
-  const useCodex = (project.assistant !== 'local' && state.settings.codexEnabled) && (live || godot || optedIn);
+  const useCodex = (project.assistant !== 'local' && state.settings.codexEnabled) && (live || godot || !!task.imageKind || optedIn);
   const images = referencesOf(state, project.id)
     .filter((image) => image.kind === 'image' && task.description.includes(referencePath(image)));
   const block = referenceBlock(images);
@@ -352,7 +353,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
         if (!await queueStudioTask(project, task, state)) return;
         navigate('/p/' + project.id, { replace: true });
       } else {
-        await api.post(base + '/run', useCodex ? { useCodex, model: next.model, tier: next.tier } : { useCodex });
+        await api.post(base + '/run', useCodex ? { useCodex, confirmImage: !!task.imageKind, model: next.model, tier: next.tier } : { useCodex });
       }
       toast(useCodex ? 'Codex task queued' : 'Demo task queued', 'ok');
       setUseCodex(false);
@@ -395,10 +396,10 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
               variant="teal"
               icon="play"
               onClick={run}
-              disabled={Boolean(approved) || !task.assigneeId || busy || ((live || godot) && !useCodex)}
+              disabled={Boolean(approved) || !task.assigneeId || busy || ((live || godot || !!task.imageKind) && !useCodex)}
               title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
             >
-              {busy ? (live ? 'Checking Studio…' : 'Starting…') : live ? 'Run in Studio' : godot ? task.kind === 'dev' ? 'Build with Codex' : 'Review code' : useCodex ? 'Run with Codex' : 'Run demo'}
+              {busy ? (live ? 'Checking Studio…' : 'Starting…') : task.imageKind ? 'Generate image' : live ? 'Run in Studio' : godot ? task.kind === 'dev' ? 'Build with Codex' : 'Review code' : useCodex ? 'Run with Codex' : 'Run demo'}
             </Button>
           )}
         </>
@@ -429,13 +430,16 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
             </> : reviewing ? <p>{task.docPath ? 'Read the draft or accept it now.' : 'Accept this result or come back later.'}</p>
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
         </section>
+        {!running && task.imageKind && !preview && <p className="soft">Generate one image with Codex. This uses credits.{previous ? ' The previous preview and revision notes will be sent.' : ''}</p>}
+        {!running && task.kind === 'dev' && ['review', 'done'].includes(task.status) && <ArtOffer project={project} stage="update" />}
+        {!running && task.kind === 'art' && !task.imageKind && !preview && <ArtOffer project={project} stage="brief" brief={task.description} />}
         {problem && <div role="alert" className="sticky px px--sticky">{problem}</div>}
         {project.assistant !== 'local' && state.settings.codexEnabled && task.mode === 'codex' &&
           <div><Button icon="chat" variant="ghost" onClick={() => navigate(sessionPath(project, 'task-' + task.id))}>View Codex session</Button></div>}
         {running && task.log.findLast(e => e.kind === 'handoff')?.text}
         {preview?.playtest?.verdict === 'fail' && <p>{reviewNote(preview.playtest.reason)}</p>}
         <AutoApprove project={project} />
-        {!running && !preview && !approved && !reviewing && !live && !godot && (project.assistant !== 'local' && state.settings.codexEnabled) &&
+        {!running && !preview && !approved && !reviewing && !live && !godot && !task.imageKind && (project.assistant !== 'local' && state.settings.codexEnabled) &&
           <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
         {needsOwner && ownerField}
         <details className="task-logs" onToggle={event => setShowLogs(event.currentTarget.open)}>
@@ -456,7 +460,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
           </div>
         )}
         {!live && !preview && !approved && (reviewing || task.status === 'done') && <div className="stack">
-          {!godot && (project.assistant !== 'local' && state.settings.codexEnabled) && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+          {!task.imageKind && !godot && (project.assistant !== 'local' && state.settings.codexEnabled) && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
           <Button disabled={busy || !task.assigneeId || (godot && !useCodex)} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
         </div>}
         {(previous || (canSubmit && !preview)) && <div className="row">

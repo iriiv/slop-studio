@@ -1,3 +1,4 @@
+import { ArtOffer } from './ArtOffer';
 import { reviewNote } from '@shared/reviewNote';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -60,7 +61,7 @@ export function ReviewBoard({ project, items, history, page, open }: BoardProps)
   if (page) {
     const item = items.find(i => i.id === page.itemId) ?? page.submitted;
     if (!item) return <p className="gallery-inner" role="status">Preview unavailable. Return to the gallery for the current list.</p>;
-    return <Preview key={item.id} item={item} items={items} tasks={tasks} open={open} />;
+    return <Preview project={project} key={item.id} item={item} items={items} tasks={tasks} open={open} />;
   }
 
   const list = items.filter(i => history ? i.status !== 'pending' : i.status === 'pending')
@@ -70,6 +71,7 @@ export function ReviewBoard({ project, items, history, page, open }: BoardProps)
       <strong>{history ? 'Review history' : 'Waiting for you'}</strong>
       {!history && <Button icon="plus" variant="carpet" onClick={() => open({ submit: true })}>Submit preview</Button>}
     </div>
+    {!history && <ArtOffer project={project} stage="gallery" />}
     {list.length === 0 ? <div className="review-empty">
       <PixelArt rows={pedestal} px={4} colors={{ o: '#efa243', a: '#ffcc63', w: '#fff1bb', g: '#b86549', p: '#b6a4d7', b: '#514371' }} />
       <strong>{history ? 'No decisions yet' : 'No previews waiting'}</strong>
@@ -96,7 +98,7 @@ export function ReviewBoard({ project, items, history, page, open }: BoardProps)
   </div>;
 }
 
-function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'> & { item: GalleryItem; tasks: Task[] }) {
+function Preview({ project, item, items, tasks, open }: Pick<BoardProps, 'project' | 'items' | 'open'> & { item: GalleryItem; tasks: Task[] }) {
   const navigate = useNavigate();
   const artist = useApp(s => s.state?.employees.find(e => e.id === item.assigneeId && e.projectId === item.projectId));
   const [index, setIndex] = useState(0);
@@ -158,6 +160,7 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
         {item.status === 'approved' && <p>{item.playtest ? 'Studio run approved. Return to Tasks for the next step.' : 'This version is cleared for use in the game.'}</p>}
         {item.status === 'rejected' && <p>Keep this version out of the game.</p>}
       </div>
+      {item.playtest && item.status === 'approved' && <ArtOffer project={project} stage="update" />}
       <div className="row">
         {next ? <Button variant="carpet" onClick={() => open({ itemId: next.id })}>View next version</Button> :
           revision && <Button icon="checklist" variant="carpet" onClick={() => showTask(revision.id)}>Open revision task</Button>}

@@ -121,6 +121,12 @@ Drag to pan, scroll or pinch to zoom, and select the zoom percentage to reset th
 
 Select the record player near the coffee bar to start **Studio radio**. Your browser connects directly to [laut.fm](https://laut.fm/) for live audio. Choose a preset or use the previous and next station buttons. The browser remembers the station and volume. Minimize to keep listening beside the map zoom controls. Select the station name there to expand. Pause disconnects until you rejoin the live broadcast. Stop closes the radio. Stations may include ads.
 
+## Generate game art
+
+In **Run team** choose **Yes, choose artwork** before a build, or open **Gallery → To review → Choose artwork** at any time. Choose concept art, a seamless texture or a sprite. Add your direction or use the game brief. **Generate image** starts one Codex art task and adds a 2D artist if necessary. The selected Codex model and account must support built-in image generation. This consumes usage and can take several minutes.
+
+The studio saves the generated file in `artifacts/<taskId>/` and a separate review copy in Gallery. Inspect tiling and transparency yourself. **Request changes** creates a task. Open it and choose **Generate image** to send the previous preview and revision notes to Codex. Both generation and approval remain manual, including when automatic approval is on. No images are imported into the game automatically.
+
 ## Gallery review
 
 Before adding any new visual object or 3D model to the game, open **Gallery → Submit preview**. Submit a real image or video of one version. Describe where players will see it, its scale, materials, behavior and any changes since the previous version. For a model, show its silhouette from multiple angles. For motion, include a clip of the action.
@@ -133,7 +139,7 @@ Pending submissions stay outside the game. Approval never starts a task or inser
 
 Select **References** above the gallery on the office floor to see reference files or pending previews. The number on the sign counts versions waiting for review. **History** keeps decisions and links to previous versions. The coffee machine opens the creator’s profile separately.
 
-Each submission takes up to eight PNG, JPEG, WebP, GIF, MP4 or WebM files, up to 25 MiB each and 100 MiB total. Link one version to an art or development task in the backlog, in review or completed. A revision gets its own task. Preview files are saved in `.studio-gallery` inside the game folder. A future media-producing task runner should save each new preview directly under `artifacts/<taskId>/<filename>` and list its project-relative path in that run’s `result.files`.
+Each submission takes up to eight PNG, JPEG, WebP, GIF, MP4 or WebM files, up to 25 MiB each and 100 MiB total. Link one version to an art or development task in the backlog, in review or completed. A revision gets its own task. Preview files are saved in `.studio-gallery` inside the game folder.
 
 When project context is enabled, Codex can see the titles, IDs, kinds, statuses and short feedback excerpts of up to eight Gallery submissions. A linked revision takes priority. The handoff lists up to 24 recent submissions. The office handoff excludes Gallery preview media. Check the current decision in Gallery before using an exported plan.
 

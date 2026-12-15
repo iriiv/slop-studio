@@ -4,7 +4,7 @@ import { ApiError } from '../lib/errors';
 import { now } from '../lib/ids';
 import { store } from '../state/store';
 import { codexSignal, type CodexRunner } from './codexRuntime';
-import { createThread, listThreads, readThread, runThread } from './codexBridge';
+import { createThread, listThreads, readThread, runThread, type ImageOutput } from './codexBridge';
 
 type Entry = NonNullable<Project['codexSessions']>[string];
 type Messages = Awaited<ReturnType<typeof readThread>>;
@@ -126,7 +126,8 @@ export async function transcript(project: Project, key: string) {
 }
 
 export async function sessionTurn(project: Project, key: string, label: string, prompt: string,
-  request: AbortSignal, instructions: string, timeout: number, model = '', frames: Buffer[] = []) {
+  request: AbortSignal, instructions: string, timeout: number, model = '', frames: Buffer[] = [],
+  onImage?: (image: ImageOutput) => void) {
   if (model && !MODEL_ID.test(model)) throw new ApiError(400, 'Check the model ID in Settings.');
   const id = jobId(project, key);
   const prefix = scope();
@@ -142,7 +143,7 @@ export async function sessionTurn(project: Project, key: string, label: string, 
   update(entry, { error: undefined });
   try {
     return await runThread({
-      cwd: project.folder, name: entry.name, threadId: entry.threadId, instructions, prompt, signal, timeout, model, frames,
+      cwd: project.folder, name: entry.name, threadId: entry.threadId, instructions, prompt, signal, timeout, model, frames, onImage,
       onThread: threadId => {
         if (threadId !== entry.threadId) {
           update(entry, { threadId });

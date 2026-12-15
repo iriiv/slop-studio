@@ -1,3 +1,4 @@
+import { ArtOffer } from './ArtOffer';
 import { memo, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { create } from 'zustand';
@@ -201,6 +202,7 @@ export function ChatWindow({ project, sessionKey, onClose }: ProjectWindow & { s
   const decisions = useApp(s => s.state!.interviews[project.id]?.answers.length ?? 0);
   const title = sessionKey === 'assistant' ? 'Ask assistant' : sessionKey === 'interview' ? 'Assistant · Interview'
     : session?.name || (sessionKey === 'art' ? 'Store artwork' : 'Codex session');
+  const [art, setArt] = useState<{ key: string; brief: string }>();
   const thread = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
   const waiting = useRef(false);
@@ -212,7 +214,7 @@ export function ChatWindow({ project, sessionKey, onClose }: ProjectWindow & { s
       node.scrollTop = node.lastElementChild.offsetTop - 12;
     } else node.scrollTop = node.scrollHeight;
     waiting.current = running;
-  }, [messages.length, messages.at(-1)?.text, transcript?.live, running, problem]);
+  }, [messages.length, messages.at(-1)?.text, transcript?.live, running, problem, art]);
 
   const send = async () => {
     const text = question.trim();
@@ -278,6 +280,7 @@ export function ChatWindow({ project, sessionKey, onClose }: ProjectWindow & { s
         {running && <Loading text="Codex is working…" />}
         {transcript?.live && transcript.live !== messages.at(-1)?.text && <p className="session-live">{transcript.live}</p>}
         {problem && <SessionError message={syncError ? 'Could not sync this session. Try Refresh.' : 'Codex could not finish this request.'} detail={problem} />}
+        {enabled && art?.key === sessionKey && <ArtOffer project={project} stage="brief" brief={art.brief} />}
       </div>
       {purpose && enabled && <>
         <form className="composer" onSubmit={e => { e.preventDefault(); void send(); }}>
@@ -288,6 +291,11 @@ export function ChatWindow({ project, sessionKey, onClose }: ProjectWindow & { s
             }} />
           <div className="chat-actions">
             <Button size="sm" variant="ghost" disabled={!question.trim() || sending} onClick={() => void saveIdea(question)}>Add to brief</Button>
+            {(purpose === 'orchestrator' || purpose === 'art') && project.assistant !== 'local' &&
+              <Button type="button" size="sm" icon="image" aria-expanded={art?.key === sessionKey} onClick={() => {
+                follow.current = true;
+                setArt(art?.key === sessionKey ? undefined : { key: sessionKey, brief: question.trim() });
+              }}>{art?.key === sessionKey ? 'Hide art' : 'Create image'}</Button>}
             <Button size="sm" icon="team" onClick={() => navigate('/p/' + project.id + '/tasks?run=team', { state: { goal: question } })}>Run team</Button>
             <Button type="submit" size="sm" variant="carpet" disabled={!transcript || !!syncError || !question.trim() || running}>Ask Codex</Button>
           </div>

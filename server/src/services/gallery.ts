@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import { homedir } from 'node:os';
+import type { ImageOutput } from './codexBridge';
 import { z } from 'zod';
 import type { GalleryItem, Project, Task } from '../../../shared/types';
 import { ApiError } from '../lib/errors';
-import { safeJoin } from '../lib/fsx';
+import { isInside, safeJoin } from '../lib/fsx';
 import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { getProject, touch } from './projects';
@@ -97,6 +99,35 @@ function storedName(media: GalleryItem['media'][number]) {
   const extension = path.extname(media.filename).toLowerCase();
   if (!/^[a-zA-Z0-9_-]+$/.test(media.id) || !formats[extension]) throw new ApiError(404, 'Preview not found.');
   return media.id + extension;
+}
+
+// Only consume the structured image event for this turn. Never open a path
+// mentioned by the model in text, or guess from the newest file in a directory.
+export async function saveGeneratedImage(project: Project, task: Task, output: ImageOutput, signal: AbortSignal) {
+  const raw = output.result?.replace(/^data:image\/(?:png|jpeg|webp);base64,/, '');
+  let buffer: Buffer;
+  if (raw && raw.length <= Math.ceil(MAX_FILE_SIZE / 3) * 4 && /^(?:iVBOR|\/9j\/|UklG)/.test(raw)) {
+    buffer = Buffer.from(raw, 'base64');
+  } else if (output.savedPath && path.isAbsolute(output.savedPath)) {
+    const root = path.join(process.env.CODEX_HOME || path.join(homedir(), '.codex'), 'generated_images');
+    const file = output.savedPath;
+    if (!isInside(root, file) || !isInside(await fs.realpath(root), await fs.realpath(file))) {
+      throw new ApiError(409, 'Codex returned an image outside its generation folder.');
+    }
+    buffer = await readMedia(file);
+  } else {
+    throw new ApiError(502, 'Codex did not return a local image. Check the Codex session and upload the preview manually.');
+  }
+  signal.throwIfAborted();
+  if (!buffer.length || buffer.length > MAX_FILE_SIZE) throw new ApiError(413, 'Generated image must be under 25 MiB.');
+  const ext = buffer[0] === 137 ? 'png' : buffer[0] === 255 ? 'jpg' : 'webp';
+  const filename = task.imageKind + '-' + newId() + '.' + ext;
+  mediaType({ filename, buffer });
+  const folder = await directory(project, ['artifacts', task.id], true);
+  await fs.writeFile(safeJoin(folder, filename), buffer, { flag: 'wx' });
+  const item = await savePreviews(project, { kind: 'art', title: task.title, description: task.description },
+    task, [{ filename, buffer }], () => signal.throwIfAborted());
+  return { item, files: ['artifacts/' + task.id + '/' + filename] };
 }
 
 export async function getMedia(project: Project, itemId: string, mediaId: string) {

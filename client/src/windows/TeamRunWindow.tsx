@@ -1,3 +1,4 @@
+import { ArtOffer } from './ArtOffer';
 import { confirmStudio } from '../lib/studioRun';
 import { useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -55,8 +56,8 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
   const studio = '/p/' + project.id;
   const base = P(project.id) + '/tasks';
   const route = modelRoute(settings, project, 'orchestrator');
-  const backlog = tasksOf(state, project.id).flatMap<Work>(({ status, kind, id, assigneeId, title, description }) =>
-    status === 'backlog' && assigneeId && kind !== 'doc' && kind !== 'review' && team.some(e => e.id === assigneeId)
+  const backlog = tasksOf(state, project.id).flatMap<Work>(({ imageKind, status, kind, id, assigneeId, title, description }) =>
+    !imageKind && status === 'backlog' && assigneeId && kind !== 'doc' && kind !== 'review' && team.some(e => e.id === assigneeId)
       ? [{ taskId: id, title, kind, assigneeId, description }] : []);
   const rows = (work: Work[]) => work.map((item, i) => {
     const person = team.find(e => e.id === item.assigneeId);
@@ -121,7 +122,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
         <span className="spacer" />
         <Button size="sm" variant="carpet" icon="play"
           disabled={!enabled || !!busy || !selected.length || selected.length > 25 || selected.some(row => !row.person)}
-          onClick={dispatch}>{busy === 'run' ? 'Queuing…' : project.engine === 'godot' ? 'Development writes godot/project.godot and updates Main.gd locally. QA reviews the code. Review the script before playing in Godot 4.' : project.workspace === 'office' ? 'Start build with Codex' : 'Run selected with Codex'}</Button>
+          onClick={dispatch}>{busy === 'run' ? 'Queuing…' : project.workspace === 'office' ? 'Start build with Codex' : 'Run selected with Codex'}</Button>
       </>}>
       <div className="team-run stack">
         {!enabled ? <p><Link to={studio + '/settings'}>Enable Codex</Link> to plan and run a team assignment.</p> : <>
@@ -129,6 +130,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
             <h3>Studio Assistant</h3>
             <ModelBadge route={route} />{route.model || 'Codex default'}
           </div>
+          <ArtOffer project={project} stage={tasksOf(state, project.id).some(t => t.kind === 'dev' && t.finishedAt) ? 'update' : 'build'} />
           {!canPlan ? <p><Link to={studio + '/team'}>Hire specialists</Link> to work on this goal.</p> :
             <form className="stack" onSubmit={e => { e.preventDefault(); void propose(); }}>
               <label className="field">

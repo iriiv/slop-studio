@@ -92,6 +92,7 @@ const S = {
   stage: z.object({ force: z.boolean().optional(), skipQA: z.boolean().optional() }),
   review: z.object({ path: z.string().min(1), useCodex: z.boolean().optional() }),
   run: z.object({
+    confirmImage: z.boolean().optional(),
     autopilot: z.boolean().optional(),
     studioId: z.string().min(1).max(128).optional(),
     useCodex: z.boolean().optional(),
@@ -441,6 +442,35 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   // Gallery submissions are distinct from source references and store artwork.
+  app.post('/api/projects/:id/generate-art', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    const { kind, direction } = parse(z.strictObject({
+      confirm: z.literal(true), kind: z.enum(['concept', 'texture', 'sprite']),
+      direction: z.string().trim().max(2000),
+    }), req.body);
+    tasks.requireCodex(project);
+    if (!store.state.settings.codexProjectContext && !direction) {
+      throw new ApiError(400, 'Describe your image or enable project context in Settings.');
+    }
+    const role = 'artist-2d';
+    await ensureRoleProfile(project, role);
+    if (projects.getProject(project.id) !== project) throw new ApiError(409, 'Project changed. Try again.');
+    tasks.requireCodex(project);
+    if (tasks.tasksOf(project.id).some(t => t.imageKind && ['queued', 'running'].includes(t.status))) {
+      throw new ApiError(409, 'An image is already in progress. Check Gallery.');
+    }
+    const teamArt = team.employeesOf(project.id).filter(e => e.roleId === role);
+    const artist = teamArt.find(e => e.status === 'idle') ?? teamArt[0] ?? team.hire(project, role);
+    const title = { concept: 'Concept art', texture: 'Seamless texture', sprite: 'Game sprite' }[kind];
+    const input = {
+      kind: 'art' as const, imageKind: kind, title, createdBy: 'user' as const, assigneeId: artist.id,
+      description: 'Generate one ' + title.toLowerCase() + '. ' + (direction || 'Use the game brief and visual direction.'),
+    };
+    tasks.checkTaskRun(project, input, true);
+    const task = tasks.createTask(project, input);
+    res.status(201).json(tasks.runTask(project, task, true));
+  });
+
   app.post('/api/projects/:id/gallery', (req, _res, next) => {
     // Bound typical browser uploads before buffering. The exact byte cap also applies to chunked requests.
     if (Number(req.headers['content-length']) > gallery.MAX_TOTAL_SIZE + 256 * 1024) {
@@ -677,10 +707,11 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   app.post('/api/projects/:id/tasks/:taskId/run', async (req, res) => {
-    const { useCodex, model, tier, studioId, autopilot } = parse(S.run, req.body ?? {});
+    const { useCodex, model, tier, studioId, autopilot, confirmImage } = parse(S.run, req.body ?? {});
     const preview = model !== undefined && tier ? { model, tier } : undefined;
     const project = projects.getProject(req.params.id);
     const task = tasks.getTask(project.id, req.params.taskId);
+    if (task.imageKind && !confirmImage) throw new ApiError(409, 'Confirm this image request first.');
     if (useCodex) tasks.requireCodex(project);
     await preflight(project, [task], studioId);
     res.json(tasks.runTask(project, task, useCodex, preview, studioId, autopilot));

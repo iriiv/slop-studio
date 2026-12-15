@@ -39,6 +39,7 @@ export function dispatchTasks(project: Project, request: z.infer<typeof dispatch
   const checked = request.items.map(item => {
     const task = item.taskId ? getTask(project.id, item.taskId) : null;
     if (task) {
+      if (task.imageKind) throw new ApiError(409, 'Confirm image generation from the individual art task.');
       if (seenIds.has(task.id)) throw new ApiError(409, 'Select each task only once.');
       seenIds.add(task.id);
       if (task.status !== 'backlog' || task.assigneeId !== item.assigneeId || task.kind !== item.kind ||
