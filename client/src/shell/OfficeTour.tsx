@@ -48,7 +48,7 @@ const steps = [
   {
     targets: [shortcut('Tasks')],
     title: 'Assign work',
-    text: 'Open Tasks to assign work and follow each agent’s progress. Choose “Run demo” to try a task without spending tokens.',
+    text: 'Open Tasks to assign work and follow each agent’s progress. For Roblox development or QA, open the target place and choose “Run in Studio”.',
   },
   {
     targets: ['.room-label--gallery', shortcut('References')],

@@ -16,7 +16,9 @@ async function main(): Promise<void> {
   const built = fs.existsSync(path.join(DIST_CLIENT_DIR, 'index.html'));
   const server = app.listen(PORT, HOST, () => {
     console.log(`Slop Studio API listening at http://${HOST}:${PORT}`);
-    if (built) {
+    if (process.env.npm_lifecycle_event === 'dev:server') {
+      console.log('Use the live client at http://localhost:5173');
+    } else if (built) {
       console.log(`Open Slop Studio at http://localhost:${PORT}`);
       if (process.env.NO_OPEN !== '1') void runCmd(`start "" http://localhost:${PORT}`);
     } else {

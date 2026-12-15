@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { taskRoute } from '@shared/models';
 import { roleById } from '@shared/roles';
-import type { Project, Reference, Task, TaskKind } from '@shared/types';
+import type { AppState, Project, Reference, Task, TaskKind } from '@shared/types';
 import { P, api, referenceFileUrl } from '../lib/api';
 import { act, employeesOf, referencesOf, tasksOf, toast, useApp } from '../lib/store';
 import { EMPLOYEE_STATUS_LABEL, fmtWhen, relWhen, TASK_COLUMNS, TASK_KIND_LABEL, TASK_STATUS_LABEL } from '../lib/format';
@@ -96,6 +96,16 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
   const failed = visible.filter((t) => t.status === 'failed' || t.status === 'cancelled');
   const doneCount = tasks.filter((t) => t.status === 'done').length;
   const working = team.filter((e) => e.status === 'working').length;
+  const [launching, setLaunching] = useState(false);
+  const target = tasks.find(t => step?.path === 'tasks?task=' + encodeURIComponent(t.id) &&
+    t.assigneeId && t.status !== 'running' && t.status !== 'queued');
+  const launch = async (task: Task) => {
+    if (launching) return;
+    setLaunching(true);
+    const started = await act(() => queueStudioTask(project, task, state));
+    setLaunching(false);
+    if (started) setOpenId(task.id);
+  };
   const [advancing, setAdvancing] = useState(false);
 
   if (params.get('run') === 'team') return <TeamRunWindow project={project} onClose={onClose} />;
@@ -121,7 +131,8 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
             {working ? ` · ${working} working` : ''}
           </span>
           <span className="spacer" />
-          {step && !step.advance && <Button variant="carpet" icon="play" onClick={() => navigate('/p/' + project.id + '/' + step.path)}>{step.label}</Button>}
+          {target ? <Button variant="teal" icon="play" disabled={launching} onClick={() => void launch(target)}
+            title={target.title}>{launching ? 'Checking Studio…' : 'Run in Studio'}</Button> : step && !step.advance && <Button variant="carpet" icon="play" onClick={() => navigate('/p/' + project.id + '/' + step.path)}>{step.label}</Button>}
           {project.stage === 'development' && (!step || step.advance) && <>
             {project.engine !== 'roblox' && <span>Ready for testing?</span>}
             {project.engine !== 'roblox' && <Button size="sm" disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>}
@@ -144,7 +155,8 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
         </div>
 
         {project.engine === 'roblox' && !creating && <p className="soft">
-          Open Studio → Run development → Approve screenshots → Run QA → Approve playtest → Release
+          {target ? <>Next up · <strong>{target.title}</strong><br />Open a copy of your place in Roblox Studio in Edit mode, then click Run in Studio below.</> :
+            'Open Studio → Run development → Approve screenshots → Run QA → Approve playtest → Release'}
         </p>}
         {creating && <NewTaskForm project={project} onDone={() => setCreating(false)} />}
 
@@ -223,6 +235,15 @@ function TaskCard({ task, onOpen }: { task: Task; onOpen: () => void }) {
   );
 }
 
+async function queueStudioTask(project: Project, task: Task, state: AppState) {
+  const role = employeesOf(state, project.id).find(e => e.id === task.assigneeId)?.roleId;
+  const { model, tier } = taskRoute(state.settings, project, task, role);
+  const session = await confirmStudio(project, [task]);
+  if (!session) return false;
+  await api.post(P(project.id) + '/tasks/' + task.id + '/run', { ...session, useCodex: true, model, tier });
+  return true;
+}
+
 function TaskModal({ project, task, onClose }: { project: Project; task: Task; onClose: () => void }) {
   const state = useApp((s) => s.state)!;
   const navigate = useNavigate();
@@ -252,9 +273,11 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
     setBusy(true);
     setProblem('');
     try {
-      const session = await confirmStudio(project, [task]);
-      if (!session) return;
-      await api.post(base + '/run', useCodex ? { ...session, useCodex, model: next.model, tier: next.tier } : { useCodex });
+      if (live) {
+        if (!await queueStudioTask(project, task, state)) return;
+      } else {
+        await api.post(base + '/run', useCodex ? { useCodex, model: next.model, tier: next.tier } : { useCodex });
+      }
       toast(useCodex ? 'Codex task queued' : 'Demo task queued', 'ok');
       setUseCodex(false);
     } catch (error) {
@@ -271,8 +294,8 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
       footer={
         <>
           <span className="spacer" />
-          <Button size="sm" icon="trash" onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
-            Delete
+          <Button size="sm" onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
+            <Icon name="trash" /> Delete
           </Button>
           {preview ? (
             <Button size="sm" variant="carpet" icon="image" onClick={() => openPreview(preview.id)}>

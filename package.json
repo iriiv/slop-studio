@@ -9,6 +9,7 @@
     "dev:server": "tsx watch server/src/index.ts",
     "dev:client": "vite",
     "build": "vite build",
+    "prestart": "npm run build",
     "start": "tsx server/src/index.ts",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "node --import tsx --test \"server/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"client/src/scene/*.test.ts\""

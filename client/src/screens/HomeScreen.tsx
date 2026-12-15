@@ -91,19 +91,6 @@ const downloadIcon = [
   '#.........#',
   '.#########.',
 ];
-const trashIcon = [
-  '....###....',
-  '...#...#...',
-  '###########',
-  '...........',
-  '.#.......#.',
-  '.#.#...#.#.',
-  '.#.#...#.#.',
-  '.#.#...#.#.',
-  '.#.#...#.#.',
-  '.#.......#.',
-  '..#######..',
-];
 
 function ProjectRow({ project }: { project: Project }) {
   const state = useApp(s => s.state)!;
@@ -144,7 +131,7 @@ function ProjectRow({ project }: { project: Project }) {
     </button>
     <button type="button" className="hub-trash" title="Remove project" aria-label={'Remove ' + project.name + ' from Studio'}
       aria-haspopup="dialog" disabled={busy || removing} onClick={() => confirm.current?.showModal()}>
-      <PixelArt rows={trashIcon} px={2} />
+      <Icon name="trash" />
     </button>
     <dialog className="hub-remove" ref={confirm} aria-labelledby={'remove-' + project.id}>
       <h2 id={'remove-' + project.id}>Remove “{project.name}”?</h2>
