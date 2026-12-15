@@ -257,7 +257,7 @@ export function collectDocTasks(project: Project): CollectResult {
 }
 
 export function requestReview(project: Project, docPath: string, useCodex = false): Task {
-  if (useCodex) requireCodex();
+  if (useCodex) requireCodex(project);
   validateDocument(project, { kind: 'review', docPath });
   const existing = tasksOf(project.id).find(
     (t) => t.kind === 'review' && t.docPath === docPath && !FINISHED.includes(t.status),
@@ -322,14 +322,15 @@ const queue: string[] = [];
 const running = new Map<string, { controller: AbortController; projectId: string }>();
 const MAX_RUNNING = 6;
 
-export function requireCodex(): void {
+export function requireCodex(project?: Project): void {
+  if (project?.assistant === 'local') throw new ApiError(403, 'Select Codex in project settings first.');
   if (!store.state.settings.codexEnabled) throw new ApiError(403, 'Enable Codex in Settings first.');
 }
 
 /** Prevent previously requested work from starting after a director opts out. */
-export function cancelQueuedCodex(): void {
+export function cancelQueuedCodex(projectId?: string): void {
   for (const task of store.state.tasks) {
-    if (task.mode === 'codex' && task.status === 'queued') cancelTask(task);
+    if ((!projectId || task.projectId === projectId) && task.mode === 'codex' && task.status === 'queued') cancelTask(task);
   }
 }
 
@@ -339,7 +340,7 @@ type RunPreview = Pick<ModelRoute, 'model' | 'tier'>;
 export function checkTaskRun(
   project: Project, task: Pick<TaskInput, 'kind' | 'docPath' | 'assigneeId'>, useCodex: boolean, preview?: RunPreview,
 ) {
-  if (useCodex) requireCodex();
+  if (useCodex) requireCodex(project);
   if (needsStudio(project, task.kind)) {
     if (!useCodex) throw new ApiError(409, 'Use Codex and open Roblox Studio for development or QA.');
     checkLive(project, task.kind);
@@ -362,7 +363,7 @@ export function runTask(project: Project, task: Task, useCodex = false, preview?
   if (live && !studioId) throw new ApiError(409, 'Confirm the Studio session first.');
   const mode = useCodex ? 'codex' : 'demo';
   if (task.status === 'running' || task.status === 'queued') {
-    if (useCodex) requireCodex();
+    if (useCodex) requireCodex(project);
     if (task.mode !== mode) throw new ApiError(409, 'Stop the current task before switching modes.');
     return task;
   }
@@ -430,7 +431,7 @@ async function runWithRecovery(agent: AgentBackend, ctx: TaskContext, emit: Emit
   const { task } = ctx;
   for (let attempt = 0; ; attempt++) {
     signal.throwIfAborted();
-    if (task.mode === 'codex') requireCodex();
+    if (task.mode === 'codex') requireCodex(ctx.project);
     try {
       return await agent.run(ctx, emit, signal);
     } catch (error) {
@@ -452,7 +453,7 @@ async function runWithRecovery(agent: AgentBackend, ctx: TaskContext, emit: Emit
 function continueStudio(project: Project, task: Task, item: GalleryItem, emit: Emit) {
   const review = item.playtest;
   if (!task.autopilot || !project.autoApprove || !task.studioId || !review) return;
-  requireCodex();
+  requireCodex(project);
   const round = task.repairRound ?? 0;
   if (review.verdict === 'fail' && round === 0 && item.status === 'pending') {
     const dev = pickAssignee(project, ['gameplay-developer']) ?? hire(project, 'gameplay-developer');
@@ -530,7 +531,7 @@ async function execute(task: Task, signal: AbortSignal): Promise<void> {
       emit('status', `Codex · ${TIER_LABELS[tier]} · ${model || 'CLI default'}${tokenMax ? ' · Token Max' : ''}`);
     }
     if (task.studioId) {
-      requireCodex();
+      requireCodex(project);
       store.mutate(() => {
         if (task.kind === 'dev') {
           delete project.studioBuild;

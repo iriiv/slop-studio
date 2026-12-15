@@ -9,7 +9,7 @@ export function nextStudioStep(project: Project, state: AppState) {
   if (active) return { label: 'View progress', path: detail(active.id) };
   const pending = reviews.find(g => g.playtest && g.status === 'pending');
   if (pending) return { label: 'Review screenshots', path: 'gallery?item=' + pending.id };
-  if (!state.settings.codexEnabled) return { label: 'Enable Codex', path: 'settings' };
+  if (project.assistant === 'local' || !state.settings.codexEnabled) return { label: 'Enable Codex', path: 'settings' };
   const approved = (kind: 'qa' | 'dev') => project.studioBuild && reviews.some(g =>
     g.playtest?.kind === kind && g.playtest.build === project.studioBuild && g.status === 'approved' &&
     (kind === 'dev' || g.taskId === project.studioQaTask));

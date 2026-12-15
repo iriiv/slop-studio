@@ -172,7 +172,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
             const working = team.filter((p) => p.status === 'working').length;
             const group = roomModelGroup(id);
             const settings = state?.settings;
-            const route = !intake && settings?.codexEnabled && project ? modelRoute(settings, project, group) : undefined;
+            const route = !intake && settings?.codexEnabled && project && project.assistant !== 'local' ? modelRoute(settings, project, group) : undefined;
             const model = route && 'Codex · ' + modelDescription(route);
             const note = model && settings && project && group === 'art'
               ? model + '\n3D modeling · ' + modelDescription(modelRoute(settings, project, '3d')) : model;
@@ -253,7 +253,7 @@ function EmployeePanel({ employee, project }: { employee: Employee; project: Pro
   tasks.sort((a, b) => priority(a) - priority(b) || b.createdAt.localeCompare(a.createdAt));
   const task = tasks[0];
   const assigned = task?.status === 'running' || task?.status === 'queued' ? task.modelRoute : undefined;
-  const route = assigned ?? (state.settings.codexEnabled ? roleRoute(state.settings, project, employee.roleId) : undefined);
+  const route = assigned ?? (project.assistant !== 'local' && state.settings.codexEnabled ? roleRoute(state.settings, project, employee.roleId) : undefined);
   const close = () => useApp.setState({ selectedEmployeeId: null });
   const fire = () =>
     act(async () => {

@@ -23,7 +23,7 @@ function DocumentRuns({ project, doc, task, ownerId, busy, setBusy }: {
 }) {
   const [optedIn, setUseCodex] = useState(false);
   const state = useApp(s => s.state)!;
-  const enabled = state.settings.codexEnabled;
+  const enabled = (project.assistant !== 'local' && state.settings.codexEnabled);
   const useCodex = enabled && optedIn;
   const base = P(project.id);
   const canDraft = doc.fromTemplate && (task ? Boolean(task.assigneeId) : Boolean(ownerId) && project.stage === 'preproduction');

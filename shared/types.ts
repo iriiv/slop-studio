@@ -8,7 +8,10 @@ export const engineNames = {
 export type Engine = keyof typeof engineNames;
 export type DocLanguage = 'ru' | 'en';
 
+export type ProjectAssistant = 'local' | 'codex';
+
 export interface Project {
+  assistant?: ProjectAssistant;
   id: string;
   slug: string;
   name: string;
@@ -189,6 +192,7 @@ export type IntegrationId = 'codex' | 'studio' | 'robloxMcp';
 export type IntegrationState = 'ok' | 'warn' | 'missing';
 
 export interface IntegrationStatus {
+  running?: boolean;
   id: IntegrationId;
   title: string;
   state: IntegrationState;

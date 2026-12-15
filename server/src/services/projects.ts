@@ -104,6 +104,7 @@ ${rows.length ? rows.join('\n') : '| _No references yet_ | — |'}
 }
 
 export interface CreateProjectInput {
+  assistant?: Project['assistant'];
   name: string;
   engine: Engine;
   globalPrompt: string;
@@ -137,6 +138,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
     slug,
     name: input.name.trim(),
     engine: input.engine,
+    assistant: input.assistant,
     workspace: 'plan',
     folder,
     stage: 'pitch',
@@ -179,14 +181,16 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
 
 export async function updateProject(
   project: Project,
-  patch: { name?: string; globalPrompt?: string; docLanguage?: DocLanguage },
+  patch: { name?: string; globalPrompt?: string; docLanguage?: DocLanguage; assistant?: Project['assistant'] },
 ): Promise<void> {
   store.mutate(() => {
+    if (patch.assistant) project.assistant = patch.assistant;
     if (patch.name?.trim()) project.name = patch.name.trim();
     if (patch.globalPrompt !== undefined) project.globalPrompt = patch.globalPrompt.trim();
     if (patch.docLanguage) project.docLanguage = patch.docLanguage;
     touch(project);
   });
+  if (patch.assistant && Object.keys(patch).length === 1) return;
   await writeFileAtomic(
     path.join(project.folder, 'prompts', 'global-prompt.md'),
     `# ${project.name} game idea\n\n${project.globalPrompt}\n`,

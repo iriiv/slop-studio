@@ -30,7 +30,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const back = useContext(WindowBack) ?? onClose;
   const iv = interviewOf(state, project.id);
   const codex = useApp(s => s.integrations?.find(tool => tool.id === 'codex'));
-  const connected = state.settings.codexEnabled && codex?.state === 'ok';
+  const connected = project.assistant !== 'local' && state.settings.codexEnabled && codex?.state === 'ok';
   const active = iv.status === 'active';
   const done = iv.status === 'done';
   const base = P(project.id) + '/interview';
@@ -120,21 +120,22 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
           <small>{areaById(q.area).title}</small>
         </div>
         <fieldset key={q.id} disabled={busy}>
-          <QuestionCard question={q} value={value} onChange={change => {
+          <QuestionCard question={q} value={value} toolbar={
+            <div className="interview-extras" role="group" aria-label="Answer tools">
+              <Button className="attach-ref" disabled={busy} title="Attach references" aria-label={'Attach references, ' + attached + ' attached'} onClick={() => setReferences(true)}>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                  <path d="M20 11 11 20a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9"/>
+                </svg>{attached || null}
+              </Button>
+              <Button variant="ghost" disabled={busy} title={project.assistant === 'local' ? 'Enable Codex in project settings to chat' : 'Sending a message uses Codex tokens'}
+                onClick={() => proceed(() => go('roadmap?chat=1&interview=1'))}>Ask assistant</Button>
+            </div>
+          } onChange={change => {
             const updated = { ...draft, [q.id]: change };
             setDraft(updated);
             remember(draftKey, updated);
           }} />
         </fieldset>
-        <div className="interview-extras">
-          <Button className="attach-ref" disabled={busy} title="Attach references" aria-label={'Attach references, ' + attached + ' attached'} onClick={() => setReferences(true)}>
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M20 11 11 20a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9"/>
-            </svg>{attached || null}
-          </Button>
-          <Button variant="ghost" disabled={busy} title="Sending a message uses Codex tokens"
-            onClick={() => proceed(() => go('roadmap?chat=1&interview=1'))}>Ask assistant</Button>
-        </div>
         {references && <ReferencesDrawer project={project} onClose={() => setReferences(false)} />}
       </>}
       {done && <>
@@ -157,21 +158,37 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
 
 function QuestionCard({
   question,
+  toolbar,
   value,
   onChange,
 }: {
+  toolbar: React.ReactNode;
   question: { id: string; area: Area; text: string; hint?: string; options?: string[] };
   value: Draft;
   onChange: (value: Draft) => void;
 }) {
   return (
     <article className="qcard px px--paper">
+      <div className="question-prompt">
       <div className="qcard__text">{question.text}</div>
       {question.hint && (
         <div className="soft" style={{ fontSize: 16 }}>
           {question.hint}
         </div>
       )}
+      </div>
+      <div className="answer-box px px--sunken">
+        {toolbar}
+        <textarea
+          className="input"
+          rows={3} maxLength={5000}
+          aria-label={question.text}
+          placeholder={question.options ? 'Add details or write your own answer' : 'Write your answer'}
+          value={value.text}
+          onChange={(event) => onChange({ ...value, delegated: false, text: event.target.value })}
+        />
+      </div>
+      <div className="answer-options">
       {question.options && (
         <div className="row">
           {question.options.map((option) => (
@@ -187,18 +204,9 @@ function QuestionCard({
           ))}
         </div>
       )}
-      <span className="px px--sunken">
-        <textarea
-          className="input"
-          rows={3} maxLength={5000}
-          aria-label={question.text}
-          placeholder={question.options ? 'Add details or write your own answer' : 'Write your answer'}
-          value={value.text}
-          onChange={(event) => onChange({ ...value, delegated: false, text: event.target.value })}
-        />
-      </span>
-      {(value.option || value.text.trim() || value.delegated) && <button className="later" type="button"
-        onClick={() => onChange({ text: '', option: '', delegated: false })}>Decide later</button>}
+      <button className="later" type="button" disabled={!value.option && !value.text.trim() && !value.delegated}
+        onClick={() => onChange({ text: '', option: '', delegated: false })}>Decide later</button>
+      </div>
     </article>
   );
 }

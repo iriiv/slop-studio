@@ -33,7 +33,7 @@ const guidance = [
 
 export async function planTeam(project: Project, goal: string, signal: AbortSignal, run = runCodex):
   Promise<{ route: ModelRoute; suggestions: SuggestedTask[] }> {
-  requireCodex();
+  requireCodex(project);
   signal.throwIfAborted();
   const hires = new Map<string, Set<string>>();
   for (const employee of employeesOf(project.id)) {

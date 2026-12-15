@@ -301,7 +301,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
   const approved = task.docPath && state.docs[project.id]?.[task.docPath]?.status === 'approved';
   const next = taskRoute(state.settings, project, task, team.find(e => e.id === task.assigneeId)?.roleId);
   const [optedIn, setUseCodex] = useState(false);
-  const useCodex = state.settings.codexEnabled && (live || optedIn);
+  const useCodex = (project.assistant !== 'local' && state.settings.codexEnabled) && (live || optedIn);
   const images = referencesOf(state, project.id)
     .filter((image) => image.kind === 'image' && task.description.includes(referencePath(image)));
   const block = referenceBlock(images);
@@ -417,7 +417,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
             : preview ? <p>{preview.status === 'pending' ? live ? 'The game ran in Studio. Check the screenshots before accepting the result.' : 'Check the preview and accept it or ask for changes.' : 'You can revisit the decision below.'}</p>
             : live ? <>
               <p>{reviewing ? 'The game has not been run yet. ' : ''}Open a copy of your game in Roblox Studio in Edit mode. Choose <strong>Run in Studio</strong> and confirm the place. This uses Codex tokens.</p>
-              {!state.settings.codexEnabled && <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>}
+              {!(project.assistant !== 'local' && state.settings.codexEnabled) && <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>}
               <button type="button" className="task-connect" onClick={() => navigate('/p/' + project.id + '/server')}>Check Studio connection</button>
             </> : reviewing ? <p>{task.docPath ? 'Read the draft or accept it now.' : 'Accept this result or come back later.'}</p>
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
@@ -426,7 +426,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
         {running && task.log.findLast(e => e.kind === 'handoff')?.text}
         {preview?.playtest?.verdict === 'fail' && <p>{reviewNote(preview.playtest.reason)}</p>}
         <AutoApprove project={project} />
-        {!running && !preview && !approved && !reviewing && !live && state.settings.codexEnabled &&
+        {!running && !preview && !approved && !reviewing && !live && (project.assistant !== 'local' && state.settings.codexEnabled) &&
           <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
         {needsOwner && ownerField}
         <details className="task-logs" onToggle={event => setShowLogs(event.currentTarget.open)}>
@@ -440,14 +440,14 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
             <span className="soft">Created {relWhen(task.createdAt)}</span>
           </div>
         {!needsOwner && ownerField}
-        {state.settings.codexEnabled && !running && !approved && !preview && (
+        {(project.assistant !== 'local' && state.settings.codexEnabled) && !running && !approved && !preview && (
           <div className="run-preview">
             {task.assigneeId && <div className="row">Next Codex run <ModelBadge route={next} />{next.model || 'Codex default'}</div>}
 
           </div>
         )}
         {!live && !preview && !approved && (reviewing || task.status === 'done') && <div className="stack">
-          {state.settings.codexEnabled && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+          {(project.assistant !== 'local' && state.settings.codexEnabled) && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
           <Button disabled={busy || !task.assigneeId} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
         </div>}
         {(previous || (canSubmit && !preview)) && <div className="row">
@@ -626,7 +626,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
           />
         </span>
       </label>
-      {state.settings.codexEnabled && assigneeId && <p className="run-preview row">Codex model <ModelBadge route={route} />{route.model || 'Codex default'}</p>}
+      {(project.assistant !== 'local' && state.settings.codexEnabled) && assigneeId && <p className="run-preview row">Codex model <ModelBadge route={route} />{route.model || 'Codex default'}</p>}
       {(wantsImages || images.length > 0) && (
         <section className="task-references">
           <div className="row">

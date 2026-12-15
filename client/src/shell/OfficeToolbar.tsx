@@ -31,7 +31,7 @@ export function OfficeToolbar({ project, go }: { project: Project; go: (path: st
     <>
       <nav className="office-dock" aria-label="Studio shortcuts">
         {buttons.filter(b => !intake || !['docs', 'team/content', 'tasks'].includes(b.path)).map(({ path, label, group }) => {
-          const model = settings.codexEnabled && group ? modelDescription(modelRoute(settings, project, group)) : undefined;
+          const model = project.assistant !== 'local' && settings.codexEnabled && group ? modelDescription(modelRoute(settings, project, group)) : undefined;
           const count = path === 'tasks' && running > 0 ? running : null;
           const hint = count ? count + ' tasks queued or running' : model;
           return (

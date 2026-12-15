@@ -37,10 +37,10 @@ function TeamModels({ project, level }: { project: Project; level: number }) {
   return (
     <section className="power-models" aria-label="Team models">
       <div className="power-models__heading">
-        <strong>{!settings.codexEnabled ? 'Codex is off' : preview ? 'Codex models after applying' : 'Codex models'}</strong>
+        <strong>{!(settings.codexEnabled && project.assistant !== 'local') ? 'Codex is off' : preview ? 'Codex models after applying' : 'Codex models'}</strong>
         <Link to={'/p/' + project.id + '/settings'}>Model settings</Link>
       </div>
-      {settings.codexEnabled && MODEL_TIERS.map(tier => {
+      {(settings.codexEnabled && project.assistant !== 'local') && MODEL_TIERS.map(tier => {
         const teams = routes.filter(r => r.tier === tier);
         if (!teams.length) return null;
         return (
@@ -150,7 +150,7 @@ export function AgentPower({ project, team, advice, floating = false }: Props) {
       ) : <p className="power-unchanged">{team.length ? 'Your team stays the same.' : 'No agents will be hired.'}</p>}
       {max && <p className="power-note" role="status">
         Token Max uses Smart{floating && <> ({maxModel})</>} for every new Codex request. Up to six tasks can run at once.
-        {settings.codexEnabled ? ' This can use tokens faster.' : ' Codex stays off until enabled in Settings.'}
+        {(settings.codexEnabled && project.assistant !== 'local') ? ' This can use tokens faster.' : ' Codex stays off until enabled in Settings.'}
       </p>}
       {floating && !max && current === last && <p className="power-note" role="status">
         Applying this level restores your team’s model choices for new Codex requests.

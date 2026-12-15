@@ -48,7 +48,7 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
   const { projectId } = useParams();
   const integrations = useApp((s) => s.integrations);
   const guides = useApp((s) => s.meta?.skills);
-  const enabled = useApp((s) => s.state?.settings.codexEnabled);
+  const enabled = useApp((s) => s.state?.settings.codexEnabled && s.state.projects.find(p => p.id === projectId)?.assistant !== 'local');
   const [open, setOpen] = useState<IntegrationId>();
   const [checking, setChecking] = useState(true);
   const prefix = useId();

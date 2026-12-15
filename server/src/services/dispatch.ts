@@ -27,7 +27,7 @@ function assignmentKey(task: Pick<Task, 'kind' | 'assigneeId' | 'title' | 'descr
 }
 
 export function dispatchTasks(project: Project, request: z.infer<typeof dispatchSchema>): { tasks: Task[] } {
-  requireCodex();
+  requireCodex(project);
   const seenIds = new Set<string>();
   // Also catch repeated submissions of a suggested task that did not have an ID at preview time.
   const assignments = new Set(tasksOf(project.id)

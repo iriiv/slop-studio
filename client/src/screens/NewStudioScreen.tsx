@@ -1,6 +1,7 @@
+import { ProjectPicker } from './ProjectPicker';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { engineNames, type Engine, type DocLanguage, type Project, type Reference } from '@shared/types';
+import { type ProjectAssistant, type Engine, type DocLanguage, type Project, type Reference } from '@shared/types';
 import { P, api } from '../lib/api';
 import { act, toast, useApp } from '../lib/store';
 import { Button, Field } from '../ui/kit';
@@ -28,6 +29,7 @@ export default function NewStudioScreen() {
   const meta = useApp((s) => s.meta);
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
+  const [assistant, select] = useState<ProjectAssistant>('local');
   const [engine, setEngine] = useState<Engine>('none');
   const [language, setLanguage] = useState<DocLanguage>(settings.docLanguage);
   const [folder, setFolder] = useState<string>();
@@ -52,7 +54,7 @@ export default function NewStudioScreen() {
         await api.put('/api/settings', { projectsFolder: target.trim(), onboardingDone: true });
       }
       return await api.post<Project>('/api/projects', {
-        name: name.trim() || 'Untitled game', engine, globalPrompt: prompt, docLanguage: language,
+        name: name.trim() || 'Untitled game', engine, assistant, globalPrompt: prompt, docLanguage: language,
       });
     });
     if (project) {
@@ -80,24 +82,14 @@ export default function NewStudioScreen() {
               <input className="input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Untitled game" maxLength={80} autoFocus />
             </span>
           </Field>
-          <Field label="Game engine (optional)">
-            <span className="px px--sunken">
-              <select className="input" value={engine} onChange={e => setEngine(e.target.value as Engine)}>
-                {Object.entries(engineNames).map(([id, label]) =>
-                  <option key={id} value={id}>{id === 'none' ? 'Decide later' : label}</option>)}
-              </select>
-            </span>
-            <small className="soft">{engine === 'none' ? 'Make a portable plan for any engine.' : engine === 'roblox'
-              ? 'Includes Roblox skills. You can connect Studio later.'
-              : 'Planning only. Live integration is coming later.'}</small>
-          </Field>
+          <ProjectPicker assistant={assistant} select={select} engine={engine} choose={setEngine} />
           <div className="stack" style={{ gap: 8 }}>
             <div className="row">
               <label className="field__label" htmlFor="game-idea">Game idea</label>
               <Button size="sm" variant="ghost" className="sample" onClick={() => setPrompt(meta!.samplePrompt)} disabled={!meta || Boolean(prompt.trim())}>Try an example</Button>
             </div>
             <span className="px px--sunken">
-              <textarea className="input" id="game-idea" rows={4} value={prompt} onChange={(e) => setPrompt(e.target.value)}
+              <textarea className="input" id="game-idea" rows={2} value={prompt} onChange={(e) => setPrompt(e.target.value)}
                 maxLength={20000} placeholder="What do players do? A sentence is enough. You can also decide later." />
             </span>
           </div>

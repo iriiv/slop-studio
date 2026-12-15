@@ -66,7 +66,7 @@ export function findStudio(): string | null {
   return null;
 }
 
-function checkStudio(): IntegrationStatus {
+async function checkStudio(): Promise<IntegrationStatus> {
   const dir = findStudio();
   const checkedAt = new Date().toISOString();
   if (!dir) {
@@ -79,7 +79,9 @@ function checkStudio(): IntegrationStatus {
       checkedAt,
     };
   }
+  const processes = await runCmd('tasklist /FI "IMAGENAME eq RobloxStudioBeta.exe" /FO CSV /NH', { timeoutMs: 4000 });
   return {
+    running: processes.code === 0 ? /RobloxStudioBeta\.exe/i.test(processes.stdout) : undefined,
     id: 'studio',
     title: TITLES.studio,
     state: 'ok',
@@ -187,8 +189,7 @@ export async function checkIntegrations(force = false): Promise<IntegrationStatu
   if (!force && cache && Date.now() - cache.at < 20000) return cache.items;
   if (inflight) return inflight;
   inflight = (async () => {
-    const [codex, robloxMcp] = await Promise.all([checkCodex(), checkMcp()]);
-    const items = [codex, checkStudio(), robloxMcp];
+    const items = await Promise.all([checkCodex(), checkStudio(), checkMcp()]);
     cache = { at: Date.now(), items };
     return items;
   })();

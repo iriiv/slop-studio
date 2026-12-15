@@ -210,7 +210,7 @@ function RoleDetails({ project, role, members, onBack, onClose, edit, hire, busy
             <p className="soft">{role.takes.map((kind) => TASK_KIND_LABEL[kind]).join(' · ')}</p>
           </div>
         </div>
-        {settings.codexEnabled && <CrewModels project={project} routes={[roleRoute(settings, project, role.id)]} />}
+        {settings.codexEnabled && project.assistant !== 'local' && <CrewModels project={project} routes={[roleRoute(settings, project, role.id)]} />}
         <section>
           <h3>Responsibilities</h3>
           <ul>{role.duties.map((duty) => <li key={duty}>{duty}</li>)}</ul>
@@ -309,7 +309,7 @@ export function TeamWindow({ project, onClose, department }: {
     <Window key={title} title={title} icon={profile ? 'gear' : 'team'} onClose={onClose} size={room ? 'narrow' : 'wide'}>
       <div className="crew">
         {!room && !profile && <AgentPower project={project} team={team} advice={advice} />}
-        {room && !profile && state.settings.codexEnabled && <CrewModels project={project} routes={routes} />}
+        {room && !profile && state.settings.codexEnabled && project.assistant !== 'local' && <CrewModels project={project} routes={routes} />}
         {!profile && members.length > 0 && (
           <section className="crew-roster">
             <h3>On team ({members.length})</h3>

@@ -14,7 +14,7 @@ const steps = [
   { targets: [shortcut('Game idea')], title: 'Decide the rules',
     text: 'Choose a rule or leave it open. Next saves an answer. Previous lets you change it. Skip any question or use Finish early.' },
   { targets: [shortcut('References')], title: 'Show the style you want',
-    text: 'Use the paperclip during the interview to add images. Try attaching a sample here. You can return to the interview afterwards.' },
+    text: 'Use the paperclip above your answer to add images. Try attaching a sample here. You can return to the interview afterwards.' },
   { targets: [shortcut('Reception')], title: 'Save your plan',
     text: 'Save plan keeps your answers locally. Export ZIP gives you the files without AI. Build with Codex opens setup for development.' },
   { targets: ['.hud__team', '.room-label--dev'], title: 'Meet your team',

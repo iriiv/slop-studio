@@ -67,7 +67,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
   const proposed = rows(plan?.suggestions ?? []);
   const existing = rows(backlog);
   const selected = [...proposed, ...existing].filter(row => checked.includes(row.key));
-  const enabled = settings.codexEnabled;
+  const enabled = settings.codexEnabled && project.assistant !== 'local';
   const leaving = (proceed: () => void) => {
     if (!busy) proceed();
   };

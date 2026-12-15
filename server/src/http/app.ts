@@ -77,13 +77,14 @@ const S = {
     onboardingDone: z.boolean().optional(),
   }),
   createProject: z.object({
+    assistant: z.enum(['local', 'codex']).optional(),
     name: z.string().trim().min(1, 'Enter a game title.').max(80),
     engine: z.enum(['none', 'roblox', 'unity', 'unreal', 'godot']).default('none'),
     globalPrompt: z.string().max(20000),
     docLanguage: z.enum(['ru', 'en']).optional(),
   }),
   patchProject: z
-    .object({ name: z.string().trim().min(1).max(80), globalPrompt: z.string().max(20000), docLanguage: z.enum(['ru', 'en']) })
+    .object({ assistant: z.enum(['local', 'codex']), name: z.string().trim().min(1).max(80), globalPrompt: z.string().max(20000), docLanguage: z.enum(['ru', 'en']) })
     .partial(),
   stage: z.object({ force: z.boolean().optional(), skipQA: z.boolean().optional() }),
   review: z.object({ path: z.string().min(1), useCodex: z.boolean().optional() }),
@@ -274,6 +275,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const project = projects.getProject(req.params.id);
     const changes = parse(S.patchProject, req.body);
     await projects.updateProject(project, changes);
+    if (changes.assistant === 'local') tasks.cancelQueuedCodex(project.id);
     if (changes.globalPrompt !== undefined || changes.name !== undefined) await writeInterviewFile(project);
     res.json(project);
   });
@@ -319,8 +321,8 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   app.post('/api/projects/:id/chat', async (req, res) => {
-    tasks.requireCodex();
     const project = projects.getProject(req.params.id);
+    tasks.requireCodex(project);
     const input = parse(chatSchema, req.body);
     const controller = new AbortController();
     res.once('close', () => controller.abort());
@@ -329,8 +331,8 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   app.post('/api/projects/:id/tasks/plan', async (req, res) => {
-    tasks.requireCodex();
     const project = projects.getProject(req.params.id);
+    tasks.requireCodex(project);
     const { goal } = parse(z.object({ goal: z.string().trim().min(1).max(4000) }), req.body);
     const controller = new AbortController();
     res.once('close', () => controller.abort());
@@ -575,6 +577,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
   app.post('/api/projects/:id/tasks/dispatch', async (req, res) => {
     const project = projects.getProject(req.params.id);
     const request = parse(dispatchSchema, req.body);
+    tasks.requireCodex(project);
     await preflight(project, request.items, request.studioId);
     const result = dispatchTasks(project, request);
     if (project.workspace === 'office' && project.stage === 'preproduction' && result.tasks.some(t => t.kind === 'dev')) {
@@ -623,6 +626,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const preview = model !== undefined && tier ? { model, tier } : undefined;
     const project = projects.getProject(req.params.id);
     const task = tasks.getTask(project.id, req.params.taskId);
+    if (useCodex) tasks.requireCodex(project);
     await preflight(project, [task], studioId);
     res.json(tasks.runTask(project, task, useCodex, preview, studioId, autopilot));
   });

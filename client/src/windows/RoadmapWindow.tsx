@@ -35,7 +35,8 @@ function Orchestrator({ project, interview }: { project: Project; interview: boo
   const setQuestion = (question: string) => change({ question });
   const status = useApp((s) => s.integrations?.find((t) => t.id === 'codex')?.state);
   const settings = useApp((s) => s.state!.settings);
-  const { codexEnabled, codexProjectContext } = settings;
+  const { codexEnabled: allowed, codexProjectContext } = settings;
+  const codexEnabled = allowed && project.assistant !== 'local';
   const purpose = interview ? 'interview' : 'orchestrator';
   const route = modelRoute(settings, project, purpose);
   const decisions = useApp(s => s.state!.interviews[project.id]?.answers.length ?? 0);

@@ -30,7 +30,8 @@ const useArtDrafts = create<Record<string, ArtDraft>>(() => ({}));
 
 export function ArtworkWindow({ project, onClose }: { project: Project; onClose: () => void }) {
   const state = useApp(s => s.state)!;
-  const { codexEnabled, codexProjectContext } = state.settings;
+  const { codexEnabled: allowed, codexProjectContext } = state.settings;
+  const codexEnabled = allowed && project.assistant !== 'local';
   const { format, prompts, direction, drafting } = useArtDrafts(s => s[project.id] ?? blank);
   const update = (patch: Partial<ArtDraft>) =>
     useArtDrafts.setState(s => ({ [project.id]: { ...(s[project.id] ?? blank), ...patch } }));

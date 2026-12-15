@@ -1,3 +1,4 @@
+import { EnginePicker } from '../screens/ProjectPicker';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { engineNames, type Engine, type Project } from '@shared/types';
@@ -20,7 +21,7 @@ export function BuildSetup({ project, onClose }: { project: Project; onClose: ()
   const ready = state.interviews[project.id]?.status === 'done';
   const mcp = integrations?.find(i => i.id === 'robloxMcp');
   const codex = integrations?.find(i => i.id === 'codex');
-  const connected = state.settings.codexEnabled && codex?.state === 'ok';
+  const connected = project.assistant !== 'local' && state.settings.codexEnabled && codex?.state === 'ok';
   useEffect(() => { void refreshIntegrations(); }, []);
   const configure = async (review: boolean) => {
     setBusy(true);
@@ -47,15 +48,13 @@ export function BuildSetup({ project, onClose }: { project: Project; onClose: ()
       {!ready && <Link to={base + 'interview'}>Finish the interview at Reception</Link>}
       <p>{engine === 'roblox' ? 'Choose a safe copy of your place. You will confirm it before any live changes.' : 'Review local source drafts in docs/worknotes before importing them.'}</p>
       <h3>1. Game engine</h3>
-      {project.engine === 'none' ? <select aria-label="Target engine" className="input" value={engine} onChange={e => choose(e.target.value as Engine)}>
-        {Object.entries(engineNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
-      </select> : <strong>{engineNames[engine]}</strong>}
+      {project.engine === 'none' ? <EnginePicker engine={engine} choose={choose} /> : <strong>{engineNames[engine]}</strong>}
       {engine === 'roblox' ? <>
         <p>Open one place in Roblox Studio in Edit mode. Development writes scripts through MCP. Both development and QA launch Play and collect screenshots for your review.</p>
         <Link to={base + 'server'}>Roblox MCP · {mcp?.state === 'ok' ? 'Connected' : 'Check setup'}</Link>
       </> : engine !== 'none' && <p>Live editor integration is coming later.</p>}
       <h3>2. Connect Codex</h3>
-      {!state.settings.codexEnabled ? <Link to={base + 'settings'}>Enable Codex in settings →</Link> :
+      {project.assistant === 'local' || !state.settings.codexEnabled ? <Link to={base + 'settings'}>Enable Codex in settings →</Link> :
         connected ? <strong>Codex connected</strong> :
           <Link to={base + 'server'}>Open Tools to install or sign in to Codex →</Link>}
       <h3>3. Your team · {team.length}</h3>

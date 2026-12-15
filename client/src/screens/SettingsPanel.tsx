@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router';
 import { MODEL_GROUPS, MODEL_ID, MODEL_TIERS } from '@shared/models';
 import { POWER_LEVELS } from '@shared/power';
 import type { DocLanguage, Settings } from '@shared/types';
-import { api } from '../lib/api';
+import { P, api } from '../lib/api';
 import { act, useApp } from '../lib/store';
 import { Button, Field } from '../ui/kit';
 import { PixelSlider } from '../ui/PixelSlider';
@@ -24,9 +24,11 @@ export function LanguageField({ value, change }: { value: DocLanguage; change: (
   );
 }
 
-export function SettingsPanel() {
+export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
   const { projectId } = useParams();
   const settings = useApp((s) => s.state!.settings);
+  const project = useApp(s => s.state!.projects.find(p => p.id === projectId));
+  const [local, setLocal] = useState<boolean>();
   const tokenMax = useApp((s) => s.state!.projects.find(p => p.id === projectId)?.powerLevel === POWER_LEVELS.length - 1);
   const fallback = useApp((s) => s.meta?.defaultProjectsFolder);
   const [draft, setDraft] = useState<Partial<Settings>>({});
@@ -34,7 +36,7 @@ export function SettingsPanel() {
   const update = (changes: Partial<Settings>) => setDraft((old) => ({ ...old, ...changes }));
   const values = { ...settings, ...draft };
   const folder = values.projectsFolder ?? fallback ?? '';
-  const dirty = (Object.keys(draft) as (keyof Settings)[]).some((key) => {
+  const dirty = (local !== undefined && local !== (project?.assistant === 'local')) || (Object.keys(draft) as (keyof Settings)[]).some((key) => {
     if (key === 'modelTiers') return MODEL_TIERS.some(tier => values.modelTiers[tier] !== settings.modelTiers[tier]);
     if (key === 'teamTiers') return MODEL_GROUPS.some(group => values.teamTiers[group] !== settings.teamTiers[group]);
     return draft[key] !== settings[key];
@@ -44,7 +46,10 @@ export function SettingsPanel() {
   const save = async () => {
     if (!canSave) return;
     setBusy(true);
-    const saved = await act(() => api.put<Settings>('/api/settings', draft), 'Settings saved');
+    const saved = await act(async () => {
+      if (project && local !== undefined) await api.patch(P(project.id), { assistant: local ? 'local' : 'codex' });
+      return Object.keys(draft).length ? api.put<Settings>('/api/settings', draft) : settings;
+    }, 'Settings saved');
     if (saved) {
       useApp.setState(({ state }) => state ? { state: { ...state, settings: saved } } : {});
       setDraft({});
@@ -55,13 +60,17 @@ export function SettingsPanel() {
   return (
     <form className="studio-preferences" onSubmit={(e) => { e.preventDefault(); void save(); }}>
       <fieldset disabled={busy}>
+        {project && <label className="preference-switch">
+          <input type="checkbox" role="switch" checked={!(local ?? project.assistant === 'local')} onChange={e => setLocal(!e.target.checked)} />
+          Use Codex for this project
+        </label>}
         <section className="codex-preferences" aria-label="Codex">
           <div className="preference-columns">
             <div>
               <label className="preference-switch">
                 <input type="checkbox" role="switch" checked={values.codexEnabled}
                   onChange={(e) => update({ codexEnabled: e.target.checked })} />
-                Allow Codex requests
+                Allow Codex requests across the studio
               </label>
               <p className="field__hint">
                 {values.codexEnabled
@@ -81,7 +90,7 @@ export function SettingsPanel() {
           {(values.codexEnabled || invalidModel) && <ModelPreferences values={values} update={update}
             canDiscover={settings.codexEnabled && values.codexEnabled} tokenMax={tokenMax} />}
         </section>
-        <ProjectsFolder folder={folder} change={(projectsFolder) => update({ projectsFolder })} />
+        {!embedded && <ProjectsFolder folder={folder} change={(projectsFolder) => update({ projectsFolder })} />}
         <div className="preference-columns">
           <LanguageField value={values.docLanguage} change={(docLanguage) => update({ docLanguage })} />
           <Field label="Default parallel tasks" hint="Shared by projects without an Agent power preset.">
@@ -98,7 +107,7 @@ export function SettingsPanel() {
         <Button variant="carpet" icon="check" type="submit" disabled={!canSave}>
           {busy ? 'Saving…' : 'Save settings'}
         </Button>
-        <Link to={projectId ? '/p/' + projectId + '/server' : '/tools'}>Check tools</Link>
+        {!embedded && <Link to={projectId ? '/p/' + projectId + '/server' : '/tools'}>Check tools</Link>}
         {projectId && <Link to={'/p/' + projectId + '/team?profiles=1'}>Agent profiles</Link>}
       </div>
     </form>
