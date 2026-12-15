@@ -1,10 +1,23 @@
-# Slop Studio
+<h1 align="center">Slop Studio</h1>
 
-A local game planning workspace with Codex sessions, Godot 4 builds and Roblox Studio integration. The React client renders an interactive isometric office. An Express server manages project files, team profiles, task queues, integration checks and optional Codex requests.
+<p align="center">Plan a game, put your team to work and review the results in a pixel-art office.</p>
+
+<p align="center">
+  <a href="https://github.com/iriiv/slop-studio/releases/latest"><strong>Download Slop Studio</strong></a> ·
+  <a href="#one-command">Run with npx</a> ·
+  <a href="#use-the-office">Office guide</a> ·
+  <a href="https://github.com/iriiv/slop-studio/issues">Report a bug</a>
+</p>
+
+![Animated Slop Studio office with developers at their desks, a teammate walking through the aisle and a cat exploring the workspace](docs/office.gif)
+
+Start at **Reception** with a game idea. Answer a few questions, collect art references and export a Markdown plan as a ZIP. Planning works locally without AI or a game engine.
+
+Connect **Codex** to assign tasks to specialists, follow their conversations and review their work. Build a prototype in **Godot 4** or connect **Roblox Studio** through MCP for live playtests and screenshot reviews.
 
 ## Desktop app
 
-Download a package for your computer from [Releases](https://github.com/iriiv/slop-studio/releases) when available. It includes the interface, local server and Electron runtime. Git, npm and Node.js are only needed for development or the browser launcher. Install Codex CLI and game engines separately to use their integrations.
+Choose your download from the [latest release](https://github.com/iriiv/slop-studio/releases/latest). The app includes the interface, local server and Electron runtime. Install Codex CLI and game engines separately to use their integrations.
 
 | Platform | Package |
 | --- | --- |
