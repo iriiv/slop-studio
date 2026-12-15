@@ -17,6 +17,7 @@ const itemSchema = z.strictObject({
 
 export const dispatchSchema = z.strictObject({
   useCodex: z.literal(true),
+  autopilot: z.boolean().optional(),
   studioId: z.string().min(1).max(128).optional(),
   items: z.array(itemSchema).min(1).max(25),
 });
@@ -57,6 +58,6 @@ export function dispatchTasks(project: Project, request: z.infer<typeof dispatch
   });
 
   const tasks = checked.map(({ task, item }) => task ?? createTask(project, { ...item, createdBy: 'plan' }));
-  for (const task of tasks) runTask(project, task, request.useCodex, undefined, request.studioId);
+  for (const task of tasks) runTask(project, task, request.useCodex, undefined, request.studioId, request.autopilot);
   return { tasks };
 }

@@ -1,0 +1,45 @@
+.work-feed {
+  position: absolute;
+  z-index: 4;
+  top: calc(var(--office-top) + 72px);
+  left: 18px;
+  width: min(295px, 30vw);
+  display: grid;
+  gap: 12px;
+  pointer-events: none;
+  color: #fffaf0;
+  text-shadow: 0 2px 2px #15112b, 0 0 5px #15112b, 0 0 9px #15112b;
+}
+.work-feed button {
+  --marker: #ffda73;
+  display: grid;
+  gap: 3px;
+  position: relative;
+  padding: 5px 8px 5px 18px;
+  border: none;
+  text-align: left;
+  background: linear-gradient(90deg, #19133399, #19133366 72%, transparent);
+  cursor: pointer;
+  pointer-events: auto;
+  color: inherit;
+  font: 15px/1.26 Consolas, monospace;
+  text-shadow: inherit;
+  animation: feed-arrive .25s ease-out;
+}
+.work-feed button[data-state=active], .work-feed button[data-state=done] { --marker: #82ffcd; }
+.work-feed button[data-state=failed] { --marker: #ff988c; }
+.work-feed button::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 11px;
+  width: 7px;
+  height: 7px;
+  background: var(--marker);
+  box-shadow: 0 0 7px var(--marker);
+}
+.work-feed strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.work-feed span { color: var(--marker); animation: feed-arrive .22s ease-out; }
+.work-feed button:hover strong { text-decoration: underline; }
+@keyframes feed-arrive { from { opacity: 0; transform: translateX(-10px); } }
+@media (prefers-reduced-motion: reduce) { .work-feed :is(button,span) { animation: none; } }

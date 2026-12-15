@@ -88,6 +88,7 @@ const S = {
   stage: z.object({ force: z.boolean().optional(), skipQA: z.boolean().optional() }),
   review: z.object({ path: z.string().min(1), useCodex: z.boolean().optional() }),
   run: z.object({
+    autopilot: z.boolean().optional(),
     studioId: z.string().min(1).max(128).optional(),
     useCodex: z.boolean().optional(),
     model: modelId.optional(),
@@ -618,12 +619,12 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   app.post('/api/projects/:id/tasks/:taskId/run', async (req, res) => {
-    const { useCodex, model, tier, studioId } = parse(S.run, req.body ?? {});
+    const { useCodex, model, tier, studioId, autopilot } = parse(S.run, req.body ?? {});
     const preview = model !== undefined && tier ? { model, tier } : undefined;
     const project = projects.getProject(req.params.id);
     const task = tasks.getTask(project.id, req.params.taskId);
     await preflight(project, [task], studioId);
-    res.json(tasks.runTask(project, task, useCodex, preview, studioId));
+    res.json(tasks.runTask(project, task, useCodex, preview, studioId, autopilot));
   });
 
   app.post('/api/projects/:id/tasks/:taskId/cancel', (req, res) => {

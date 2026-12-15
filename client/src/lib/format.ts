@@ -25,7 +25,7 @@ export const EMPLOYEE_STATUS_LABEL: Record<EmployeeStatus, string> = {
 };
 
 export const ACTIVITY_KIND_LABEL: Record<ActivityKind, string> = {
-  message: 'Message', command: 'Command', file: 'File', status: 'Status', error: 'Error',
+  handoff: 'Assistant', message: 'Message', command: 'Command', file: 'File', status: 'Status', error: 'Error',
 };
 
 export const stageNumber = (stage: Stage) => roadmapIndex(stage) + 1;

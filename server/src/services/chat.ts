@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rmdir } from 'node:fs/promises';
+import { mkdtemp, rmdir, unlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -123,17 +123,26 @@ export function readReply(output: string): string {
 const shutdown = new AbortController();
 export const stopCodex = () => shutdown.abort();
 
-export async function runCodex(prompt: string, request: AbortSignal, guidance = instructions, timeout = 90_000, model = ''): Promise<string> {
+export async function runCodex(prompt: string, request: AbortSignal, guidance = instructions, timeout = 90_000, model = '', frames: Buffer[] = []): Promise<string> {
   if (store.state.settings.codexEnabled === false) throw new ApiError(409, 'Enable Codex in Settings first.');
   if (model && !MODEL_ID.test(model)) throw new ApiError(400, 'Check the model ID in Settings.');
   const signal = AbortSignal.any([request, shutdown.signal]);
   signal.throwIfAborted();
   const binary = codexExecutable();
   const cwd = await mkdtemp(path.join(tmpdir(), 'slop-chat-'));
+  const images: string[] = [];
   try {
+    const args = codexArgs(guidance, model);
+    for (const frame of frames) {
+      const ext = frame[0] === 137 ? 'png' : frame[0] === 255 ? 'jpg' : 'webp';
+      const file = path.join(cwd, 'play-' + images.length + '.' + ext);
+      images.push(file);
+      await writeFile(file, frame, { flag: 'wx' });
+      args.splice(args.length - 1, 0, '--image', file);
+    }
     return await new Promise<string>((resolve, reject) => {
       signal.throwIfAborted();
-      const child = execFile(binary, codexArgs(guidance, model), {
+      const child = execFile(binary, args, {
         cwd, signal, timeout, maxBuffer: 1024 * 1024, windowsHide: true, shell: false, encoding: 'utf8',
       }, (error, stdout, stderr) => {
         if (!error) return resolve(stdout);
@@ -154,6 +163,7 @@ export async function runCodex(prompt: string, request: AbortSignal, guidance = 
       child.stdin?.on('error', () => {}).end(prompt);
     });
   } finally {
+    for (const file of images) await unlink(file).catch(() => undefined);
     await rmdir(cwd).catch(() => undefined);
   }
 }

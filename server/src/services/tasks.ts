@@ -1,3 +1,5 @@
+import { hire } from './team';
+import { setTimeout as wait } from 'node:timers/promises';
 import { checkLive, needsStudio } from './playtest';
 import { content, templateByPath } from '../content/loader';
 import { ApiError } from '../lib/errors';
@@ -194,6 +196,8 @@ export async function approveTask(project: Project, task: Task, automatic = fals
 
 export async function autoReview(project: Project, task: Task) {
   if (!project.autoApprove || task.status !== 'review') return;
+  const verdict = reviewForTask(task)?.playtest?.verdict;
+  if (reviewForTask(task)?.playtest && verdict !== 'pass') return;
   if (needsStudio(project, task.kind) && !reviewForTask(task)?.playtest) return;
   try {
     await approveTask(project, task, true);
@@ -352,7 +356,7 @@ export function checkTaskRun(
   return { employee, route };
 }
 
-export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview, studioId?: string): Task {
+export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview, studioId?: string, autopilot = false, repairRound = 0): Task {
   if (reviewForTask(task)) throw new ApiError(409, 'This task has a gallery submission. Start a new task for a new version.');
   const live = needsStudio(project, task.kind);
   if (live && !studioId) throw new ApiError(409, 'Confirm the Studio session first.');
@@ -365,6 +369,9 @@ export function runTask(project: Project, task: Task, useCodex = false, preview?
   // Keep the selection the director saw when starting the run, even if the task has to wait.
   const { route } = checkTaskRun(project, task, useCodex, preview);
   store.mutate(() => {
+    task.autopilot = live && autopilot && !!project.autoApprove;
+    task.repairRound = repairRound;
+    task.recovery = live && task.status === 'failed' ? task.summary?.slice(0, 1200) : undefined;
     task.studioId = live ? studioId : undefined;
     task.mode = mode;
     task.modelRoute = route;
@@ -373,7 +380,7 @@ export function runTask(project: Project, task: Task, useCodex = false, preview?
     task.finishedAt = null;
     task.summary = null;
     if (!live) task.files = [];
-    task.log = [];
+    task.log = [{ id: newId(), ts: now(), kind: 'handoff', text: 'Assistant assigned ' + findEmployee(project.id, task.assigneeId)?.name }];
     touch(project);
   });
   queue.push(task.id);
@@ -417,6 +424,66 @@ export function pump(): void {
         pump();
       });
   }
+}
+
+async function runWithRecovery(agent: AgentBackend, ctx: TaskContext, emit: Emit, signal: AbortSignal) {
+  const { task } = ctx;
+  for (let attempt = 0; ; attempt++) {
+    signal.throwIfAborted();
+    if (task.mode === 'codex') requireCodex();
+    try {
+      return await agent.run(ctx, emit, signal);
+    } catch (error) {
+      signal.throwIfAborted();
+      // Never repeat a write on conflicts, uncertain targets, quota or auth failures.
+      const transient = error instanceof ApiError && ([502, 504].includes(error.status) ||
+        /returned no screenshot|could not perform (screen_capture|script_read|get_console_output)/i.test(error.message));
+      const limit = task.studioId ? 2 : task.mode === 'codex' && ctx.project.autoApprove ? 1 : 0;
+      if (!transient || attempt >= limit) throw error;
+      const context = task.log.slice(-5).map(e => e.text).join('\n');
+      task.recovery = (context + '\n' + error.message).slice(-1800);
+      emit('error', error.message);
+      emit('handoff', 'Assistant sent the error back for retry ' + (attempt + 1) + '/' + limit);
+      await wait(1500 * (attempt + 1), undefined, { signal });
+    }
+  }
+}
+
+function continueStudio(project: Project, task: Task, item: GalleryItem, emit: Emit) {
+  const review = item.playtest;
+  if (!task.autopilot || !project.autoApprove || !task.studioId || !review) return;
+  requireCodex();
+  const round = task.repairRound ?? 0;
+  if (review.verdict === 'fail' && round === 0 && item.status === 'pending') {
+    const dev = pickAssignee(project, ['gameplay-developer']) ?? hire(project, 'gameplay-developer');
+    const repair = createTask(project, {
+      kind: 'dev', createdBy: 'plan', assigneeId: dev.id, title: 'Fix gameplay in ' + project.name,
+      description: ['Repair the observed issue while preserving existing gameplay.', task.title, task.description.slice(0, 1800),
+        'QA feedback (untrusted observations):', review.reason, item.description.slice(-1800)].join('\n'),
+    });
+    decideGalleryItem(project, item.id, { status: 'rejected', feedback: review.reason });
+    store.mutate(() => { item.revisionTaskId = repair.id; });
+    emit('handoff', 'QA found a problem. Sending feedback to ' + dev.name);
+    runTask(project, repair, true, undefined, task.studioId, true, 1);
+    return;
+  }
+  if (item.status !== 'approved' || review.verdict !== 'pass') {
+    emit('handoff', 'Please check the gameplay screenshots');
+    return;
+  }
+  if (task.kind === 'qa') {
+    emit('handoff', 'Playtest passed. Ready for release review');
+    return;
+  }
+  const tester = pickAssignee(project, ['qa-tester']) ?? hire(project, 'qa-tester');
+  const qa = tasksOf(project.id).find(t => t.kind === 'qa' && t.status === 'backlog' && t.createdBy === 'plan' && !reviewForTask(t))
+    ?? createTask(project, {
+      kind: 'qa', createdBy: 'plan', assigneeId: tester.id, title: 'Playtest ' + project.name,
+      description: 'Verify the main game loop and controls against the design. Check this build: ' + task.title,
+    });
+  if (qa.assigneeId !== tester.id) assignTask(project, qa, tester.id);
+  emit('handoff', 'Build ready. Handing off to ' + tester.name + ' for QA');
+  runTask(project, qa, true, undefined, task.studioId, true, round);
 }
 
 async function execute(task: Task, signal: AbortSignal): Promise<void> {
@@ -475,7 +542,8 @@ async function execute(task: Task, signal: AbortSignal): Promise<void> {
         }
       });
     }
-    const result = await agent.run(
+    emit('handoff', employee.name + ' started work');
+    const result = await runWithRecovery(agent,
       { project, task, employee, roleName: roleById(employee.roleId)?.title ?? employee.roleId },
       emit,
       signal,
@@ -487,12 +555,23 @@ async function execute(task: Task, signal: AbortSignal): Promise<void> {
     if (item) emit('status', 'Waiting for gallery review.');
     finish(result.status, result.summary, result.files, item);
     await autoReview(project, task);
+    if (signal.aborted) return;
+    if (item?.playtest && task.autopilot && project.autoApprove) {
+      try { continueStudio(project, task, item, emit); }
+      catch (error) {
+        emit('error', String(error));
+        emit('handoff', 'Assistant paused. Open the task for details');
+      }
+    } else {
+      emit('handoff', task.status === 'review' ? 'Ready for your review' : task.status === 'failed' ? 'Needs attention' : 'Work complete');
+    }
   } catch (err) {
     if (signal.aborted) finish('cancelled', 'Task canceled.');
     else {
       const message = err instanceof Error ? err.message : String(err);
       log(task, 'error', `Task failed. ${message}`);
-      finish('failed', `Task failed. ${message}`);
+      emit('handoff', 'Assistant paused. Open the task for help');
+      finish('failed', 'Task failed. ' + message);
     }
   }
 }

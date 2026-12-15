@@ -47,7 +47,7 @@ export interface Reference {
 }
 
 export interface GalleryItem {
-  playtest?: { build: string; kind: 'dev' | 'qa'; place: string };
+  playtest?: { build: string; kind: 'dev' | 'qa'; place: string; verdict?: 'pass' | 'fail' | 'uncertain'; reason?: string };
   id: string;
   projectId: string;
   taskId: string | null;
@@ -124,7 +124,7 @@ export type SuggestedTask = {
 };
 export type TaskStatus = 'backlog' | 'queued' | 'running' | 'review' | 'done' | 'failed' | 'cancelled';
 
-export type ActivityKind = 'message' | 'command' | 'file' | 'status' | 'error';
+export type ActivityKind = 'handoff' | 'message' | 'command' | 'file' | 'status' | 'error';
 
 export interface ActivityItem {
   id: string;
@@ -135,6 +135,9 @@ export interface ActivityItem {
 
 export interface Task {
   studioId?: string;
+  autopilot?: boolean;
+  repairRound?: number;
+  recovery?: string;
   id: string;
   projectId: string;
   title: string;

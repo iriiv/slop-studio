@@ -105,7 +105,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
     setLaunching(true);
     const started = await act(() => queueStudioTask(project, task, state));
     setLaunching(false);
-    if (started) setOpenId(task.id);
+    if (started) navigate('/p/' + project.id, { replace: true });
   };
   const [advancing, setAdvancing] = useState(false);
 
@@ -222,7 +222,7 @@ function AutoApprove({ project }: { project: Project }) {
   const [saving, setSaving] = useState(false);
   const toggle = async () => {
     const enabled = !project.autoApprove;
-    if (enabled && !window.confirm('Automatically accept pending and future task results in this project, including documents and screenshots? This cannot verify that gameplay is correct. Turning it off will only affect future decisions.')) return;
+    if (enabled && !window.confirm('Automatically accept task results and retry temporary Codex failures once? Studio runs require a separate confirmation and a gameplay check. Retries use tokens. Turning it off will only affect future decisions.')) return;
     setSaving(true);
     await act(() => api.post(P(project.id) + '/auto-approve', { enabled }), enabled ? 'Auto-approve on' : 'Auto-approve off');
     setSaving(false);
@@ -230,7 +230,7 @@ function AutoApprove({ project }: { project: Project }) {
   return <button type="button" className="task-auto" role="switch" aria-checked={!!project.autoApprove}
     disabled={saving} onClick={toggle}>
     <span><strong>Auto-approve</strong><small>{project.autoApprove
-      ? 'Task results are accepted automatically. You still start Studio runs.'
+      ? 'Start once. The assistant checks gameplay, assigns QA and retries fixes.'
       : 'You decide which results to accept.'}</small></span>
     <span className="task-switch">{saving ? '...' : project.autoApprove ? 'On' : 'Off'}</span>
   </button>;
@@ -323,6 +323,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
     try {
       if (live) {
         if (!await queueStudioTask(project, task, state)) return;
+        navigate('/p/' + project.id, { replace: true });
       } else {
         await api.post(base + '/run', useCodex ? { useCodex, model: next.model, tier: next.tier } : { useCodex });
       }
@@ -382,7 +383,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
             : task.status === 'failed' ? 'This task stopped early'
             : live ? task.kind === 'dev' ? 'Ready to build and play?' : 'Ready to test your game?'
             : reviewing ? 'Ready for your approval' : 'Ready to start?'}</h3>
-          {running ? <p role="status">{live ? 'Keep Roblox Studio open. Screenshots will appear here after the game runs.' : 'Your teammate is working on this task.'}</p>
+          {running ? <p role="status">{live ? 'Keep Studio open. The assistant is following this task.' : 'Your teammate is working on this task.'}</p>
             : preview ? <p>{preview.status === 'pending' ? live ? 'The game ran in Studio. Check the screenshots before accepting the result.' : 'Check the preview and accept it or ask for changes.' : 'You can revisit the decision below.'}</p>
             : live ? <>
               <p>{reviewing ? 'The game has not been run yet. ' : ''}Open a copy of your game in Roblox Studio in Edit mode. Choose <strong>Run in Studio</strong> and confirm the place. This uses Codex tokens.</p>
@@ -392,6 +393,8 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
         </section>
         {problem && <div role="alert" className="sticky px px--sticky">{problem}</div>}
+        {running && task.log.findLast(e => e.kind === 'handoff')?.text}
+        {preview?.playtest?.reason && <p>{preview.playtest.reason}</p>}
         <AutoApprove project={project} />
         {!running && !preview && !approved && !reviewing && !live && state.settings.codexEnabled &&
           <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}

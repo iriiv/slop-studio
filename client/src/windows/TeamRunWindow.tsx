@@ -94,7 +94,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
     setBusy(undefined);
     if (result) {
       clearProposal();
-      navigate(studio + '/tasks', { replace: true });
+      navigate(studio, { replace: true });
     }
   };
 

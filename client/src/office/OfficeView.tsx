@@ -1,3 +1,4 @@
+import { WorkFeed } from './WorkFeed';
 import { employeeSignals, positionSignals, type EmployeeSignal } from './employeeSignals';
 import './employeeSignals.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
@@ -162,6 +163,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
 
   return (
     <div className="office" inert={blocked}>
+      {state && <WorkFeed projectId={projectId} state={state} />}
       <div className="office-viewport">
         <canvas ref={canvasRef} tabIndex={0} aria-label="Studio map. Drag or use the arrow keys to pan. Scroll or use plus and minus to zoom." />
         <div className="office-overlays">

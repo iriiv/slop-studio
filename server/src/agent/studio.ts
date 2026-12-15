@@ -25,6 +25,7 @@ export async function studioRun(
   { project, task }: TaskContext, emit: Emit, signal: AbortSignal,
   read: (project: Project, file: string) => Promise<string | null>,
   generate: (sources: Previous) => Promise<string>,
+  assess: (report: string, frames: Buffer[]) => Promise<string>,
 ): Promise<TaskResult> {
   const studio_id = task.studioId;
   const dev = task.kind === 'dev';
@@ -59,18 +60,54 @@ export async function studioRun(
   const name = 'Slop_' + project.id.replace(/-/g, '');
   const build = dev ? newId() : project.studioBuild!;
   const pathFor = (slot: typeof slots[number]) => roots[slot] + '.' + name;
-  async function verify(slot: typeof slots[number], source: string) {
+  type Slot = typeof slots[number];
+  const clean = (text: string) => text.replace(/\r/g, '').replace(/\n$/, '');
+  async function readStudio(slot: Slot) {
     const script = await call('script_read', { target_file: pathFor(slot), should_read_entire_file: true });
-    const text = resultText(script);
-    // Studio may prefix script_read output with one-based line numbers.
-    const normalized = text.replace(/\r/g, '').replace(/^\s*\d+[:|\t]\s?/gm, '');
-    const lines = normalized.split('\n').map(line => line.trim());
-    const expected = source.split('\n').map(line => line.trim());
-    const start = lines.findIndex(line => line.endsWith(expected[0]));
-    if (!text.replace(/\r/g, '').includes(source) &&
-        (start < 0 || !expected.slice(1).every((line, i) => lines[start + i + 1] === line))) {
-      throw new ApiError(409, 'Managed script differs in Studio. Open the matching place and check ' + pathFor(slot));
+    const lines = clean(resultText(script)).split('\n');
+    // Remove only sequential line labels, never indentation or numbers in Luau.
+    const numbered = lines.map((line, i) => line.replace(new RegExp('^ *' + (i + 1) + '(?:\u2192|[:|\t] ?)'), ''));
+    return numbered.every((line, i) => line !== lines[i]) ? numbered.join('\n') : lines.join('\n');
+  }
+  async function verify(slot: Slot, source: string) {
+    for (const delay of [0, 300, 900]) {
+      if (delay) await wait(delay, undefined, { signal });
+      if (await readStudio(slot) === clean(source)) return;
     }
+    throw new ApiError(409, 'Studio has different code. Your edits were preserved. Check ' + pathFor(slot));
+  }
+  // Recover a write interrupted between multi_edit and saving the verified snapshot.
+  async function recover(slot: Slot, expected?: string) {
+    const dir = 'docs/worknotes/';
+    await read(project, dir + 'check.luau');
+    const names = await fs.readdir(safeJoin(project.folder, 'docs/worknotes')).catch((e) => {
+      if (e.code === 'ENOENT') return [] as string[];
+      throw e;
+    });
+    const candidates = names.filter(n => n.startsWith(slot + '-') && /^(server|client)-[a-f0-9]{8}-1\.luau$/.test(n));
+    if (!candidates.length) return;
+    const actual = await readStudio(slot).catch(err => {
+      if (expected || signal.aborted) throw err;
+      return '';
+    });
+    if (!actual || actual === clean(expected ?? '')) return;
+    if (!actual.startsWith('-- Slop Studio ')) {
+      if (!expected && /^(error|failed|no script|script not found)/i.test(actual)) return;
+      throw new ApiError(409, 'Studio has different code. Your edits were preserved.');
+    }
+    for (const filename of candidates) {
+      const file = dir + filename;
+      const source = await read(project, file);
+      if (!source || clean(source) !== actual) continue;
+      if (expected && !task.files.includes(file)) break;
+      store.mutate(() => {
+        (project.studioSources ??= {})[slot] = { file, hash: hashText(source) };
+        if (!task.files.includes(file)) task.files.push(file);
+      });
+      emit('handoff', 'Recovered the last saved work in Studio.');
+      return source;
+    }
+    throw new ApiError(409, 'Studio has different code. Your edits were preserved.');
   }
   let playRequested = false;
   try {
@@ -78,14 +115,20 @@ export async function studioRun(
     emit('status', 'Connected to ' + studio.name + '. Keep Studio open.');
     for (const slot of slots) {
       const record = project.studioSources?.[slot];
-      if (!record) continue;
+      if (!record) {
+        const recovered = dev && await recover(slot);
+        if (recovered) previous[slot] = recovered;
+        continue;
+      }
       const source = await read(project, record.file);
       if (!source || hashText(source) !== record.hash) throw new ApiError(409, 'The saved source snapshot changed or is missing.');
-      await verify(slot, source);
-      previous[slot] = source;
+      const recovered = dev && await recover(slot, source);
+      if (!recovered) await verify(slot, source);
+      previous[slot] = recovered || source;
     }
     if (!dev && !Object.keys(previous).length) throw new ApiError(409, 'No managed build to test.');
     await capture('01-before', 'Edit');
+    emit('handoff', dev ? 'Building the game in Studio' : 'Planning the playtest');
     const reply = await generate(previous);
     let plan: z.infer<typeof planSchema>;
     try { plan = planSchema.parse(JSON.parse(reply)); }
@@ -102,7 +145,9 @@ export async function studioRun(
         if (Buffer.byteLength(source) > 99000 || await read(project, file) !== null) throw new ApiError(409, 'Invalid source snapshot.');
         await fs.writeFile(safeJoin(project.folder, file), source, { flag: 'wx' });
         files.push(file);
+        store.mutate(() => { task.files = [...new Set([...task.files, file])]; });
         await requireMode('Edit');
+        if (previous[slot]) await verify(slot, previous[slot]);
         emit('status', 'Editing ' + pathFor(slot));
         const edit = await call('multi_edit', {
           datamodel_type: 'Edit', file_path: pathFor(slot), ...(!previous[slot] && { className: roles[slot] }),
@@ -126,7 +171,7 @@ export async function studioRun(
       await verify(slot, script);
     }
     await requireMode('Edit');
-    emit('status', 'Starting Play in ' + studio.name);
+    emit('handoff', 'Starting Play in ' + studio.name);
     playRequested = true;
     await call('start_stop_play', { is_start: true });
     for (let i=0; i<30; i++) {
@@ -144,13 +189,35 @@ export async function studioRun(
     await requireMode('Play');
     await mcp.call('start_stop_play', { studio_id, is_start: false });
     playRequested = false;
+    for (let i = 0; i < 24; i++) {
+      if ((await mcp.list()).some(s => s.id === studio_id && s.mode === 'Edit')) break;
+      await wait(400, undefined, { signal });
+    }
+    await requireMode('Edit');
     const description = [
       studio.name + ' · ' + (dev ? 'Development' : 'QA') + ' · ' + build.slice(0,8),
       'Check the Play frames before approving. Confirm the game responded correctly to ' + plan.keys.join(' → ') + '.',
       'Planned behavior: ' + plan.summary, 'Studio output: ' + (output || 'No output returned.'),
     ].join('\n\n');
-    const item = await savePreviews(project, { kind: 'art', title: task.title, description }, task, shots, () => signal.throwIfAborted());
-    item.playtest = { build, kind: dev ? 'dev' : 'qa', place: studio.name };
+    let verdict: 'pass' | 'fail' | 'uncertain' | undefined;
+    let reason = '';
+    if (task.autopilot && project.autoApprove) {
+      signal.throwIfAborted();
+      emit('handoff', 'Checking gameplay before and after input');
+      try {
+        const response = await assess(description, shots.slice(-2).map(s => s.buffer));
+        const review = z.object({ verdict: z.enum(['pass', 'fail', 'uncertain']), reason: z.string().trim().min(1).max(900) }).parse(JSON.parse(response));
+        verdict = review.verdict;
+        reason = review.reason;
+      } catch {
+        signal.throwIfAborted();
+        verdict = 'uncertain';
+        reason = 'Automatic review unavailable. Please check the screenshots.';
+      }
+      emit('status', 'Gameplay review: ' + verdict + ' - ' + reason);
+    }
+    const item = await savePreviews(project, { kind: 'art', title: task.title, description: [reason, description].filter(Boolean).join('\n\n') }, task, shots, () => signal.throwIfAborted());
+    item.playtest = { build, kind: dev ? 'dev' : 'qa', place: studio.name, verdict, reason };
     return { status: 'review', summary: 'Play session captured. Review actual behavior in References before approving.', files, item };
   } finally {
     try {
