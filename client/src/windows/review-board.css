@@ -28,7 +28,7 @@
 .review-heading, .review-meta, .review-caption, .review-actions { display: flex; align-items: center; gap: 10px; }
 .review-heading { justify-content: space-between; flex-wrap: wrap; }
 .review-heading > strong { flex: 1 1 145px; font-size: 22px; line-height: 1.18; }
-.review-heading .btn { min-height: 36px; }
+
 .review-empty {
   display: grid; justify-items: center; gap: 10px;
   padding: clamp(28px,7vh,72px) 20px;
@@ -92,7 +92,7 @@
 .review-feedback { padding: 12px 15px; border-left: 4px solid var(--carpet); background: #ece6fa; }
 .review-feedback p { margin-top: 6px; }
 .review-actions { flex-wrap: wrap; }
-.review-actions .btn { flex: 1 1 122px; min-height: 44px; padding: 8px; font-size: 16px; }
+.review-actions .btn { flex: 1 1 122px; min-height: var(--button-height); padding: 7px 10px; font: var(--button-font); }
 .review-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
 .review-form .field, .review-form .field > span { min-width: 0; }
 .review-form .input { font-size: 17px; }

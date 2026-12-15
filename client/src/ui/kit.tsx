@@ -31,7 +31,7 @@ export function Button({ variant = 'default', size, icon, className, children, t
     .join(' ');
   return (
     <button type={type ?? 'button'} className={cls} {...rest}>
-      {icon && <Icon name={icon} px={size === 'sm' ? 1 : 2} />}
+      {icon && <Icon name={icon} px={1.5} />}
       {children}
     </button>
   );

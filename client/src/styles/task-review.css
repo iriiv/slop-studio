@@ -40,3 +40,42 @@
 .task-logs summary { padding: 14px 4px; cursor: pointer; font-weight: bold; }
 .task-logs summary:hover { color: #472689; }
 .task-logs code { white-space: pre-wrap; min-width: 0; }
+
+/* Board and details use the same action slots, even while Studio connects. */
+.win:has(.task-board, .task-decision) .win__foot > .btn:not(.btn--ghost),
+.task-board form .row:has(> [type="submit"]) > .btn {
+  flex: 0 1 var(--action-width);
+  min-height: var(--button-height);
+  padding: 7px 10px;
+  font: var(--button-font);
+}
+.win:has(.task-board, .task-decision) .win__foot > .btn--ghost {
+  color: var(--ink-soft);
+  text-decoration-thickness: 1px;
+}
+.task-board .task-board__actions > .btn {
+  height: auto;
+  min-height: var(--button-height);
+  font: var(--button-font);
+}
+.task-history { display: grid; }
+.task-history__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 14px 12px;
+  color: var(--ink);
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--putty-3);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.task-history__row > span:first-child { flex: 1 1 240px; min-width: 0; display: grid; gap: 7px; overflow-wrap: anywhere; }
+.task-history__row strong { font: 700 17px/1.2 var(--font-display); }
+.task-history__row .soft { font-size: 14px; }
+.task-history__row:hover, .task-history__row:focus-visible { background: var(--putty-0); }
+.task-history__row:active { background: var(--putty-1); }

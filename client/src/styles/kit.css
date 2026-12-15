@@ -1,17 +1,26 @@
 /* ── Кнопки ─────────────────────────────────────────────────────────────── */
+:root {
+  --button-height: 40px;
+  --button-font: 600 16px/1.15 var(--font-ui);
+  --action-width: 184px;
+}
+
 .btn {
+  box-sizing: border-box;
+  min-height: var(--button-height);
+  touch-action: manipulation;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 9px 16px;
+  padding: 7px 12px;
   border: 0;
-  font: 600 18px/1 var(--font-ui);
+  font: var(--button-font);
   color: var(--ink);
   cursor: pointer;
   user-select: none;
   white-space: nowrap;
-  transition: transform 60ms steps(2);
+  -webkit-tap-highlight-color: transparent;
 }
 
 .btn:hover {
@@ -22,7 +31,7 @@
   --px-bevel:
     inset 1px 1px 0 var(--putty-3),
     inset -1px -1px 0 var(--putty-0);
-  transform: translate(1px, 1px);
+  filter: brightness(.9);
 }
 
 .btn:disabled {
@@ -55,13 +64,12 @@
 }
 
 .btn--sm {
-  padding: 6px 10px;
-  font-size: 16px;
+  padding-inline: 10px;
 }
 
 .btn--icon {
-  width: 36px;
-  height: 36px;
+  width: var(--button-height);
+  height: var(--button-height);
   padding: 0;
 }
 
@@ -82,10 +90,6 @@
 .btn--ghost:hover {
   background: var(--putty-1);
   --px-fill: var(--putty-1);
-}
-
-.btn--ghost:active {
-  transform: translate(1px, 1px);
 }
 
 /* ── Бейджи и чипы ───────────────────────────────────────────────────────── */

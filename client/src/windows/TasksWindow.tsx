@@ -89,14 +89,18 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
   const [creating, setCreating] = useState(false);
   const [hideCancelled, setHideCancelled] = useState(true);
 
-  const visible = tasks.filter((t) => !hideCancelled || t.status !== 'cancelled');
+  const [history, setHistory] = useState(false);
+  const completed = tasks.filter(t => t.status === 'done' ||
+    (t.status === 'review' && t.docPath && state.docs[project.id]?.[t.docPath]?.status === 'approved'));
+  const finished = new Set(completed.map(t => t.id));
+  const visible = tasks.map(t => t.status !== 'done' && finished.has(t.id) ? { ...t, status: 'done' as const } : t).filter((t) => !hideCancelled || t.status !== 'cancelled');
   const open = tasks.find((t) => t.id === (linkedId ?? openId)) ?? null;
   const closeTask = () => {
     setOpenId(null);
     if (linkedId) setParams({}, { replace: true });
   };
   const failed = visible.filter((t) => t.status === 'failed' || t.status === 'cancelled');
-  const doneCount = tasks.filter((t) => t.status === 'done').length;
+  const doneCount = completed.length;
   const working = team.filter((e) => e.status === 'working').length;
   const [launching, setLaunching] = useState(false);
   const target = tasks.find(t => step?.path === 'tasks?task=' + encodeURIComponent(t.id) &&
@@ -109,6 +113,26 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
     if (started) navigate('/p/' + project.id, { replace: true });
   };
   const [advancing, setAdvancing] = useState(false);
+
+  if (history) {
+    const back = () => setHistory(false);
+    const date = (task: Task) => state.gallery?.find(item => item.taskId === task.id)?.reviewedAt
+      ?? task.finishedAt ?? task.createdAt;
+    const entries = completed.map(task => ({ task, date: date(task) })).sort((a,b) => b.date.localeCompare(a.date));
+    return <Window title="Task history" icon="checklist" onClose={back} onBack={back} size="wide">
+      <div className="task-history">
+        {entries.length === 0 && <p>Approved and completed tasks will appear here.</p>}
+        {entries.map(({ task, date }) => (
+          <button type="button" className="task-history__row" key={task.id} onClick={() => setOpenId(task.id)}>
+            <span><strong>{task.title}</strong><Assignee task={task} /></span>
+            <span className="soft">{TASK_KIND_LABEL[task.kind]} · {fmtWhen(date)}</span>
+            <Icon name="arrowRight" />
+          </button>
+        ))}
+      </div>
+      {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} />}
+    </Window>;
+  }
 
   if (params.get('run') === 'team') return <TeamRunWindow project={project} onClose={onClose} />;
   const advance = async (skipQA = false) => {
@@ -128,17 +152,17 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
       size="wide"
       footer={
         <>
-          <span className="soft">
+          <span className="soft task-progress">
             {doneCount} of {tasks.length} complete
             {working ? ` · ${working} working` : ''}
           </span>
+          <Button variant="ghost" onClick={() => setHistory(true)} disabled={creating}>History</Button>
           <span className="spacer" />
           {target ? <Button variant="teal" icon="play" disabled={launching} onClick={() => void launch(target)}
             title={target.title}>{launching ? 'Checking Studio…' : 'Run in Studio'}</Button> : step && !step.advance && <Button variant="carpet" icon="play" onClick={() => navigate('/p/' + project.id + '/' + step.path)}>{step.label}</Button>}
           {project.stage === 'development' && (!step || step.advance) && <>
-            {project.engine !== 'roblox' && <span>Ready for testing?</span>}
-            {project.engine !== 'roblox' && <Button size="sm" disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>}
-            <Button size="sm" variant="carpet" disabled={advancing} onClick={() => void advance()}>{project.engine === 'roblox' ? 'Set up QA' : 'Choose testers'}</Button>
+            {project.engine !== 'roblox' && <Button disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>}
+            <Button variant="carpet" disabled={advancing} onClick={() => void advance()}>{project.engine === 'roblox' ? 'Set up QA' : 'Choose testers'}</Button>
           </>}
           {project.stage === 'qa' && (!step || step.advance) && <Button variant="carpet" disabled={advancing} onClick={() => void advance()}>Prepare release</Button>}
           {project.stage === 'release' && <Button variant="carpet" icon="image" onClick={() => navigate(`/p/${project.id}/artwork`)}>Create store art</Button>}
@@ -147,11 +171,11 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
     >
       <div className="task-board">
         <div className="task-board__actions">
-          <button type="button" className={`chip px ${hideCancelled ? 'is-on' : ''}`} onClick={() => setHideCancelled(!hideCancelled)} aria-pressed={hideCancelled}>
+          <Button variant={hideCancelled ? 'carpet' : 'default'} onClick={() => setHideCancelled(!hideCancelled)} aria-pressed={hideCancelled}>
             Hide canceled
-          </button>
-          <Button size="sm" icon="team" onClick={() => navigate('?run=team')} disabled={creating}>Run team</Button>
-          <Button size="sm" variant="carpet" icon="plus" onClick={() => setCreating(true)} disabled={creating}>
+          </Button>
+          <Button icon="team" onClick={() => navigate('?run=team')} disabled={creating}>Run team</Button>
+          <Button variant="carpet" icon="plus" onClick={() => setCreating(true)} disabled={creating}>
             New task
           </Button>
         </div>
@@ -201,7 +225,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
         )}
       </div>
 
-      {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} />}
+      {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} onHistory={() => { closeTask(); setHistory(true); }} />}
     </Window>
   );
 }
@@ -263,7 +287,7 @@ async function queueStudioTask(project: Project, task: Task, state: AppState) {
   return true;
 }
 
-function TaskModal({ project, task, onClose }: { project: Project; task: Task; onClose: () => void }) {
+function TaskModal({ project, task, onClose, onHistory }: { project: Project; task: Task; onClose: () => void; onHistory?: () => void }) {
   const state = useApp((s) => s.state)!;
   const navigate = useNavigate();
   const team = employeesOf(state, project.id);
@@ -310,6 +334,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
           </span>
         </label>
   );
+  const [showLogs, setShowLogs] = useState(false);
   const reviewing = task.status === 'review' && !approved;
   const approve = async () => {
     setBusy(true);
@@ -343,32 +368,36 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
       size="narrow"
       footer={
         <>
+          {onHistory && <Button variant="ghost" onClick={onHistory}>History</Button>}
           <span className="spacer" />
-
-          {!running && (reviewing || (live && !preview)) && <Button size="sm" onClick={onClose}>Not now</Button>}
+          {!running && ((reviewing && !task.docPath) || (live && !preview)) && <Button onClick={onClose}>Not now</Button>}
           {preview ? (
-            <Button size="sm" variant="carpet" icon="image" onClick={() => openPreview(preview.id)}>
-              {preview.status === 'pending' ? (live ? 'Review screenshots' : 'Review preview') : 'View decision'}
+            <Button variant="carpet" icon="image" onClick={() => openPreview(preview.id)}>
+              {preview.status === 'pending' ? (live ? 'Screenshots' : 'Review preview') : 'View decision'}
             </Button>
           ) : reviewing && !live ? (
             <>
-              {task.docPath && <Button size="sm" onClick={() => navigate('/p/' + project.id + '/docs?file=' + encodeURIComponent(task.docPath!))}>Read draft</Button>}
-              <Button size="sm" variant="teal" disabled={busy} onClick={approve}>Approve</Button>
+              {task.docPath && <Button onClick={() => navigate('/p/' + project.id + '/docs?file=' + encodeURIComponent(task.docPath!))}>Read draft</Button>}
+              <Button variant="teal" disabled={busy} onClick={approve}>{busy ? 'Approving…' : 'Approve'}</Button>
             </>
-          ) : approved || task.status === 'done' ? <Button size="sm" onClick={onClose}>Close</Button> : running ? (
-            <Button size="sm" icon="stop" onClick={() => void act(() => api.post(`${base}/cancel`), 'Task canceled')}>
+          ) : approved || task.status === 'done' ? <>
+            {task.docPath && <Button onClick={() => navigate('/p/' + project.id + '/files?file=' + encodeURIComponent(task.docPath!))}>View document</Button>}
+            {!task.docPath && task.files.some(file => file.endsWith('.md')) &&
+              <Button onClick={() => navigate('/p/' + project.id + '/files?file=' + encodeURIComponent(task.files.find(file => file.endsWith('.md'))!))}>View result</Button>}
+            <Button onClick={onClose}>Close</Button>
+          </> : running ? (
+            <Button icon="stop" onClick={() => void act(() => api.post(`${base}/cancel`), 'Task canceled')}>
               Cancel task
             </Button>
           ) : (
             <Button
-              size="sm"
               variant="teal"
               icon="play"
               onClick={run}
               disabled={Boolean(approved) || !task.assigneeId || busy || (live && !useCodex)}
               title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
             >
-              {live && busy ? 'Checking Studio…' : live ? 'Run in Studio' : useCodex ? 'Run with Codex' : 'Run demo'}
+              {busy ? (live ? 'Checking Studio…' : 'Starting…') : live ? 'Run in Studio' : useCodex ? 'Run with Codex' : 'Run demo'}
             </Button>
           )}
         </>
@@ -400,8 +429,9 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
         {!running && !preview && !approved && !reviewing && !live && state.settings.codexEnabled &&
           <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
         {needsOwner && ownerField}
-        <details className="task-logs">
+        <details className="task-logs" onToggle={event => setShowLogs(event.currentTarget.open)}>
           <summary>Task details, files &amp; activity</summary>
+          {showLogs && <>
           <div className="stack">
           <div className="row">
             <Badge tone={taskTone(task.status)}>{TASK_STATUS_LABEL[task.status]}</Badge>
@@ -418,11 +448,11 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
         )}
         {!live && !preview && !approved && (reviewing || task.status === 'done') && <div className="stack">
           {state.settings.codexEnabled && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
-          <Button size="sm" disabled={busy || !task.assigneeId} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
+          <Button disabled={busy || !task.assigneeId} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
         </div>}
         {(previous || (canSubmit && !preview)) && <div className="row">
-          {previous && <Button size="sm" onClick={() => openPreview(previous.id)}>Previous version</Button>}
-          {canSubmit && !preview && <Button size="sm" variant="carpet" icon="upload"
+          {previous && <Button onClick={() => openPreview(previous.id)}>Previous version</Button>}
+          {canSubmit && !preview && <Button variant="carpet" icon="upload"
             onClick={() => navigate(`/p/${project.id}/gallery?submit=${task.id}`)}>
             Submit preview
           </Button>}
@@ -432,7 +462,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
           <section className="task-references">
             <div className="row">
               <strong>Image references · {images.length}</strong>
-              <Button size="sm" icon="image" onClick={() => setGallery(true)}>View references</Button>
+              <Button icon="image" onClick={() => setGallery(true)}>View references</Button>
             </div>
             {images.length > 0 && <TaskImages project={project} images={images} />}
             {gallery && <ReferencesDrawer project={project} onClose={() => setGallery(false)} />}
@@ -441,7 +471,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
         {!team.length && (
           <div className="row">
             <span className="soft">Hire a teammate to run this task.</span>
-            <Button size="sm" icon="team" onClick={() => navigate(`/p/${project.id}/team`)}>Open Team</Button>
+            <Button icon="team" onClick={() => navigate(`/p/${project.id}/team`)}>Open Team</Button>
           </div>
         )}
         {task.docPath && <code>{task.docPath}</code>}
@@ -458,12 +488,12 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
               <div key={file} className="row">
                 <code>{file}</code>
                 {file.startsWith('docs/worknotes/') && !file.endsWith('.md') && (
-                  <Button size="sm" icon="folder" onClick={() => void act(() => api.post('/api/reveal', { path: project.folder + '/' + file }))}>
+                  <Button icon="folder" onClick={() => void act(() => api.post('/api/reveal', { path: project.folder + '/' + file }))}>
                     Show in folder
                   </Button>
                 )}
                 {file.startsWith('docs/') && file.endsWith('.md') && (
-                  <Button size="sm" icon="doc" onClick={() => navigate(`/p/${project.id}/files?file=${encodeURIComponent(file)}`)}>
+                  <Button icon="doc" onClick={() => navigate(`/p/${project.id}/files?file=${encodeURIComponent(file)}`)}>
                     Open in Files
                   </Button>
                 )}
@@ -487,9 +517,10 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
           ))}
         </section>
           </div>
-          <Button size="sm" onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
+          <Button onClick={() => void act(() => api.del(base), 'Task deleted').then((ok) => ok && onClose())} disabled={running || busy || preview?.status === 'pending'}>
             <Icon name="trash" /> Delete
           </Button>
+          </>}
         </details>
       </div>
     </Window>
@@ -600,7 +631,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
         <section className="task-references">
           <div className="row">
             <strong>Image references · {images.length}</strong>
-            <Button size="sm" icon="image" onClick={() => setGallery(true)}>
+            <Button icon="image" onClick={() => setGallery(true)}>
               {images.length ? 'Attach another' : 'Attach images'}
             </Button>
           </div>
@@ -612,9 +643,9 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
       {details.length > 5000 && <p role="alert">Shorten the details or remove images. The text and paths exceed 5,000 characters.</p>}
       <div className="row">
         <Button variant="teal" icon="plus" type="submit" disabled={busy || !title.trim() || details.length > 5000}>
-          Create task
+          {busy ? 'Creating…' : 'Create task'}
         </Button>
-        <Button size="sm" onClick={onDone}>
+        <Button onClick={onDone}>
           Cancel
         </Button>
       </div>
