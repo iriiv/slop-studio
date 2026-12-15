@@ -7,6 +7,7 @@
   "scripts": {
     "desktop:install": "npm ci --prefix desktop",
     "desktop:build": "npm run build --prefix desktop && npm run package --prefix desktop",
+    "desktop:update:mac": "npm run desktop:build && bash desktop/verify-mac.sh release/SlopStudio-$npm_package_version-mac-$(node -p process.arch).dmg --install-local",
     "desktop": "npm run build --prefix desktop && npm start --prefix desktop",
     "dev": "concurrently -k -n server,client -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/src/index.ts",

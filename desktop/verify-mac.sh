@@ -20,3 +20,7 @@ if [[ ${2:-} == --distribution ]]; then
   xcrun stapler validate "$app"
   spctl --assess --type execute --verbose "$app"
 fi
+if [[ ${2:-} == --install-local ]]; then
+  # This is an explicit update of a locally built preview. CI never installs apps.
+  bash "$(dirname "$0")/install-mac.sh" "$app"
+fi

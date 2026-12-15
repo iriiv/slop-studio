@@ -41,6 +41,8 @@ npm run desktop:build
 
 Use `npm run desktop` to open the desktop app from source. Local packaging targets the host OS and architecture and writes to `release/`. To build all platforms, run **Actions → Desktop packages → Run workflow** on GitHub. Download each platform's artifact from the completed run.
 
+On a Mac, use `npm run desktop:update:mac` to build, verify and install a local preview. Save your work first. This command quits Slop Studio, replaces `/Applications/Slop Studio.app`, opens the new copy and moves its predecessor to the Trash. It leaves project data alone and ejects the image. Ordinary DMG builds clean up their unpacked staging app after packaging. When installing from a downloaded DMG, replace the existing app in Applications and eject the disk image.
+
 To prepare a release, update the root package version and lockfile, commit and push a matching `vX.Y.Z` tag. After all four builds succeed, the workflow creates a draft GitHub Release with checksums. Review the files and publish it manually.
 
 #### macOS signing
