@@ -1,12 +1,32 @@
-.gallery.studio-drawer { width: min(100vw, max(460px, 50vw)); font: 16px/1.4 var(--font-ui); }
-.gallery header > svg { color: #d8caff; --icon-a: #fec759; --icon-b: #8bdcc4; }
-.gallery-frame { min-height: 100%; }
-.gallery header button {
-  display: grid; place-items: center; border: 0; color: #fff3dd;
-  cursor: pointer; background: #483c6a; width: 34px; height: 34px;
+.gallery.studio-drawer {
+  --gallery-inset: clamp(14px, 2vw, 26px);
+  width: 100%;
+  border-left: 0;
+  font: 16px/1.4 var(--font-ui);
 }
-.gallery header button:hover { background: var(--carpet); }
-.gallery-inner { display: grid; grid-template-columns: minmax(0,1fr); gap: 16px; padding: clamp(14px,2vw,26px); overflow-wrap: anywhere; }
+.gallery header > svg { color: #d8caff; --icon-a: #fec759; --icon-b: #8bdcc4; }
+.gallery-frame { display: flex; flex-direction: column; min-height: 100%; }
+.gallery-frame header { flex: none; padding-inline: var(--gallery-inset); }
+.gallery header .btn--icon:hover { background: transparent; }
+.gallery header, .gallery-view, .review-stage {
+  --link-color: #cdb6ff;
+  --link-hover: var(--sticky);
+}
+.gallery :is(header, .gallery-view, .review-stage) :focus-visible { outline-color: var(--sticky); }
+.gallery-inner {
+  flex: 1 0 auto; display: flex; flex-direction: column;
+  gap: 16px; padding: var(--gallery-inset);
+  padding-bottom: max(var(--gallery-inset), env(safe-area-inset-bottom));
+  overflow-wrap: anywhere;
+}
+.gallery-inner h3 { margin: 0; }
+.gallery-inner .gallery-empty {
+  flex: 1 0 auto; flex-direction: column; justify-content: center;
+  text-align: center; padding: 28px 20px;
+}
+.gallery-empty :is(svg, b) { color: var(--carpet-dark); }
+.gallery-empty b { display: inline-block; font-size: 21px; margin-bottom: 8px; }
+.gallery-empty span { max-width: 46ch; }
 .gallery-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(min(150px,100%),1fr)); gap: 15px; }
 .gallery-grid > div { min-width: 0; display: grid; gap: 8px; align-content: start; }
 .gallery-grid button:first-child, .gallery-link, .gallery-file {
@@ -16,8 +36,14 @@
 .gallery-grid button:first-child:hover, .gallery-file:hover, .gallery-link:hover { border-color: var(--carpet); color: var(--carpet); }
 .gallery-grid button img { display: block; width: 100%; aspect-ratio: 4/3; object-fit: cover; image-rendering: auto; }
 .gallery-grid button span { display: block; padding: 6px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gallery-view { background: var(--ink); color: white; padding: 12px; display: grid; justify-items: center; gap: 10px; }
-.gallery-view img { max-width: 100%; max-height: 52dvh; object-fit: contain; image-rendering: auto; }
+.gallery-view, .review-stage { display: flex; flex-direction: column; flex: 1 0 auto; }
+.gallery-view { background: var(--ink); color: white; padding: 12px; gap: 10px; }
+.gallery-view .row { justify-content: center; }
+.gallery-media { position: relative; flex: 1 0 auto; min-height: clamp(180px, 30dvh, 360px); }
+.gallery-media :is(a, img, video) { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gallery-media :is(img, video) { object-fit: contain; image-rendering: auto; }
+.gallery-media a { cursor: zoom-in; }
+.gallery-media p { padding: 30px; text-align: center; }
 .gallery-file, .gallery-link b { display: flex; gap: 10px; align-items: center; padding: 10px; font-size: 16px; }
 .gallery-file small, .gallery-link b svg:last-child { margin-left: auto; flex-shrink: 0; }
 .gallery-link small { display: block; padding: 0 10px 10px; color: var(--ink-soft); }

@@ -1,36 +1,12 @@
-.gallery-tabs {
-  display: grid;
-  grid-template-columns: 1fr .85fr 1fr;
-  gap: 4px;
-  padding: 9px clamp(8px, 1.5vw, 20px) 0;
-  background: #e6e0ef;
-  border-bottom: 2px solid #c8bdd8;
-}
-.gallery-tabs button {
-  display: flex;
-  gap: 7px;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  font: 600 16px/1.2 var(--font-ui);
-  color: var(--ink-soft);
-  padding: 10px 3px;
-  border: 0;
-  border-bottom: 4px solid transparent;
-  cursor: pointer;
-}
-.gallery-tabs button:hover { background: #f5f1fd; }
-.gallery-tabs button[aria-pressed="true"] { color: var(--carpet-dark); background: var(--paper); border-color: var(--carpet); }
-.gallery-tabs b { min-width: 21px; padding: 2px 4px; background: #d7cdef; color: #34275d; font-size: 14px; }
-.gallery-tabs button[aria-pressed="true"] b { background: var(--carpet); color: white; }
+.gallery-tabs { padding-inline: var(--gallery-inset); }
 
-.review-board { gap: 14px; }
 .review-heading, .review-meta, .review-caption, .review-actions { display: flex; align-items: center; gap: 10px; }
-.review-heading { justify-content: space-between; flex-wrap: wrap; }
+.review-heading { justify-content: space-between; flex-wrap: wrap; min-height: var(--button-height); }
 .review-heading > strong { flex: 1 1 145px; font-size: 22px; line-height: 1.18; }
+.review-heading .btn, .review-form > .btn { width: min(100%, var(--action-width)); }
 
 .review-empty {
-  display: grid; justify-items: center; gap: 10px;
+  flex: 1 0 auto; display: grid; place-content: center; justify-items: center; gap: 10px;
   padding: clamp(28px,7vh,72px) 20px;
   text-align: center; background: var(--paper);
   border: 2px dashed #bfb3d1;
@@ -72,16 +48,12 @@
 }
 .review-meta button { margin-left: auto; }
 .review-stage { border: 2px solid var(--ink); }
-.review-stage > a { display: block; cursor: zoom-in; }
-.review-stage > video, .review-stage > a > img {
-  display: block; width: 100%; max-height: 45dvh; object-fit: contain; image-rendering: auto;
-}
-.review-stage > p { padding: 30px; text-align: center; }
 .review-caption { padding: 7px 12px; background: var(--ink); justify-content: space-between; font-size: 15px; }
 .review-caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .review-caption a { color: var(--sticky); }
-.review-strip { padding: 8px; background: #362e52; display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+.review-strip { padding: 8px; background: #362e52; display: flex; justify-content: center; gap: 6px; }
 .review-strip button {
+  width: 64px; min-width: 0;
   padding: 0; border: 2px solid #76689a; aspect-ratio: 1; overflow: hidden; color: white;
   display: grid; place-items: center; background: var(--ink); cursor: pointer;
 }
@@ -91,9 +63,11 @@
 .review-id { font-size: 14px; color: var(--ink-soft); user-select: all; }
 .review-feedback { padding: 12px 15px; border-left: 4px solid var(--carpet); background: #ece6fa; }
 .review-feedback p { margin-top: 6px; }
-.review-actions { flex-wrap: wrap; }
-.review-actions .btn { flex: 1 1 122px; min-height: var(--button-height); padding: 7px 10px; font: var(--button-font); }
-.review-form { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.review-actions { flex-wrap: wrap; justify-content: flex-end; }
+.review-actions .btn { flex: 0 1 var(--action-width); }
+.review-form:not(.gallery-inner) { display: grid; grid-template-columns: minmax(0,1fr); gap: 14px; }
+.review-form > .btn { align-self: flex-end; }
+.review-form .dropzone { flex: 1 0 auto; justify-content: center; }
 .review-form .field, .review-form .field > span { min-width: 0; }
 .review-form .input { font-size: 17px; }
 .review-form select { height: 42px; }
@@ -104,9 +78,10 @@
 .review-local { display: grid; grid-template-columns: 56px 1fr auto; align-items: center; gap: 10px; background: var(--paper); padding: 6px; }
 .review-local :is(img,video) { height: 44px; background: var(--ink); }
 .review-local small { color: var(--ink-soft); white-space: nowrap; }
-.review-local button { border: 0; padding: 8px; color: var(--red-dark); cursor: pointer; background: none; }
-.review-local button:hover { background: #ffdad2; }
-@media (max-width: 430px) {
-  .gallery-tabs button { font-size: 14px; gap: 3px; }
+.review-local button { color: var(--red-dark); --link-hover: var(--red); }
+@media (max-width: 520px) {
+  .gallery-tabs { gap: 4px; }
+  .gallery-tabs button { flex-direction: column; font-size: 14px; padding: 8px 0; gap: 4px; }
   .review-fields { grid-template-columns: minmax(0,1fr); }
+  .review-actions .btn { flex-grow: 1; }
 }

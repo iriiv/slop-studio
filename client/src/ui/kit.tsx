@@ -11,10 +11,10 @@ import { Icon } from './PixelArt';
 type Variant = 'default' | 'carpet' | 'teal' | 'red' | 'ghost';
 
 const VARIANT_CLASS: Record<Variant, string> = {
-  default: 'px--raised',
-  carpet: 'btn--carpet px--carpet',
-  teal: 'btn--teal px--teal',
-  red: 'btn--red px--red',
+  default: 'px px--raised',
+  carpet: 'px btn--carpet px--carpet',
+  teal: 'px btn--teal px--teal',
+  red: 'px btn--red px--red',
   ghost: 'btn--ghost',
 };
 
@@ -26,12 +26,14 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 export function Button({ variant = 'default', size, icon, className, children, type, ...rest }: ButtonProps) {
-  const cls = ['btn', variant === 'ghost' ? '' : 'px', VARIANT_CLASS[variant], size === 'sm' && 'btn--sm', className]
+  const iconOnly = icon && children == null;
+  const appearance = iconOnly ? 'btn--icon' : VARIANT_CLASS[variant];
+  const cls = ['btn', appearance, size === 'sm' && 'btn--sm', className]
     .filter(Boolean)
     .join(' ');
   return (
-    <button type={type ?? 'button'} className={cls} {...rest}>
-      {icon && <Icon name={icon} px={1.5} />}
+    <button type={type ?? 'button'} className={cls} title={iconOnly ? rest['aria-label'] : undefined} {...rest}>
+      {icon && <Icon name={icon} px={iconOnly ? 2 : 1.5} />}
       {children}
     </button>
   );

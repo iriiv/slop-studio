@@ -74,7 +74,7 @@ export function Window({ title, icon, onClose, onBack, children, footer, tools, 
             <Icon name="arrowLeft" px={1.2} /><span>Back</span>
           </button>
           <span className="win__icon"><Icon name={icon} px={1.5} /></span>
-          <h2 className="win__title">{title}</h2>
+          <h2 className="win__title"><span title={title}>{title}</span></h2>
           {tools && <div className="win__tools">{tools}</div>}
         </header>
         <div className={flush ? 'win__body win__body--flush' : 'win__body'}>

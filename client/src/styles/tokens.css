@@ -44,6 +44,11 @@
   --font-ui: Consolas, 'Cascadia Mono', 'Liberation Mono', monospace;
   --font-doc: var(--font-ui);
 
+  --button-height: 40px;
+  --button-font: 600 16px/1.15 var(--font-ui);
+  --action-width: 184px;
+  --hero-action-height: 48px;
+
   --hud-h: 52px;
   --panel-motion: 185ms cubic-bezier(.2, .75, .25, 1);
   --lift-w: 92px;

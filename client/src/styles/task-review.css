@@ -8,7 +8,7 @@
 }
 .task-decision :is(h3,p) { margin: 0; }
 .task-decision h3 { font-size: 24px; }
-.task-connect { justify-self: start; color: #472689; text-decoration: underline; background: none; border: 0; padding: 0; cursor: pointer; }
+.task-decision > .btn { justify-self: start; }
 .task-auto {
   display: flex;
   align-items: center;
@@ -22,7 +22,7 @@
   padding: 10px 14px;
   cursor: pointer;
 }
-.task-auto:hover { background: var(--putty-0); }
+.task-auto:hover strong { color: var(--carpet-dark); }
 .task-auto small { display: block; font-size: 14px; margin-top: 3px; }
 .task-switch {
   display: flex;
@@ -41,18 +41,23 @@
 .task-logs summary:hover { color: #472689; }
 .task-logs code { white-space: pre-wrap; min-width: 0; }
 
-/* Board and details use the same action slots, even while Studio connects. */
-.win:has(.task-board, .task-decision) .win__foot > .btn:not(.btn--ghost),
-.task-board form .row:has(> [type="submit"]) > .btn {
-  flex: 0 1 var(--action-width);
-  min-height: var(--button-height);
-  padding: 7px 10px;
-  font: var(--button-font);
+.task-create {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 100%;
 }
-.win:has(.task-board, .task-decision) .win__foot > .btn--ghost {
-  color: var(--ink-soft);
-  text-decoration-thickness: 1px;
+.task-create__fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 500px) {
+  .task-create__fields { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
+.task-create__fields > :first-child { grid-column: 1 / -1; }
+.task-create .field { grid-template-columns: minmax(0, 1fr); }
+.task-create :is(input, select) { height: var(--button-height); font-size: 16px; }
+.task-create__details { flex: 1 0 auto; grid-template-rows: auto minmax(120px, 1fr); }
+.task-create__details textarea { height: 100%; resize: none; }
+.task-board:has(.empty) { min-height: 100%; display: flex; flex-direction: column; }
+.task-board .empty { flex: 1; align-content: center; }
 .task-board .task-board__actions > .btn {
   height: auto;
   min-height: var(--button-height);
@@ -77,5 +82,5 @@
 .task-history__row > span:first-child { flex: 1 1 240px; min-width: 0; display: grid; gap: 7px; overflow-wrap: anywhere; }
 .task-history__row strong { font: 700 17px/1.2 var(--font-display); }
 .task-history__row .soft { font-size: 14px; }
-.task-history__row:hover, .task-history__row:focus-visible { background: var(--putty-0); }
-.task-history__row:active { background: var(--putty-1); }
+.task-history__row:is(:hover, :focus-visible) { color: var(--carpet-dark); }
+.task-history__row:is(:hover, :focus-visible) strong { text-decoration: underline; text-underline-offset: 3px; }

@@ -31,12 +31,12 @@
   gap: 12px;
   align-items: center;
   justify-content: space-between;
-  min-height: 44px;
-  padding: 10px 11px;
+  min-height: var(--button-height);
+  padding: 8px 11px;
   background: transparent;
   border: 0;
   color: var(--ink);
-  font: 600 17px/1.16 var(--font-ui);
+  font: var(--button-font);
   text-align: left;
   cursor: pointer;
 }
@@ -45,7 +45,8 @@
   color: #34215e;
   box-shadow: inset 4px 0 var(--carpet);
 }
-.document-index button:enabled:hover { background: #ffe8af; color: #2f213e; }
+.document-index button:enabled:hover { color: var(--carpet-dark); }
+.document-index button:enabled:hover > span:first-child { text-decoration: underline; text-underline-offset: 3px; }
 .document-index button:disabled { cursor: default; }
 .document-index button:focus-visible { outline-offset: -1px; }
 .document-state { flex: none; color: #5b5368; font: 600 14px/1.1 var(--font-ui); max-width: 78px; text-align: right; overflow-wrap: normal; }
@@ -58,7 +59,10 @@
   min-height: 0;
   min-width: 0;
 }
-.document-brief { overflow: auto; padding: var(--doc-pad); }
+.document-brief { display: flex; flex-direction: column; overflow: auto; padding: var(--doc-pad); }
+.document-brief > * { flex: none; min-width: 0; }
+.document-actions { margin-top: auto; padding-top: 18px; }
+.document-actions .btn { flex: 1 1 138px; max-width: min(100%, var(--action-width)); }
 .document-brief header { display: grid; gap: 13px; }
 .document-brief h2, .document-reader h2 { font-size: 26px; }
 .document-brief p { font: 17px/1.43 var(--font-ui); color: var(--ink-soft); }
@@ -124,6 +128,8 @@
   padding: 15px var(--doc-pad);
 }
 .document-reader .grow { min-width: min(100%, 190px); }
+.document-reader header .row { flex: 1 1 280px; }
+.document-reader header .btn { flex: 1; }
 .document-reader header span:not(.px) { color: var(--ink-soft); font-size: 16px; }
 .document-reader__page { flex: 1; overflow: auto; padding: var(--doc-pad); }
 .document-reader__page > pre { white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -138,6 +144,7 @@
   .document-picker {
     display: block;
     width: 100%;
+    min-height: var(--button-height);
     padding: 7px;
     background: white;
     border: 2px solid var(--ink);

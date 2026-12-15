@@ -68,7 +68,7 @@ export function ReviewBoard({ project, items, history, page, open }: BoardProps)
   return <div className="gallery-inner review-board">
     <div className="review-heading">
       <strong>{history ? 'Review history' : 'Waiting for you'}</strong>
-      {!history && <Button size="sm" icon="plus" variant="carpet" onClick={() => open({ submit: true })}>Submit preview</Button>}
+      {!history && <Button icon="plus" variant="carpet" onClick={() => open({ submit: true })}>Submit preview</Button>}
     </div>
     {list.length === 0 ? <div className="review-empty">
       <PixelArt rows={pedestal} px={4} colors={{ o: '#efa243', a: '#ffcc63', w: '#fff1bb', g: '#b86549', p: '#b6a4d7', b: '#514371' }} />
@@ -126,11 +126,13 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
         <button type="button" onClick={() => showTask(item.taskId!)}>Open task</button>}
     </div>
     <div className="review-stage">
-      {failed ? <p role="alert">Cannot display this file. Check the project folder or download it below.</p> :
-        media.kind === 'video' ? <video key={source} src={source} controls playsInline preload="metadata" onError={() => setFailed(true)} /> :
-          <a href={source} target="_blank" rel="noreferrer" title="Open full-size image">
-            <img key={source} src={source} onLoad={() => setViewed(ids => ids.includes(media.id) ? ids : [...ids, media.id])} alt={item.title + ' · ' + media.filename} onError={() => setFailed(true)} />
-          </a>}
+      <div className="gallery-media">
+        {failed ? <p role="alert">Cannot display this file. Check the project folder or download it below.</p> :
+          media.kind === 'video' ? <video key={source} src={source} controls playsInline preload="metadata" onError={() => setFailed(true)} /> :
+            <a href={source} target="_blank" rel="noreferrer" title="Open full-size image">
+              <img key={source} src={source} onLoad={() => setViewed(ids => ids.includes(media.id) ? ids : [...ids, media.id])} alt={item.title + ' · ' + media.filename} onError={() => setFailed(true)} />
+            </a>}
+      </div>
       {item.media.length > 1 && <div className="review-strip">
         {item.media.map((file, i) => <button type="button" key={file.id} onClick={() => choose(i)}
           title={file.filename} aria-label={'Preview ' + (i + 1) + ' · ' + file.filename} aria-pressed={i === index}>
@@ -222,7 +224,7 @@ function LocalPreview({ file, remove, disabled }: { file: File; remove: () => vo
       ? <video muted preload="metadata" src={url + '#t=0.1'} />
       : <img alt="" src={url} />)}
     <span>{file.name} <small>{fmtBytes(file.size)}</small></span>
-    <button type="button" disabled={disabled} aria-label={'Remove ' + file.name} onClick={remove}><Icon name="close" px={1.5} /></button>
+    <Button icon="close" disabled={disabled} aria-label={'Remove ' + file.name} onClick={remove} />
   </div>;
 }
 

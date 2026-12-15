@@ -47,7 +47,7 @@
 .office-tour__card header span { color: var(--sticky); white-space: nowrap; font-size: 16px; }
 .office-tour__card p { padding: 14px 17px; font-size: 17px; line-height: 1.4; }
 .office-tour__card footer { display: flex; justify-content: flex-end; gap: 10px; padding: 0 16px 16px; }
-.office-tour__card .btn { font-size: 16px; min-height: 34px; min-width: 70px; }
+.office-tour__card .btn { min-width: 70px; }
 .office-tour__card .btn--ghost { margin-right: auto; min-width: 0; }
 @media (max-width: 340px), (max-height: 450px) {
   .office-tour__card header { padding: 8px 10px 10px; }
@@ -57,7 +57,6 @@
   .office-tour__card .btn { min-width: 0; padding: 4px 8px; }
 }
 .office-tour__card { width: min(440px, 100% - 24px); background: #d3cede; }
-.office-tour__card .btn { min-height: var(--button-height); }
 .tour-demo {
   margin: 0 16px 16px;
   background: #edeaf2;

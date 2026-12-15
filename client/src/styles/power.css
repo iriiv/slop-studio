@@ -7,7 +7,9 @@
   color: #fff7eb;
   font: 500 16px/1.25 var(--font-ui);
 }
+.win__body:has(.power) { container-type: inline-size; }
 .power:not(.power--map) {
+  grid-template-columns: minmax(245px, 1fr) minmax(220px, 1fr) var(--action-width);
   background: #292441;
   padding: 14px 16px;
   box-shadow: 0 0 0 2px #15112b;
@@ -59,7 +61,9 @@
 }
 .power .power-title svg, .power-title strong, .power-summary strong { color: var(--charge); }
 .power .power-title strong { margin-left: auto; }
-.power button.power-title:hover { color: var(--charge); }
+.power button.power-title:enabled:hover,
+.power .power-close:enabled:hover,
+.power .power-default:enabled:hover { color: var(--charge); }
 .power-slider { position: relative; display: block; height: 32px; }
 .power--map .power-slider { height: 25px; }
 .power-rail {
@@ -166,7 +170,7 @@
 .power-summary .power-close { margin-left: auto; padding: 4px; display: flex; }
 .power .power-apply { background: var(--charge); color: #20182e; font-weight: 700; }
 .power :focus-visible { outline-color: var(--charge); }
-.power button:enabled:hover { filter: brightness(1.2); }
+.power .power-apply:enabled:hover { filter: brightness(1.1); }
 .power-options { justify-content: space-between; }
 .power-options label { gap: 5px; cursor: pointer; }
 .power-options input { accent-color: var(--charge); width: 16px; height: 16px; margin: 0; }
@@ -213,9 +217,13 @@
 }
 .power-models__row > span:last-child { color: #dcd5f8; }
 .power .power-apply { padding: 9px 12px; box-shadow: inset 0 -3px #28183635, 0 2px #1d1631; flex: 1; }
-.power .power-default { color: #d3c4ff; font-size: 15px; }
+.power--map .power-apply { background: transparent; box-shadow: none; color: var(--charge); }
+.power--map .power-apply:enabled:hover { color: var(--sticky); filter: none; }
+.power .power-default { color: #d3c4ff; }
+.power .power-actions button { min-height: var(--button-height); font: var(--button-font); }
+.power .power-default:enabled:hover { text-decoration: underline; text-underline-offset: 3px; }
 .power button:disabled { opacity: .65; cursor: default; }
-@media (max-width: 820px) {
+@container (max-width: 760px) {
   .power-models { margin-top: 12px; }
   .power:not(.power--map) { display: block; padding: 12px; }
   .power:not(.power--map) .power-info {
@@ -224,6 +232,8 @@
   }
   .power:not(.power--map) .power-roles { width: 100%; margin: 0; }
   .power:not(.power--map) .power-actions { display: flex; flex: 1 1 100%; }
+}
+@media (max-width: 820px) {
   .power .power-title { font-size: 14px; gap: 4px; }
   .power--map .power-control { padding-inline: 8px; }
   .power--map .power-thumb span { width: 33px; height: 42px; }

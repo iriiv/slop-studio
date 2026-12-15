@@ -5,6 +5,16 @@
 }
 .team-run .soft { font-size: 16px; }
 .team-run .row { gap: 6px 10px; }
+.team-run form .row > .btn { flex: 0 1 var(--action-width); }
+.team-run form .row > .soft { flex: 1 1 200px; }
+.team-run:not(:has(section)), .team-run:not(:has(section)) form {
+  display: flex;
+  flex-direction: column;
+}
+.team-run:not(:has(section)) { min-height: 100%; }
+.team-run:not(:has(section)) form { flex: 1 0 auto; }
+.team-run:not(:has(section)) .field { flex: 1 0 auto; grid-template-rows: auto minmax(120px, 1fr); }
+.team-run:not(:has(section)) textarea { height: 100%; resize: none; }
 .team-run .assignment {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

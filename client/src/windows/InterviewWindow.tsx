@@ -5,6 +5,7 @@ import { engineNames, type Project, type InterviewRound } from '@shared/types';
 import { P, api } from '../lib/api';
 import { act, interviewOf, useApp } from '../lib/store';
 import { Button } from '../ui/kit';
+import { Icon } from '../ui/PixelArt';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { ReferencesDrawer } from './References';
 import { remainingQuestions } from '@shared/interview';
@@ -96,7 +97,16 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   useBeforeShortcut(active ? action => { void proceed(action); } : null);
   return <Window title="Reception" icon="bell" size="chat"
     onBack={() => void proceed(back)} onClose={() => void proceed(onClose)}
-    footer={active ? null : done ? <>
+    footer={active ? (
+      <nav className="question-actions" aria-label="Interview navigation">
+        <Button disabled={!index || busy} onClick={() => proceed(() => move(index - 1))}>Previous</Button>
+        <span className="spacer" />
+        {!last && <Button variant="ghost" disabled={busy} onClick={() => proceed(finish)}>Finish early</Button>}
+        <Button variant="carpet" disabled={busy} onClick={() => proceed(next)}>
+          {busy ? 'Saving…' : last ? 'Save plan' : value?.option || value?.text.trim() || value?.delegated ? 'Next' : 'Skip'}
+        </Button>
+      </nav>
+    ) : done ? <>
       <Button size="sm" icon="folder" onClick={() => go('export')}>Export ZIP</Button>
       <span className="spacer" />
       <Button size="sm" variant="carpet" icon="play" onClick={() => go('build')}>Build with Codex</Button>
@@ -120,10 +130,9 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         <fieldset key={q.id} disabled={busy}>
           <QuestionFields question={q} value={value} toolbar={
             <div className="interview-extras" role="group" aria-label="Answer tools">
-              <Button className="attach-ref" disabled={busy} title="Attach references" aria-label={'Attach references, ' + attached + ' attached'} onClick={() => setReferences(true)}>
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                  <path d="M20 11 11 20a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9"/>
-                </svg>{attached || null}
+              <Button variant="ghost" className="attach-ref" disabled={busy} title="Attach references" aria-label={'Attach references, ' + attached + ' attached'} onClick={() => setReferences(true)}>
+                <Icon name="paperclip" px={1.5} />
+                {attached > 0 && <span>{attached}</span>}
               </Button>
               <span className="spacer" />
               {(value.option || value.text.trim() || value.delegated) && <Button variant="ghost" disabled={busy}
@@ -133,14 +142,6 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
             </div>
           } onChange={updateAnswer} />
         </fieldset>
-        <nav className="question-actions" aria-label="Interview navigation">
-          <Button size="sm" disabled={!index || busy} onClick={() => proceed(() => move(index - 1))}>Previous</Button>
-          <span className="spacer" />
-          {!last && <Button size="sm" variant="ghost" disabled={busy} onClick={() => proceed(finish)}>Finish early</Button>}
-          <Button size="sm" variant="carpet" disabled={busy} onClick={() => proceed(next)}>
-            {busy ? 'Saving…' : last ? 'Save plan' : value?.option || value?.text.trim() || value?.delegated ? 'Next' : 'Skip'}
-          </Button>
-        </nav>
         {references && <ReferencesDrawer project={project} onClose={() => setReferences(false)} />}
       </>}
       {done && <>

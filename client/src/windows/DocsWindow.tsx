@@ -359,19 +359,6 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
                   {current.status !== 'empty' && currentRecord?.interviewHash && (
                     <div className="plan-preview"><MarkdownView text={content} /></div>
                   )}
-                  <div className="row">
-                    {current.status !== 'empty' && (
-                      <Button size="sm" variant={locked ? 'default' : 'teal'} onClick={() => void approve()} disabled={busy || Boolean(running)}>
-                        {locked ? 'Reopen' : current.required && next ? 'Approve & continue' : 'Approve'}
-                      </Button>
-                    )}
-                    {!locked && <Button size="sm" onClick={() => { setDraft(content); setEditing(true); }}
-                      disabled={busy || Boolean(running)}>{current.status === 'empty' ? 'Write manually' : 'Edit'}</Button>}
-                    {current.status !== 'empty' && !currentRecord?.interviewHash &&
-                      <Button size="sm" onClick={() => read(current.path)}>Read document</Button>}
-                    {current.reviewPath && <Button size="sm" onClick={() => read(current.reviewPath!)}>Read review</Button>}
-                    {locked && next && <Button size="sm" variant="carpet" onClick={() => setParams({ file: next.path }, { replace: true })}>Review {next.title}</Button>}
-                  </div>
                 </header>
                 {state.interviews[project.id]?.status === 'done' && (ownerRole || running || (!locked && current.status !== 'empty')) && (
                   <details className="document-owner" open={Boolean(running)}>
@@ -392,8 +379,21 @@ export function DocsWindow({ project, onClose, library = false }: DocsWindowProp
                   </details>
                 )}
                 <details className="plan-guide"><summary>Writing tips and references</summary>
-                <DocumentGuide doc={current} template={template || (current.status === 'empty' ? content : '')} base={base} />
+                  <DocumentGuide doc={current} template={template || (current.status === 'empty' ? content : '')} base={base} />
                 </details>
+                <div className="row document-actions">
+                  {current.status !== 'empty' && (
+                    <Button size="sm" variant={locked ? 'default' : 'teal'} onClick={() => void approve()} disabled={busy || Boolean(running)}>
+                      {locked ? 'Reopen' : current.required && next ? 'Approve & continue' : 'Approve'}
+                    </Button>
+                  )}
+                  {!locked && <Button size="sm" onClick={() => { setDraft(content); setEditing(true); }}
+                    disabled={busy || Boolean(running)}>{current.status === 'empty' ? 'Write manually' : 'Edit'}</Button>}
+                  {current.status !== 'empty' && !currentRecord?.interviewHash &&
+                    <Button size="sm" onClick={() => read(current.path)}>Read document</Button>}
+                  {current.reviewPath && <Button size="sm" onClick={() => read(current.reviewPath!)}>Read review</Button>}
+                  {locked && next && <Button size="sm" variant="carpet" onClick={() => setParams({ file: next.path }, { replace: true })}>Review {next.title}</Button>}
+                </div>
               </article>
             )}
         </div>

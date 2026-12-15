@@ -1,7 +1,7 @@
 import { reviewNote } from '@shared/reviewNote';
 import { nextStudioStep } from '../lib/nextStudioStep';
 import { confirmStudio } from '../lib/studioRun';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { taskRoute } from '@shared/models';
 import { roleById } from '@shared/roles';
@@ -156,7 +156,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
             {doneCount} of {tasks.length} complete
             {working ? ` · ${working} working` : ''}
           </span>
-          <Button variant="ghost" onClick={() => setHistory(true)} disabled={creating}>History</Button>
+          <Button variant="ghost" onClick={() => setHistory(true)}>History</Button>
           <span className="spacer" />
           {target ? <Button variant="teal" icon="play" disabled={launching} onClick={() => void launch(target)}
             title={target.title}>{launching ? 'Checking Studio…' : 'Run in Studio'}</Button> : step && !step.advance && <Button variant="carpet" icon="play" onClick={() => navigate('/p/' + project.id + '/' + step.path)}>{step.label}</Button>}
@@ -174,20 +174,18 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
           <Button variant={hideCancelled ? 'carpet' : 'default'} onClick={() => setHideCancelled(!hideCancelled)} aria-pressed={hideCancelled}>
             Hide canceled
           </Button>
-          <Button icon="team" onClick={() => navigate('?run=team')} disabled={creating}>Run team</Button>
-          <Button variant="carpet" icon="plus" onClick={() => setCreating(true)} disabled={creating}>
+          <Button icon="team" onClick={() => navigate('?run=team')}>Run team</Button>
+          <Button variant="carpet" icon="plus" onClick={() => setCreating(true)}>
             New task
           </Button>
         </div>
 
-        {!creating && <AutoApprove project={project} />}
-        {project.engine === 'roblox' && !creating && <p className="soft">
+        <AutoApprove project={project} />
+        {project.engine === 'roblox' && <p className="soft">
           {target ? <>Next up · <strong>{target.title}</strong><br />Open a copy of your place in Roblox Studio in Edit mode, then click Run in Studio below.</> :
             'Open Studio → Run development → Approve screenshots → Run QA → Approve playtest → Release'}
         </p>}
-        {creating && <NewTaskForm project={project} onDone={() => setCreating(false)} />}
-
-        {tasks.length === 0 ? !creating && (
+        {tasks.length === 0 ? (
           <div className="empty px px--paper">
             <Icon name="checklist" px={3} />
             <h3>No tasks yet</h3>
@@ -225,6 +223,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
         )}
       </div>
 
+      {creating && <NewTaskForm project={project} onDone={() => setCreating(false)} />}
       {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} onHistory={() => { closeTask(); setHistory(true); }} />}
     </Window>
   );
@@ -418,7 +417,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
             : live ? <>
               <p>{reviewing ? 'The game has not been run yet. ' : ''}Open a copy of your game in Roblox Studio in Edit mode. Choose <strong>Run in Studio</strong> and confirm the place. This uses Codex tokens.</p>
               {!(project.assistant !== 'local' && state.settings.codexEnabled) && <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>}
-              <button type="button" className="task-connect" onClick={() => navigate('/p/' + project.id + '/server')}>Check Studio connection</button>
+              <Button variant="ghost" onClick={() => navigate('/p/' + project.id + '/server')}>Check Studio connection</Button>
             </> : reviewing ? <p>{task.docPath ? 'Read the draft or accept it now.' : 'Accept this result or come back later.'}</p>
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
         </section>
@@ -528,6 +527,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
 }
 
 function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void }) {
+  const formId = useId();
   const state = useApp((s) => s.state)!;
   const team = employeesOf(state, project.id);
   const [title, setTitle] = useState('');
@@ -563,92 +563,92 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
   };
 
   return (
-    <form
-      className="stack px px--paper"
-      style={{ padding: 14 }}
-      onSubmit={(event) => {
-        event.preventDefault();
-        void create();
-      }}
-    >
-      <p className="soft">{project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : 'Create a task first. Choose a free demo or a Codex draft when you run it.'}</p>
-      <div className="row" style={{ alignItems: 'end' }}>
-        <label className="field grow">
-          <span className="field__label">Task title</span>
+    <Window title="New task" icon="plus" size="narrow" onClose={onDone} footer={<>
+      <Button onClick={onDone} disabled={busy}>Cancel</Button>
+      <span className="spacer" />
+      <Button variant="teal" icon="plus" type="submit" form={formId} disabled={busy || !title.trim() || details.length > 5000}>
+        {busy ? 'Creating…' : 'Create task'}
+      </Button>
+    </>}>
+      <form
+        id={formId}
+        className="task-create"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void create();
+        }}
+      >
+        <p className="soft">{project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : 'Create a task first. Choose a free demo or a Codex draft when you run it.'}</p>
+        <div className="task-create__fields">
+          <label className="field">
+            <span className="field__label">Task title</span>
+            <span className="px px--sunken">
+              <input className="input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Build a pause menu" maxLength={120} autoFocus />
+            </span>
+          </label>
+          <label className="field">
+            <span className="field__label">Type</span>
+            <span className="px px--sunken">
+              <select className="input" value={kind} onChange={(event) => {
+                const next = event.target.value as TaskKind;
+                if (next === 'art' && !wantsImages && !images.length) setGallery(true);
+                setKind(next);
+              }}>
+                {KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {TASK_KIND_LABEL[k]}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
+          <label className="field">
+            <span className="field__label">Assignee</span>
+            <span className="px px--sunken">
+              <select className="input" value={assigneeId} onChange={(event) => {
+                const next = event.target.value;
+                if (isArtist(next) && !wantsImages && !images.length) setGallery(true);
+                setAssigneeId(next);
+              }}>
+                <option value="">Assign later</option>
+                {team.map((employee) => (
+                  <option key={employee.id} value={employee.id}>
+                    {employee.name} · {roleById(employee.roleId)?.title}
+                  </option>
+                ))}
+              </select>
+            </span>
+          </label>
+        </div>
+        <label className="field task-create__details">
+          <span className="field__label">Details</span>
           <span className="px px--sunken">
-            <input className="input" value={title} onChange={(event) => setTitle(event.target.value)} placeholder="Build a pause menu" maxLength={120} autoFocus />
+            <textarea
+              className="input"
+              rows={3}
+              maxLength={5000}
+              value={description}
+              onChange={(event) => setDescription(event.target.value)}
+              placeholder="Describe the result you want and link to any related documents."
+            />
           </span>
         </label>
-        <label className="field">
-          <span className="field__label">Type</span>
-          <span className="px px--sunken">
-            <select className="input" value={kind} onChange={(event) => {
-              const next = event.target.value as TaskKind;
-              if (next === 'art' && !wantsImages && !images.length) setGallery(true);
-              setKind(next);
-            }}>
-              {KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {TASK_KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
-        <label className="field">
-          <span className="field__label">Assignee</span>
-          <span className="px px--sunken">
-            <select className="input" value={assigneeId} onChange={(event) => {
-              const next = event.target.value;
-              if (isArtist(next) && !wantsImages && !images.length) setGallery(true);
-              setAssigneeId(next);
-            }}>
-              <option value="">Assign later</option>
-              {team.map((employee) => (
-                <option key={employee.id} value={employee.id}>
-                  {employee.name} · {roleById(employee.roleId)?.title}
-                </option>
-              ))}
-            </select>
-          </span>
-        </label>
-      </div>
-      <label className="field">
-        <span className="field__label">Details</span>
-        <span className="px px--sunken">
-          <textarea
-            className="input"
-            rows={3}
-            maxLength={5000}
-            value={description}
-            onChange={(event) => setDescription(event.target.value)}
-            placeholder="Describe the result you want and link to any related documents."
-          />
-        </span>
-      </label>
-      {(project.assistant !== 'local' && state.settings.codexEnabled) && assigneeId && <p className="run-preview row">Codex model <ModelBadge route={route} />{route.model || 'Codex default'}</p>}
-      {(wantsImages || images.length > 0) && (
-        <section className="task-references">
-          <div className="row">
-            <strong>Image references · {images.length}</strong>
-            <Button icon="image" onClick={() => setGallery(true)}>
-              {images.length ? 'Attach another' : 'Attach images'}
-            </Button>
-          </div>
-          {images.length > 0 && <TaskImages project={project} images={images}
-            onRemove={(id) => setSelected((ids) => ids.filter((existing) => existing !== id))} />}
-        </section>
-      )}
-      {gallery && <ReferencesDrawer project={project} onClose={() => setGallery(false)} onPick={attach} action="Attach" />}
-      {details.length > 5000 && <p role="alert">Shorten the details or remove images. The text and paths exceed 5,000 characters.</p>}
-      <div className="row">
-        <Button variant="teal" icon="plus" type="submit" disabled={busy || !title.trim() || details.length > 5000}>
-          {busy ? 'Creating…' : 'Create task'}
-        </Button>
-        <Button onClick={onDone}>
-          Cancel
-        </Button>
-      </div>
-    </form>
+        {(project.assistant !== 'local' && state.settings.codexEnabled) && assigneeId && <p className="run-preview row">Codex model <ModelBadge route={route} />{route.model || 'Codex default'}</p>}
+        {(wantsImages || images.length > 0) && (
+          <section className="task-references">
+            <div className="row">
+              <strong>Image references · {images.length}</strong>
+              <Button icon="image" onClick={() => setGallery(true)}>
+                {images.length ? 'Attach another' : 'Attach images'}
+              </Button>
+            </div>
+            {images.length > 0 && <TaskImages project={project} images={images}
+              onRemove={(id) => setSelected((ids) => ids.filter((existing) => existing !== id))} />}
+          </section>
+        )}
+        {gallery && <ReferencesDrawer project={project} onClose={() => setGallery(false)} onPick={attach} action="Attach" />}
+        {details.length > 5000 && <p role="alert">Shorten the details or remove images. The text and paths exceed 5,000 characters.</p>}
+      </form>
+    </Window>
   );
 }

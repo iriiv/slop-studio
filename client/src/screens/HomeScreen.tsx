@@ -9,7 +9,7 @@ import { api, P, downloadProject, referenceFileUrl } from '../lib/api';
 import { fmtWhen, relWhen } from '../lib/format';
 import { Icon, PixelArt } from '../ui/PixelArt';
 import { RolePortrait } from '../ui/AgentPower';
-import { Portrait } from '../ui/kit';
+import { Button, Portrait } from '../ui/kit';
 import { ProfileEditor } from '../windows/TeamWindow';
 import { HeroBanner } from './Buildings';
 import './hub.css';
@@ -124,22 +124,20 @@ function ProjectRow({ project }: { project: Project }) {
       <time dateTime={project.updatedAt} title={fmtWhen(project.updatedAt)}>{relWhen(project.updatedAt)}</time>
       <b>Open office <Icon name="arrowRight" px={1.5} /></b>
     </Link>
-    <button type="button" className="hub-download" disabled={busy || removing} aria-busy={busy}
+    <button type="button" className="btn btn--icon hub-download" disabled={busy || removing} aria-busy={busy}
       onClick={download} aria-label={'Download ' + project.name + ' as ZIP'}
       title="Download plans, agent profiles, references, project assets and all gallery versions">
       <PixelArt rows={downloadIcon} px={2} />
     </button>
-    <button type="button" className="hub-trash" title="Remove project" aria-label={'Remove ' + project.name + ' from Studio'}
-      aria-haspopup="dialog" disabled={busy || removing} onClick={() => confirm.current?.showModal()}>
-      <Icon name="trash" />
-    </button>
+    <Button icon="trash" className="hub-trash" title="Remove project" aria-label={'Remove ' + project.name + ' from Studio'}
+      aria-haspopup="dialog" disabled={busy || removing} onClick={() => confirm.current?.showModal()} />
     <dialog className="hub-remove" ref={confirm} aria-labelledby={'remove-' + project.id}>
       <h2 id={'remove-' + project.id}>Remove “{project.name}”?</h2>
       <p>This permanently removes the project, team, tasks and review history from Studio. The project folder and files stay on your computer.</p>
       <code>{project.folder}</code>
       <div>
-        <button type="button" onClick={() => confirm.current?.close()}>Cancel</button>
-        <button type="button" onClick={remove} disabled={removing}>Remove project</button>
+        <Button variant="ghost" onClick={() => confirm.current?.close()}>Cancel</Button>
+        <Button variant="red" onClick={remove} disabled={removing}>Remove project</Button>
       </div>
     </dialog>
   </div>;
@@ -182,9 +180,9 @@ function Directory({ project, edit }: { project?: Project; edit: (role: RoleDef)
         <div><strong>{role.title}</strong><p>{role.tagline}</p>
           {!!members.length && <small>{members.map(m => m.name).join(', ')}</small>}
         </div>
-        {project && <button type="button" onClick={() => edit(role)} aria-label={'Edit ' + role.title + ' profile'}>
-          <Icon name="pencil" /> Edit profile
-        </button>}
+        {project && <Button variant="ghost" icon="pencil" onClick={() => edit(role)} aria-label={'Edit ' + role.title + ' profile'}>
+          Edit profile
+        </Button>}
       </div>)}
     </details>)}
   </>;

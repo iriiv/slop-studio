@@ -1,0 +1,61 @@
+/* Keep the map visible through the floating controls and the menu icons. */
+.hud .studio-drawer header button {
+  width: var(--button-height);
+  height: var(--button-height);
+  padding: 0;
+}
+
+.hud .studio-drawer header button:is(:hover, :focus-visible) {
+  background: transparent;
+  color: var(--sticky);
+}
+
+.hud .studio-drawer section button {
+  position: relative;
+  min-height: var(--button-height);
+  height: auto;
+  font: var(--button-font);
+  text-align: left;
+  white-space: normal;
+}
+
+.hud .studio-drawer section button:is([aria-current], :hover, :focus-visible) {
+  color: var(--carpet-dark);
+  background: transparent;
+  box-shadow: none;
+}
+
+.hud .studio-drawer section button[aria-current]::before {
+  content: '';
+  position: absolute;
+  inset: 9px auto 9px 0;
+  width: 4px;
+  background: var(--carpet);
+}
+
+.hud .studio-drawer section button:is(:hover, :focus-visible),
+.map-zoom .map-reset:is(:hover, :focus-visible) {
+  text-decoration: underline 2px;
+  text-underline-offset: 4px;
+}
+
+.office .emp__actions { grid-auto-rows: minmax(var(--button-height), auto); }
+.office .map-chat { height: var(--hero-action-height); font: var(--button-font); }
+.office .map-zoom button { height: var(--button-height); }
+.office .map-zoom .map-reset { font: var(--button-font); }
+
+@media (min-width: 841px) and (min-height: 521px) {
+  .office .map-zoom button:not(.map-reset) { min-width: var(--button-height); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .hud .studio-drawer header button:hover svg { translate: 0 -2px; }
+  .hud .studio-drawer button:active svg { translate: 0 1px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud .hud__home:hover, .hud .hud__menu:active, .hud .project-todo button:hover,
+  .office .map-chat:is(:hover, :active), .office .map-chat:hover svg:last-child {
+    transform: none;
+  }
+}

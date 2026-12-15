@@ -60,7 +60,7 @@ function Example({ index }: { index: number }) {
   if (index === 2) demo = <>What happens at the edge?<div className="row">
     {['Wrap around', 'End the run', 'Undecided'].map(option => <Button key={option} variant={answer === option ? 'teal' : 'default'} aria-pressed={answer === option} onClick={() => setAnswer(option)}>{option}</Button>)}
   </div></>;
-  if (index === 3) demo = <div className="row">{cube}<Button onClick={() => setAnswer(answer ? '' : 'added')}>{answer ? 'Remove sample' : 'Add reference'}</Button>{answer ? '✓ 1 attached' : ''}</div>;
+  if (index === 3) demo = <div className="row">{cube}<Button variant="ghost" icon="paperclip" onClick={() => setAnswer(answer ? '' : 'added')}>{answer ? 'Remove sample' : 'Add reference'}</Button>{answer ? '✓ 1 attached' : ''}</div>;
   if (index === 4) demo = <div className="row"><Icon name="folder" /> Game plan · Mechanics · Art direction</div>;
   if (index === 10) demo = <div className="tour-staff">
     {(['working','review'] as const).map((kind,i) => <button key={kind} type="button" className="employee-signal" data-signal={kind}

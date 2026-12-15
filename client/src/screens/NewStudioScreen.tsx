@@ -120,7 +120,7 @@ export default function NewStudioScreen() {
             </div>
           </details>
           <div>
-            <Button variant="carpet" icon="plus" type="submit" disabled={busy || !target.trim()} className="btn--lg">
+            <Button variant="carpet" icon="plus" type="submit" disabled={busy || !target.trim()}>
               {busy ? 'Creating…' : 'Create project'}
             </Button>
           </div>

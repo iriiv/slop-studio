@@ -120,11 +120,11 @@ export function ReferencesDrawer({ project, onClose, onPick, action = 'Use image
       onDrop={e => { e.preventDefault(); setDrag(false); if (browsing) upload([...e.dataTransfer.files]); }}>
       <div className="gallery-frame">
         <header>
-          {nested ? <button type="button" aria-label="Back to gallery" onClick={back}><Icon name="arrowLeft" /></button> : <Icon name="image" />}
+          {nested ? <Button icon="arrowLeft" aria-label="Back to gallery" title="Back to gallery" onClick={back} /> : <Icon name="image" />}
           <h2>{title}</h2>
-          <button type="button" aria-label="Close gallery" onClick={onClose}><Icon name="close" /></button>
+          <Button icon="close" aria-label="Close gallery" title="Close gallery" onClick={onClose} />
         </header>
-        {initialTab && !nested && <div className="gallery-tabs" role="group" aria-label="Gallery view">
+        {initialTab && !nested && <div className="tabs gallery-tabs" role="group" aria-label="Gallery view">
           <button type="button" aria-pressed={tab === 'review'} onClick={() => setTab('review')}>To review <b>{pending}</b></button>
           <button type="button" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>History <b>{items.length - pending}</b></button>
           <button type="button" aria-pressed={browsing} onClick={() => setTab('references')}>References <b>{refs.length}</b></button>
@@ -136,7 +136,9 @@ export function ReferencesDrawer({ project, onClose, onPick, action = 'Use image
             <>
               {selected.kind === 'image' && (
                 <div className="gallery-view">
-                  <img src={src(selected)} alt={selected.caption || refName(selected)} />
+                  <div className="gallery-media">
+                    <img src={src(selected)} alt={selected.caption || refName(selected)} />
+                  </div>
                   {images.length > 1 && <div className="row">
                     <Button size="sm" icon="arrowLeft" onClick={() => move(-1)} aria-label="Previous image" />
                     {index + 1} / {images.length}
@@ -164,20 +166,24 @@ export function ReferencesDrawer({ project, onClose, onPick, action = 'Use image
             <>
               <input ref={input} hidden type="file" multiple accept=".png,.jpg,.jpeg,.gif,.webp,.bmp,.avif,.txt,.md,.json,.csv,.pdf,.zip,.rar,.7z"
                 onChange={e => { upload([...(e.target.files ?? [])]); e.target.value = ''; }} />
-              <button type="button" className={'dropzone' + (drag ? ' is-drag' : '')} disabled={busy} onClick={() => input.current?.click()}>
-                <Icon name="upload" /><span><b>{busy ? 'Saving…' : 'Add references'}</b><br />Browse, drop files or paste images · 25 MB each</span>
+              <button type="button" className={'dropzone' + (!refs.length ? ' gallery-empty' : '') + (drag ? ' is-drag' : '')}
+                disabled={busy} onClick={() => input.current?.click()}>
+                <Icon name="upload" px={refs.length ? 2 : 5} />
+                <span><b>{busy ? 'Saving…' : 'Add references'}</b><br />Browse, drop files or paste images · 25 MB each</span>
+                {!refs.length && <span>Add sketches, screenshots or examples of the style you want.</span>}
               </button>
-              <h3>Images · {images.length}</h3>
-              {!images.length && <p className="soft">Add sketches, screenshots or examples of the style you want.</p>}
-              <div className="gallery-grid">
-                {images.map(r => <div key={r.id}>
-                  <button type="button" onClick={() => select(r.id)} title={r.caption || refName(r)}>
-                    <img src={src(r)} alt={refName(r)} loading="lazy" />
-                    <span>{r.caption || refName(r)}</span>
-                  </button>
-                  {onPick && <Button size="sm" variant="carpet" onClick={() => pick(r)}>{action}</Button>}
-                </div>)}
-              </div>
+              {images.length > 0 && <>
+                <h3>Images · {images.length}</h3>
+                <div className="gallery-grid">
+                  {images.map(r => <div key={r.id}>
+                    <button type="button" onClick={() => select(r.id)} title={r.caption || refName(r)}>
+                      <img src={src(r)} alt={refName(r)} loading="lazy" />
+                      <span>{r.caption || refName(r)}</span>
+                    </button>
+                    {onPick && <Button size="sm" variant="carpet" onClick={() => pick(r)}>{action}</Button>}
+                  </div>)}
+                </div>
+              </>}
               {files.length > 0 && <><h3>Other files · {files.length}</h3>
                 {files.map(r => <button className="gallery-file" key={r.id} type="button" onClick={() => select(r.id)}>
                   <Icon name="doc" px={1.5} />{refName(r)}<small>{fmtBytes(r.size)}</small>
