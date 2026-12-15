@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { currentPlanStage, planItems, type GamePlan, type PlanChange } from '@shared/gamePlan';
 import { ROADMAP } from '@shared/stages';
+import { gameIdea } from '@shared/idea';
 import type { Project } from '@shared/types';
 import { api, P } from '../lib/api';
 import { act, useApp } from '../lib/store';
@@ -33,7 +34,7 @@ export function GamePlanWindow({ project, onClose }: { project: Project; onClose
   const current = currentPlanStage(project);
   const [params, setParams] = useSearchParams();
   const stage = ROADMAP.find(s => s.id === params.get('stage'))?.id ?? current;
-  const idea = useApp(s => s.state?.interviews[project.id]?.answers.find(a => a.questionId === 'core-0')?.text.trim()) || project.globalPrompt;
+  const idea = useApp(s => gameIdea(project, s.state?.interviews[project.id]));
   const [draft, setDraft] = useState('');
   const [adding, setAdding] = useState(false);
   const items = planItems(project, stage);

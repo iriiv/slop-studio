@@ -13,7 +13,7 @@
 }
 .followup-toggle input { margin: 0; width: 16px; height: 16px; accent-color: var(--carpet); }
 .followup-toggle:has(input:checked) { color: var(--carpet-dark); }
-.assistant-step { display: flex; justify-content: space-between; align-items: baseline; font-weight: 700; font-size: 16px; }
+.assistant-step { display: flex; justify-content: space-between; flex-wrap: wrap; align-items: baseline; font-weight: 700; font-size: 16px; }
 .assistant-step small { font: 400 15px var(--font-ui); color: var(--ink-soft); }
 .assistant-step span:last-child { color: var(--carpet-dark); white-space: nowrap; padding-inline-start: 8px; }
 .question-pixels { display: flex; gap: 2px; }
@@ -69,6 +69,31 @@
 }
 .assistant-desk summary { cursor: pointer; color: var(--carpet-dark); font-weight: 700; margin-bottom: 10px; }
 .assistant-desk > a { color: var(--carpet-dark); }
+.brief-heading, .brief-more { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.brief-heading { justify-content: space-between; }
+.brief-heading small { font-weight: 700; color: var(--carpet-dark); }
+.brief-more small { flex: 1 1 180px; color: var(--ink-soft); }
+.brief-sheet {
+  border: 2px solid var(--ink); background: var(--paper); box-shadow: 3px 3px var(--putty-4);
+  padding: 14px 16px; font-size: 15px; line-height: 1.4;
+}
+.brief-sheet h3 { margin: 0 0 8px; font: 700 20px/1.2 var(--font-display); }
+.brief-sheet dl, .brief-sheet dd { margin: 0; }
+.brief-sheet dl > div {
+  display: grid; grid-template-columns: minmax(98px, 28%) 1fr; gap: 10px;
+  padding: 7px 0; border-top: 1px solid var(--putty-2);
+}
+.brief-sheet dt { color: var(--carpet-dark); font-weight: 700; }
+.brief-sheet dd { white-space: pre-wrap; max-height: 9em; overflow-y: auto; }
+.brief-sheet button {
+  background: none; color: var(--carpet-dark); font: inherit; font-weight: bold; cursor: pointer;
+  border: none; text-decoration: underline; padding: 2px 6px;
+}
+.brief-sheet button:hover { color: white; background: var(--carpet); }
+@media (max-width: 430px) {
+  .brief-sheet { padding: 12px; }
+  .brief-sheet dl > div { grid-template-columns: 1fr; gap: 2px; }
+}
 .project-todo button { transition: color 200ms ease; }
 @media (prefers-reduced-motion: no-preference) {
   .project-todo button.done svg { animation: plan-check 260ms ease-out; }

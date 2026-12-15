@@ -1,6 +1,7 @@
 import { useContext, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { nextStage, STAGES, stageIndex } from '@shared/stages';
+import { gameIdea } from '@shared/idea';
 import type { DocLanguage, Project } from '@shared/types';
 import { P, api } from '../lib/api';
 import { act, interviewOf, refreshAdvice, useApp } from '../lib/store';
@@ -14,11 +15,12 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
   const navigate = useNavigate();
   const interview = state ? interviewOf(state, project.id) : null;
   const [name, setName] = useState(project.name);
-  const [prompt, setPrompt] = useState(project.globalPrompt);
+  const savedIdea = gameIdea(project, interview);
+  const [prompt, setPrompt] = useState(savedIdea);
   const [language, setLanguage] = useState<DocLanguage>(project.docLanguage);
   const [confirmRemove, setConfirmRemove] = useState(false);
 
-  const dirty = name.trim() !== project.name || prompt !== project.globalPrompt || language !== project.docLanguage;
+  const dirty = name.trim() !== project.name || prompt !== savedIdea || language !== project.docLanguage;
   const back = useContext(WindowBack) ?? onClose;
   const leave = (proceed: () => void) => {
     if (!dirty || window.confirm('Discard unsaved changes to your game idea?')) proceed();

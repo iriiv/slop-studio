@@ -115,10 +115,10 @@ const S = {
     answers: z.array(
       z.object({
         questionId: z.string().min(1),
-        text: z.string().max(5000).optional(),
+        text: z.string().max(20000).optional(),
         option: z.string().max(500).optional(),
         delegated: z.boolean().optional(),
-      }),
+      }).refine(a => a.questionId === 'core-0' || (a.text?.length ?? 0) <= 5000, 'Answers must fit in 5,000 characters.'),
     ),
   }),
   hire: z.object({ roleId: z.string().min(1) }),
@@ -311,7 +311,6 @@ export function createApp(selectFolder = pickProjectsFolder) {
     if (changes.assistant === 'local') cancelSessions(project);
     if (changes.assistant === 'codex') setupSessions(project);
     if (changes.assistant === 'local') tasks.cancelQueuedCodex(project.id);
-    if (changes.globalPrompt !== undefined || changes.name !== undefined) await writeInterviewFile(project);
     res.json(project);
   });
 

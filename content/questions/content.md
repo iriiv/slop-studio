@@ -1,7 +1,7 @@
 # Progression and content
 
 What changes as the player gets better?
-hint: For example, the snake speeds up after every five berries.
+hint: Name the first change players will notice and what triggers it.
 options: Higher difficulty | New areas | New abilities | Higher score | Nothing
 
 How much content should the first release include?

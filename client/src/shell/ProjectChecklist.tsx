@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import { roadmapIndex } from '@shared/stages';
+import { missingEssentials } from '@shared/interview';
+import { gameIdea } from '@shared/idea';
 import type { Project } from '@shared/types';
 import { useApp } from '../lib/store';
 import { Icon } from '../ui/PixelArt';
@@ -14,17 +16,19 @@ export function ProjectChecklist({ project, go }: { project: Project; go: (path:
   }, [compact]);
   const state = useApp(s => s.state)!;
   const iv = state.interviews[project.id];
-  const done = iv?.status === 'done';
+  const idea = gameIdea(project, iv);
+  const done = iv?.status === 'done' && missingEssentials(iv, idea).length === 0;
+  const draft = iv?.status === 'done' && !done;
   const refs = state.references.filter(r => r.projectId === project.id).length;
   const stage = roadmapIndex(project.stage);
   const steps = [
-    { title: 'Game idea', done: !!(project.globalPrompt.trim() || iv?.answers.find(a => a.questionId === 'core-0')?.text.trim()), path: 'reception' },
+    { title: 'Game idea', done: !!idea, path: 'reception' },
     { title: 'References · ' + refs, done: refs > 0, path: 'references' },
-    { title: done ? 'Review answers' : iv?.status === 'active' ? 'Resume interview' : 'Interview', done, path: 'interview' },
+    { title: done ? 'Review answers' : draft ? 'Review draft' : iv?.status === 'active' ? 'Resume interview' : 'Interview', done, path: 'interview' },
   ];
   return <nav className="project-todo" aria-label="Game roadmap">
     <button className="todo-heading" aria-expanded={!collapsed} onClick={() => setCollapsed(!collapsed)}>
-      {done ? 'Plan ready' : 'Game plan'}<b>{done ? '✓' : ''}</b>
+      {done ? 'Plan ready' : draft ? 'Draft saved' : 'Game plan'}<b>{done ? '✓' : ''}</b>
       <span aria-hidden="true">{collapsed ? '+' : '−'}</span>
     </button>
     {!collapsed && <>
@@ -34,7 +38,7 @@ export function ProjectChecklist({ project, go }: { project: Project; go: (path:
       </button>)}
       <button onClick={() => go('plan')}>Full checklist ↗</button>
       <button onClick={() => go('export')}>Export ZIP ↗</button>
-      {done && <button className="next" onClick={() => go('build')}>Build with Codex →</button>}
+      {done && project.assistant !== 'local' && <button className="next" onClick={() => go('build')}>Build with Codex →</button>}
       {project.workspace !== 'plan' && <>
         <button className="todo-heading" onClick={() => go('roadmap')}>Production ↗</button>
         {['Development', 'Testing', 'Release'].map((name, i) =>

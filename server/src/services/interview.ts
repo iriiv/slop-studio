@@ -1,13 +1,14 @@
 import path from 'node:path';
 import { content } from '../content/loader';
 import { ApiError } from '../lib/errors';
-import { writeFileAtomic } from '../lib/fsx';
+import { readFileText, writeFileAtomic } from '../lib/fsx';
 import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { AREAS, areaById, type Area } from '../../../shared/areas';
-import { INTERVIEW_ROUNDS as ROUNDS, remainingSections, sectionIds, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
+import { gameIdea, legacyIdea } from '../../../shared/idea';
+import { INTERVIEW_ROUNDS as ROUNDS, QUICK_IDS, remainingSections, sectionIds, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
 import type { Answer, Interview, InterviewRound, Project, Reference } from '../../../shared/types';
-import { touch } from './projects';
+import { promptMd, touch } from './projects';
 
 // Question IDs are persisted with answers. Keep existing IDs stable when adding to the question bank.
 const bank = new Map(Object.values(content.questions).flat().map((question) => [question.id, question]));
@@ -36,9 +37,10 @@ export function interviewOf(projectId: string): Interview {
 
 export { computeCoverage, isComplete };
 
-function createRound(iv: Interview): InterviewRound {
-  const { section, ids } = remainingSections(iv)[0];
+function createRound(iv: Interview, quick = false): InterviewRound {
+  const { section, ids } = quick ? { section: undefined, ids: QUICK_IDS } : remainingSections(iv)[0];
   const round: InterviewRound = {
+    ...(quick && { quick: true }),
     section,
     id: newId(),
     index: iv.rounds.length + 1,
@@ -57,7 +59,7 @@ function quote(text: string): string[] {
 }
 
 export function renderInterviewMd(project: Project, iv: Interview, refs: Reference[]): string {
-  const lines: string[] = [`# ${project.name} interview`, '', '## Game idea', '', ...quote(project.globalPrompt)];
+  const lines: string[] = [`# ${project.name} interview`, '', '## Game idea', '', ...quote(gameIdea(project, iv))];
   if (refs.length) {
     lines.push('## References', '');
     for (const ref of refs) lines.push(`- ${ref.caption || 'Untitled reference'} — docs/references/${ref.filename}`);
@@ -71,7 +73,7 @@ export function renderInterviewMd(project: Project, iv: Interview, refs: Referen
   lines.push('');
   for (const round of iv.rounds) {
     const plan = round.section === undefined ? undefined : ROUNDS[round.section];
-    const title = plan ? ` — ${plan.title}` : '';
+    const title = round.quick ? ' — First playable brief' : plan ? ` — ${plan.title}` : '';
     lines.push(`## Round ${round.index}${title}`, '');
     for (const q of round.questions) {
       const answer = iv.answers.find((a) => a.questionId === q.id);
@@ -90,8 +92,13 @@ export function renderInterviewMd(project: Project, iv: Interview, refs: Referen
 
 const pendingWrites = new Map<string, Promise<void>>();
 
-export function writeInterviewFile(project: Project): Promise<void> {
-  const file = path.join(project.folder, 'interview.md');
+export function awaitInterviewWrites(project: Project): Promise<void> {
+  return pendingWrites.get(project.folder) ?? Promise.resolve();
+}
+
+export function writeInterviewFile(project: Project, previousPrompt?: string): Promise<void> {
+  const { folder } = project;
+  const prompt = promptMd(project);
   const text = renderInterviewMd(
     project,
     interviewOf(project.id),
@@ -99,10 +106,16 @@ export function writeInterviewFile(project: Project): Promise<void> {
   );
   // Answers, references and round changes can arrive together. Serialize writes per project
   // so an older snapshot can never replace a newer one.
-  const previous = pendingWrites.get(file) ?? Promise.resolve();
-  const current = previous.catch(() => undefined).then(() => writeFileAtomic(file, text));
-  pendingWrites.set(file, current);
-  const clear = () => { if (pendingWrites.get(file) === current) pendingWrites.delete(file); };
+  const current = awaitInterviewWrites(project).catch(() => undefined).then(async () => {
+    if (previousPrompt && previousPrompt !== prompt) {
+      // The author may have customized the prompt outside the studio.
+      const file = path.join(folder, 'prompts', 'global-prompt.md');
+      if (await readFileText(file) === previousPrompt) await writeFileAtomic(file, prompt);
+    }
+    await writeFileAtomic(path.join(folder, 'interview.md'), text);
+  });
+  pendingWrites.set(folder, current);
+  const clear = () => { if (pendingWrites.get(folder) === current) pendingWrites.delete(folder); };
   void current.then(clear, (error) => {
     clear();
     console.error('Could not save interview.md.', error);
@@ -115,7 +128,7 @@ export function startInterview(project: Project): InterviewRound {
   const round = store.mutate(() => {
     if (project.stage === 'pitch') project.stage = 'interview';
     iv.status = 'active';
-    if (iv.rounds.length === 0) createRound(iv);
+    if (iv.rounds.length === 0) createRound(iv, project.assistant === 'local');
     touch(project);
     return iv.rounds[iv.rounds.length - 1]!;
   });
@@ -169,6 +182,7 @@ export interface AnswerInput {
 
 export function saveAnswers(project: Project, inputs: AnswerInput[]): Interview {
   const iv = interviewOf(project.id);
+  const previousPrompt = promptMd(project);
   const questions = questionMap(iv);
   for (const input of inputs) {
     if (!questions.has(input.questionId)) throw new ApiError(400, `Question ${input.questionId} was not found.`);
@@ -184,11 +198,14 @@ export function saveAnswers(project: Project, inputs: AnswerInput[]): Interview 
       const index = iv.answers.findIndex((a) => a.questionId === input.questionId);
       if (index === -1) iv.answers.push(answer);
       else iv.answers[index] = answer;
+      if (answer.questionId === 'core-0' && !answer.delegated && !legacyIdea(iv)) {
+        project.globalPrompt = answer.text.trim();
+      }
     }
     refreshBranches(iv);
     touch(project);
   });
-  void writeInterviewFile(project);
+  void writeInterviewFile(project, previousPrompt);
   return iv;
 }
 

@@ -16,7 +16,7 @@ const steps = [
   { targets: [shortcut('References')], title: 'Show the style you want',
     text: 'Use the paperclip above your answer to add images. Try attaching a sample here. You can return to the interview afterwards.' },
   { targets: [shortcut('Reception')], title: 'Save your plan',
-    text: 'Save plan keeps your answers locally. Export ZIP gives you the files without AI. Build with Codex opens setup for development.' },
+    text: 'Save plan keeps your answers on this computer. Review your brief, fill in any gaps or use Export ZIP to share the files.' },
   { targets: ['.hud__team', '.room-label--dev'], title: 'Meet your team',
     text: 'Click a department to hire specialists. Select a person to see their role and tasks.' },
   { targets: ['.power--map', '.hud__team'], title: 'Set the pace',

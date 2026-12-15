@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import { ChatWindow } from './SessionsWindow';
 import { ROADMAP, roadmapIndex } from '@shared/stages';
+import { gameIdea } from '@shared/idea';
 import { areaById } from '@shared/areas';
 import type { Project } from '@shared/types';
-import { api, downloadProject, P } from '../lib/api';
+import { api, downloadProject, P, type ExportFormat } from '../lib/api';
 import { act, toast, useApp, useAssistantEnabled } from '../lib/store';
 import { Button } from '../ui/kit';
 import { GalleryLink } from './References';
@@ -14,50 +15,74 @@ import { Window } from '../ui/Window';
 type ProjectWindow = { project: Project; onClose: () => void };
 
 function ExportWindow({ project, onClose }: ProjectWindow) {
-  const [fallback, setFallback] = useState('');
+  const [format, setFormat] = useState<ExportFormat>(project.assistant === 'local' ? 'plan' : 'handoff');
   const [preview, setPreview] = useState('');
+  const [error, setError] = useState('');
+  const [retry, setRetry] = useState(0);
   const [downloading, setDownloading] = useState(false);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const plan = format === 'plan';
+  const filename = plan ? 'START-HERE.md' : 'HANDOFF.md';
   useEffect(() => {
-    let alive = true;
-    api.get<{ text: string }>(P(project.id) + '/handoff').then(({ text }) => {
-      if (alive) setPreview(text);
-    }).catch(() => { if (alive) setPreview('Could not load the preview. Check the project folder.'); });
-    return () => { alive = false; };
-  }, [project.id, project.updatedAt]);
-  const copy = () => act(async () => {
-    const { text } = await api.get<{ text: string }>(`${P(project.id)}/handoff`);
-    try { await navigator.clipboard.writeText(text); toast('Handoff copied', 'ok'); }
-    catch { setFallback(text); }
-  });
+    const controller = new AbortController();
+    setPreview('');
+    setError('');
+    const path = P(project.id) + '/handoff' + (plan ? '?format=plan' : '');
+    api.get<{ text: string }>(path, controller.signal).then(({ text }) => {
+      if (!controller.signal.aborted) setPreview(text);
+    }).catch(err => {
+      if (!controller.signal.aborted) setError(err.message || 'Check the project folder.');
+    });
+    return () => controller.abort();
+  }, [project.id, project.updatedAt, plan, retry]);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(preview);
+      toast(filename + ' copied', 'ok');
+    } catch {
+      if (field.current?.value !== preview) return;
+      field.current.focus();
+      field.current.select();
+      toast('Preview selected. Use the Copy command to copy it.', 'info');
+    }
+  };
   const download = async () => {
     setDownloading(true);
-    await act(() => downloadProject(project));
+    await act(() => downloadProject(project, format));
     setDownloading(false);
   };
 
   return (
     <Window title="Export & handoff" icon="upload" onClose={onClose}
       footer={<>
-        <Button size="sm" icon="doc" onClick={copy}>Copy handoff</Button>
+        <Button size="sm" icon="doc" onClick={copy} disabled={!preview}>Copy {plan ? 'overview' : 'handoff'}</Button>
         <span className="spacer" />
-        <Button size="sm" variant="carpet" icon="folder" onClick={download} disabled={downloading}>
+        <Button size="sm" variant="carpet" icon="folder" onClick={download} disabled={!preview || downloading}>
           {downloading ? 'Preparing…' : 'Download ZIP'}
         </Button>
       </>}>
       <div className="handoff">
         <h2>{project.name}</h2>
-        <div>
-          <h3>Continue with another agent</h3>
-          <ol>
-            <li>Download the ZIP and check the included references before sharing.</li>
-            <li>Attach it to your agent or extract it into a new project folder.</li>
-            <li>Ask the agent to read START-HERE.md and HANDOFF.md, then propose the first playable milestone.</li>
-          </ol>
-          <p>For a text-only chat, use Copy handoff. You can return to this local project at any time.</p>
+        <div className="handoff__options">
+          <div className="handoff__formats" role="group" aria-label="ZIP contents">
+            <Button icon="checklist" variant={plan ? 'carpet' : 'default'} aria-pressed={plan}
+              disabled={downloading} onClick={() => setFormat('plan')}>Plan only</Button>
+            <Button icon="team" variant={plan ? 'default' : 'carpet'} aria-pressed={!plan}
+              disabled={downloading} onClick={() => setFormat('handoff')}>Agent handoff</Button>
+          </div>
+          <p aria-live="polite">{plan
+            ? 'Share your Markdown documents, interview, checklist and references with a teammate.'
+            : 'Include the plan, templates, agent profiles, skills and instructions for a coding assistant.'}</p>
         </div>
-        <textarea className="input" aria-label="Handoff preview" readOnly value={fallback || preview}
-          placeholder="Preparing the handoff…" onFocus={e => e.target.select()}
-          ref={node => { if (node && fallback) { node.focus(); node.select(); } }} />
+        <div className="handoff__preview">
+          <div className="handoff__filename"><Icon name="doc" px={1.5} />{filename}<span>Preview</span></div>
+          {error ? <div role="alert">
+            <p>Could not load the preview. {error}</p>
+            <Button size="sm" onClick={() => setRetry(n => n + 1)}>Retry</Button>
+          </div> : <textarea key={format} ref={field} className="input" aria-label="Handoff preview" readOnly
+            aria-busy={!preview} value={preview} placeholder="Preparing preview…" />}
+        </div>
+        <p className="fine soft">Check the included references for private material before sharing.</p>
       </div>
     </Window>
   );
@@ -76,6 +101,7 @@ export function RoadmapWindow({ project, onClose }: ProjectWindow) {
   const [busy, setBusy] = useState(false);
   const state = useApp((s) => s.state)!;
   const interview = state.interviews[project.id];
+  const idea = gameIdea(project, interview);
   const go = (route: string) => navigate(base + route);
   const answers = interview?.rounds.flatMap(r => r.questions.flatMap(q => {
     const a = interview.answers.find(a => a.questionId === q.id);
@@ -94,7 +120,7 @@ export function RoadmapWindow({ project, onClose }: ProjectWindow) {
   };
 
   const assistant = useAssistantEnabled(project);
-  if (pathname.endsWith('/export') || params.get('export') === '1') return <ExportWindow project={project} onClose={onClose} />;
+  if (pathname.endsWith('/export') || params.get('export') === '1') return <ExportWindow key={project.id} project={project} onClose={onClose} />;
   if (assistant && params.get('chat') === '1') {
     const sessionKey = params.get('session') || (params.has('interview') ? 'interview' : 'assistant');
     return <ChatWindow key={sessionKey + state.settings.codexProjectContext} project={project} sessionKey={sessionKey} onClose={onClose} />;
@@ -132,7 +158,7 @@ export function RoadmapWindow({ project, onClose }: ProjectWindow) {
           <div className="row"><h2>Game brief</h2><span className="spacer" />
             <Button size="sm" icon="pencil" onClick={() => go('reception')}>Edit idea</Button>
           </div>
-          {project.globalPrompt && <p className="brief-idea">{project.globalPrompt}</p>}
+          {idea && <p className="brief-idea">{idea}</p>}
           {!answers.length && <p className="soft">Start with the game you want to make. Your answers in the interview will appear here for the team. You can skip any question.</p>}
           {answers.map(q => <div key={q.id} className="brief-answer">
             <b>{areaById(q.area).title}</b>

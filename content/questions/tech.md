@@ -5,7 +5,7 @@ hint: Choose the first mode you want to build.
 options: Single player | Local multiplayer | Online co-op | Competitive multiplayer
 
 What should still be there when the player returns?
-hint: For example, keep the best score but start each round with a short snake.
+hint: Say what to save between sessions and what should start fresh. Is saving needed in the prototype?
 options: Best score | Progress | Inventory | Settings | Nothing
 
 Where will you play the first version?

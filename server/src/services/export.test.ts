@@ -46,10 +46,20 @@ test('project handoff exports the latest interview, team, tasks and allowed file
   const { createApp } = await import('../http/app');
   const { store } = await import('../state/store');
   const { createTask } = await import('./tasks');
+  const { promptMd, renderTemplate } = await import('./projects');
+  const { content } = await import('../content/loader');
+  const { hashText } = await import('../lib/ids');
   const folder = path.join(root, 'game');
   const project: Project = {
     id: 'game', name: 'Cloud Tower', slug: 'cloud-tower', engine: 'roblox', folder, stage: 'interview',
     stageForced: false, globalPrompt: 'Build in the clouds.', docLanguage: 'en', createdAt: '', updatedAt: '',
+    gamePlan: {
+      checked: ['loop', 'my-step'],
+      items: [
+        { id: 'my-step', stage: 'interview', title: 'Выбрать цвет облака' },
+        { id: 'another', stage: 'qa', title: 'Test on a small screen' },
+      ],
+    },
   };
   store.state.projects.push(project);
   store.state.interviews.game = {
@@ -116,17 +126,83 @@ test('project handoff exports the latest interview, team, tasks and allowed file
   assert.ok(!files.has('.agents/skills/godot-gdscript/SKILL.md'));
   assert.deepEqual([...files.keys()].sort(), [
     ...Array.from(communityFiles('roblox').keys(), name => '.agents/skills/' + name),
-    'START-HERE.md',
+    'START-HERE.md', 'CHECKLIST.md',
     ...expected, 'HANDOFF.md', 'interview.md', 'docs/15-roadmap.md', 'docs/references/café.png',
   ].sort());
   assert.deepEqual(files.get('docs/references/café.png'), image);
   assert.match(files.get('interview.md')!.toString(), /Reach the moon/);
   const { text } = await (await fetch(api + '/handoff')).json() as { text: string };
   assert.equal(files.get('HANDOFF.md')!.toString(), text);
+  const checklist = files.get('CHECKLIST.md')!.toString();
+  assert.match(checklist, /## Interview · Current\n\n- \[x\] Describe the core loop/);
+  assert.match(checklist, /## Interview[^#]+- \[x\] Выбрать цвет облака/);
+  assert.match(checklist, /## QA[^#]+- \[ \] Test on a small screen/);
+  assert.ok(text.includes('[Full checklist by stage](CHECKLIST.md)'));
+  assert.ok(text.includes('- [x] Выбрать цвет облака'));
+  assert.ok(text.includes('- [ ] Test on a small screen'));
+  assert.ok(text.includes('Agent writing language · English'));
+  const open = text.split('## Open questions')[1].split('## Team')[0];
+  assert.ok(open.includes('What must work in the first playable version?'));
+  assert.ok(!open.includes('Tell me about your game.'));
   for (const phrase of ['Reach the moon', 'Which colors?', 'Test the moon landing', 'Rose', 'Plan launch', 'approved', 'Palette']) {
     assert.ok(text.includes(phrase), phrase);
   }
   assert.ok(!text.includes(root));
+
+  await t.test('compact plan keeps authored documents and references and skips templates and tooling', async () => {
+    for (const template of content.templates) {
+      const original = renderTemplate(template, project);
+      store.state.docs.game[template.path] = {
+        status: 'empty', templateHash: hashText(original), updatedAt: '', reviewPath: null,
+      };
+      await write(template.path, template.required ? '# Edited ' + template.title : original);
+    }
+    await write('docs/notes (1).md', '# Notes');
+    await write('docs/blanks.md', '\n  ');
+    await write('docs/reviews/old.md', '# Review');
+    await write('docs/references/references.md', 'café.png');
+    await write('docs/10-audio-bible.md', 'A manually edited template');
+    await write('assets/icon.png', image);
+    const compact = await fetch(api + '/export?format=plan');
+    assert.equal(compact.status, 200);
+    assert.match(compact.headers.get('Content-Disposition') ?? '', /attachment.*cloud-tower-plan\.zip/);
+    const plan = unzip(Buffer.from(await compact.arrayBuffer()));
+    assert.deepEqual([...plan.keys()].sort(), [
+      ...content.templates.filter(t => t.required).map(t => t.path),
+      'docs/10-audio-bible.md', 'docs/notes (1).md', 'docs/references/references.md',
+      'docs/references/café.png', 'START-HERE.md', 'CHECKLIST.md', 'interview.md',
+    ].sort());
+    assert.equal(plan.get('CHECKLIST.md')!.toString(), checklist);
+    assert.deepEqual(plan.get('docs/references/café.png'), image);
+    const preview = await (await fetch(api + '/handoff?format=plan')).json() as { text: string };
+    assert.equal(plan.get('START-HERE.md')!.toString(), preview.text);
+    assert.ok(preview.text.includes('(docs/notes%20%281%29.md)'));
+    assert.ok(preview.text.includes('What must work in the first playable version?'));
+    assert.ok(!preview.text.includes('AGENTS.md'));
+    const assets = unzip(Buffer.from(await (await fetch(api + '/export?assets=1')).arrayBuffer()));
+    assert.deepEqual(assets.get('assets/icon.png'), image);
+    assert.equal(assets.get('CHECKLIST.md')!.toString(), checklist);
+  });
+
+  await t.test('older interviews correct generated pitches in the archive and respect manual prompts', async () => {
+    const iv = store.state.interviews.game;
+    iv.rounds[0].section = 0;
+    iv.rounds[0].questions.push({ id: 'core-0', area: 'core', text: 'Tell me about your game.' });
+    iv.answers.push({ questionId: 'core-0', text: 'Land on the moon.', option: '', delegated: false });
+    const prompt = 'prompts/global-prompt.md';
+    await write(prompt, promptMd(project));
+    const updated = unzip(Buffer.from(await (await fetch(api + '/export')).arrayBuffer()));
+    for (const file of [prompt, 'HANDOFF.md', 'interview.md']) {
+      assert.match(updated.get(file)!.toString(), /Land on the moon/);
+      assert.doesNotMatch(updated.get(file)!.toString(), /Build in the clouds/);
+    }
+    assert.equal(await fs.readFile(path.join(folder, prompt), 'utf8'), promptMd(project));
+    await write(prompt, 'Manual notes');
+    const custom = unzip(Buffer.from(await (await fetch(api + '/export')).arrayBuffer()));
+    assert.equal(custom.get(prompt)!.toString(), 'Manual notes');
+  });
+
   await fs.truncate(path.join(folder, 'docs/06-art-bible.md'), 33 * 1024 ** 2);
   assert.equal((await fetch(api + '/export')).status, 413);
+  assert.equal((await fetch(api + '/export?format=plan')).status, 413);
 });

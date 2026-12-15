@@ -92,7 +92,10 @@ async function interview(page) {
   for (const [index, [id, option, answer = '']] of script.entries()) {
     const field = input(id);
     await field.waitFor();
-    assert.equal(await progress.getAttribute('aria-valuenow'), String(index + 1), id);
+    const number = Number(await progress.getAttribute('aria-valuenow'));
+    const total = Number(await progress.getAttribute('aria-valuemax'));
+    assert.ok(number > 0 && number <= total, id);
+    if (index < 8) assert.deepEqual([number, total], [index + 1, 8], id);
     if (index === 0) assert.equal(await field.inputValue(), pitch);
 
     if (id === 'mechanics-0') {
@@ -119,8 +122,20 @@ async function interview(page) {
     const value = [option, answer].filter(Boolean).join(' — ');
     transcript.push({ id, question, section, options, value, hint: hint.join(' ') });
     if (['core-7', 'mechanics-8', 'scope-6'].includes(id)) await snap(page, id);
-    if (index === script.length - 1) assert.equal(await progress.getAttribute('aria-valuemax'), String(script.length));
-    await button(page, index === script.length - 1 ? 'Save plan' : 'Next').click();
+    if (index === script.length - 1) assert.equal(number, total);
+    await button(page, index === 7 || index === script.length - 1 ? 'Save plan' : 'Next').click();
+    if (index === 7) {
+      await page.getByRole('heading', { name: 'Your plan is ready' }).waitFor();
+      const sheet = page.getByRole('region', { name: 'First playable brief' });
+      assert.deepEqual(await sheet.locator('dd').allTextContents(), transcript.map(q => q.value));
+      await snap(page, '01-brief');
+      await button(page, 'Export ZIP').click();
+      const quick = await exportZip(page, 'brief');
+      const gdd = new TextDecoder().decode(quick['docs/01-gdd.md']);
+      for (const { value } of transcript) assert.ok(gdd.includes(value), value);
+      await button(page, 'Back').click();
+      await button(page, 'Add details').click();
+    }
   }
   await page.getByRole('heading', { name: 'Your plan is ready' }).waitFor();
   await snap(page, '02-ready');
@@ -168,17 +183,19 @@ async function checklist(page) {
   await open('Reception');
 }
 
-async function exportZip(page, quick = false) {
-  await button(page, 'Export ZIP').click();
+async function exportZip(page, label, handoff = false) {
+  const choice = button(page, handoff ? 'Agent handoff' : 'Plan only');
+  if (handoff) await choice.click();
+  assert.equal(await choice.getAttribute('aria-pressed'), 'true');
   const preview = page.getByLabel('Handoff preview');
   await page.waitForFunction(() => document.querySelector('[aria-label="Handoff preview"]')?.value.startsWith('# '));
-  if (!quick) await snap(page, '04-export');
+  if (label === 'plan') await snap(page, '04-export');
   const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Download ZIP').click()]);
-  assert.match(download.suggestedFilename(), /-handoff\.zip$/);
-  const zip = join(output, quick ? 'early.zip' : 'handoff.zip');
+  assert.match(download.suggestedFilename(), handoff ? /-handoff\.zip$/ : /-plan\.zip$/);
+  const zip = join(output, label + '.zip');
   await download.saveAs(zip);
   const files = unzipSync(await readFile(zip));
-  assert.equal(new TextDecoder().decode(files['HANDOFF.md']), await preview.inputValue());
+  assert.equal(new TextDecoder().decode(files[handoff ? 'HANDOFF.md' : 'START-HERE.md']), await preview.inputValue());
   return files;
 }
 
@@ -187,20 +204,33 @@ async function finishEarly(page) {
   await button(page, 'Next').click();
   await page.getByRole('heading', { name: questions.get('core-7') }).waitFor();
   await button(page, 'Skip').click();
-  await page.getByRole('heading', { name: questions.get('core-8') }).waitFor();
-  await button(page, 'Curious').click();
+  const firstAction = script.find(([id]) => id === 'core-1')[2];
+  await page.getByRole('textbox', { name: questions.get('core-1') }).fill(firstAction);
   await button(page, 'Finish early').click();
   await button(page, 'Export ZIP').waitFor();
-  const ready = await page.getByRole('heading', { name: 'Your plan is ready' }).isVisible();
+  await page.getByRole('heading', { name: 'Draft saved' }).waitFor();
+  assert.equal(await page.getByRole('button', { name: /^Decide / }).count(), 6);
   await snap(page, '05-early');
-  const files = await exportZip(page, true);
+  await button(page, 'Export ZIP').click();
+  const compact = await exportZip(page, 'early-plan');
+  const files = await exportZip(page, 'early', true);
   const brief = new TextDecoder().decode(files['HANDOFF.md']);
   const open = brief.split('## Open questions')[1].split('## Team')[0];
   assert.ok(open.includes(questions.get('core-7')), 'Skipped genre should be an open question');
-  assert.ok(brief.includes(questions.get('core-8') + ' Curious'));
+  assert.ok(brief.includes(questions.get('core-1') + ' ' + firstAction));
+  for (const [id] of script.slice(0, 8)) {
+    if (['core-0', 'core-1'].includes(id)) continue;
+    assert.ok(open.includes(questions.get(id)) && new TextDecoder().decode(compact['START-HERE.md']).includes(questions.get(id)), id);
+  }
   assert.ok(!brief.includes(name) && !brief.includes('palette.txt'), 'Project data leaked into second ZIP');
   assert.ok(files['docs/12-qa-plan.md']?.length);
-  return { open, ready, qa: new TextDecoder().decode(files['docs/12-qa-plan.md']) };
+  await button(page, 'Back').click();
+  await button(page, 'Decide Genre').click();
+  await page.getByRole('heading', { name: questions.get('core-7') }).waitFor();
+  await button(page, 'Puzzle').click();
+  await button(page, 'Next').click();
+  assert.equal(await page.getByRole('textbox', { name: questions.get('core-1') }).inputValue(), firstAction);
+  return { open, qa: new TextDecoder().decode(files['docs/12-qa-plan.md']) };
 }
 
 async function freshPage(browser) {
@@ -222,16 +252,18 @@ try {
   await interview(page);
   await reviewLibrary(page);
   await checklist(page);
-  const files = await exportZip(page);
+  await button(page, 'Export ZIP').click();
+  const compact = await exportZip(page, 'plan');
+  const files = await exportZip(page, 'handoff', true);
   const project = store.state.projects.find(p => p.name === name);
-  await verifyPlan({ files, project, library, questions, transcript });
+  await verifyPlan({ files, compact, project, library, questions, transcript });
   await page.close();
   page = await freshPage(browser);
   const early = await finishEarly(page);
   assert.deepEqual(errors, []);
   assert.equal(store.state.tasks.length, 0);
-  const findings = await writeReport({ files, library, transcript, blocked, early, output });
-  console.log('PASS: full interview, library, checklist, early finish and both downloads');
+  const findings = await writeReport({ files, compact, library, transcript, blocked, early, output });
+  console.log('PASS: brief, full interview, library, checklist, early finish and five ZIP downloads');
   for (const finding of findings) console.warn('REVIEW:', finding);
   if (process.argv.includes('--strict') && findings.length) process.exitCode = 1;
 } catch (error) {

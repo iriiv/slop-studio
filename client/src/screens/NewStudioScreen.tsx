@@ -136,9 +136,9 @@ export default function NewStudioScreen() {
           <StudioLogo size={44} />
           <h2>What happens next?</h2>
           <ol>
-            <li>Explore gameplay and art in a short interview. Skip any question.</li>
-            <li>Review Markdown files built from your answers.</li>
-            <li>Download your plan and references as a ZIP at any point.</li>
+            <li>{assistant === 'local' ? 'Start with eight questions about your first playable game.' : 'Explore gameplay and art at Reception. Skip any question.'}</li>
+            <li>Review your brief. Add details about the world, visuals and sound whenever you like.</li>
+            <li>Download a ZIP with your Markdown plan and references, or include agent files for a handoff.</li>
           </ol>
           <p>Plan locally without Codex or an engine connection. AI assistance is optional.</p>
         </aside>

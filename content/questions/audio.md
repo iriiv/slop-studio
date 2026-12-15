@@ -1,7 +1,7 @@
 # Audio
 
 What should the player hear during a round?
-hint: For example, calm music builds tension as the timer runs down.
+hint: Describe the mood you want during play. Music, sound effects or silence can all set the tone.
 options: Playful music | Calm music | Tense music | Effects only | Silence
 
 Which sounds matter most?

@@ -30,7 +30,7 @@ async function request<T>(method: string, path: string, body?: unknown, signal?:
 }
 
 export const api = {
-  get: <T>(path: string) => request<T>('GET', path),
+  get: <T>(path: string, signal?: AbortSignal) => request<T>('GET', path, undefined, signal),
   post: <T>(path: string, body?: unknown, signal?: AbortSignal) => request<T>('POST', path, body ?? {}, signal),
   patch: <T>(path: string, body: unknown) => request<T>('PATCH', path, body),
   put: <T>(path: string, body: unknown) => request<T>('PUT', path, body),
@@ -53,13 +53,16 @@ export const api = {
 
 export const P = (projectId: string) => `/api/projects/${projectId}`;
 
-export async function downloadProject(project: Project, withAssets = false) {
-  const res = await fetch(API_BASE + P(project.id) + '/export' + (withAssets ? '?assets=1' : ''));
+export type ExportFormat = 'plan' | 'handoff';
+
+export async function downloadProject(project: Project, format: ExportFormat | 'assets') {
+  const query = format === 'assets' ? '?assets=1' : format === 'plan' ? '?format=plan' : '';
+  const res = await fetch(API_BASE + P(project.id) + '/export' + query);
   if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? 'Export failed. Check your project folder.');
   const url = URL.createObjectURL(await res.blob());
   const link = document.createElement('a');
   link.href = url;
-  link.download = project.slug + (withAssets ? '-project.zip' : '-handoff.zip');
+  link.download = project.slug + '-' + (format === 'assets' ? 'project' : format) + '.zip';
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }

@@ -1,6 +1,18 @@
 import { AREAS, type Area } from './areas';
 import type { Interview, Question } from './types';
 
+// Keep the topic indices of saved interviews stable. The starter round reuses
+// their question IDs, which remainingSections already excludes on continuation.
+export const QUICK_IDS = ['core-0', 'core-7', 'core-1', 'core-10', 'mechanics-7', 'mechanics-1', 'scope-0', 'scope-5'];
+
+export function missingEssentials(iv: Interview, idea = ''): string[] {
+  const decided = new Set(iv.answers
+    .filter(a => !a.delegated && (a.option?.trim() || a.text.trim()))
+    .map(a => a.questionId));
+  if (idea.trim()) decided.add('core-0');
+  return QUICK_IDS.filter(id => !decided.has(id));
+}
+
 export function questionMap(interview: Interview): Map<string, Question> {
   return new Map(interview.rounds.flatMap((r) => r.questions.map((q) => [q.id, q] as const)));
 }

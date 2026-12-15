@@ -26,8 +26,30 @@
 .brief-answer { display: grid; grid-template-columns: minmax(85px,24%) minmax(0,1fr); gap: 12px; border-top: 2px solid var(--putty-2); padding-top: 10px; }
 .brief-answer b { font-size: 16px; color: var(--carpet); }
 .brief-answer small { color: var(--ink-soft); }
-.handoff { grid-template-rows: auto auto minmax(112px, 1fr); min-height: 100%; }
-.handoff .input { min-height: 0; background: #f6f4ef; font-size: 16px; border: 2px solid var(--ink); resize: none; }
+.handoff { grid-template: auto auto minmax(180px, 1fr) auto / minmax(0, 1fr); min-height: 100%; }
+.handoff__options { display: grid; gap: 12px; }
+.handoff__formats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.handoff__formats .btn { min-height: 46px; }
+.handoff__options p { font: 16px/1.45 var(--font-ui); }
+.handoff__preview {
+  display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+  border: 2px solid var(--ink); background: #fffae9; box-shadow: 0 3px var(--putty-3);
+}
+.handoff__filename {
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  font: var(--button-font); color: white; background: var(--teal);
+}
+.handoff__filename span { margin-left: auto; font-size: 14px; color: #b6ffe3; }
+.handoff__preview .input {
+  min-height: 0; background: transparent; padding: 12px 16px; border: 0;
+  font: 16px/1.45 var(--font-doc); resize: none;
+}
+.handoff__preview [role=alert] { display: grid; place-items: center; align-content: center; gap: 12px; padding: 12px; overflow: auto; }
+@media (max-width: 520px) {
+  .handoff { gap: 12px; padding: 12px; }
+  .handoff__formats .btn { font-size: 15px; padding: 5px; }
+  .handoff__preview .input { padding: 10px; font-size: 15px; }
+}
 .advisor {
   grid-template-rows: auto minmax(60px, 1fr) auto auto;
   grid-template-columns: minmax(0, 1fr);

@@ -18,11 +18,11 @@ function text(files, path) {
   return new TextDecoder('utf-8', { fatal: true }).decode(files[path]);
 }
 
-export async function verifyPlan({ files, project, library, questions, transcript }) {
+export async function verifyPlan({ files, compact, project, library, questions, transcript }) {
   assert.equal(project.assistant, 'local');
   assert.equal(project.engine, 'none');
   assert.equal(project.docLanguage, 'ru');
-  assert.equal(new Set(transcript.map(q => q.section.split(' · ')[0])).size, 9);
+  assert.equal(new Set(transcript.map(q => q.section)).size, 10);
   assert.equal(library.size, Object.keys(sections).length);
   const interview = text(files, 'interview.md');
   const handoff = text(files, 'HANDOFF.md');
@@ -54,6 +54,18 @@ export async function verifyPlan({ files, project, library, questions, transcrip
 
   const ref = Object.keys(files).find(key => /^docs\/references\/[^/]+-palette\.txt$/.test(key));
   assert.ok(ref, 'Missing uploaded reference');
+  const common = [...library.keys(), 'interview.md', 'CHECKLIST.md', 'docs/references/references.md', ref];
+  assert.deepEqual(Object.keys(compact).sort(), [...common, 'START-HERE.md'].sort());
+  for (const path of common) assert.deepEqual(compact[path], files[path], path);
+  assert.ok(text(compact, 'START-HERE.md').includes(idea));
+  assert.ok(text(files, 'CHECKLIST.md').includes('- [x] ' + step));
+  assert.ok(text(files, 'CHECKLIST.md').includes('- [ ] ' + todo));
+  const qa = text(files, 'docs/12-qa-plan.md');
+  assert.match(qa, /Last action/);
+  assert.match(qa, /Missed goal/);
+  assert.match(qa, /Expected result/);
+  assert.ok(qa.includes(byId.get('mechanics-7').value));
+  assert.ok(text(files, 'docs/15-roadmap.md').includes('## Deferred features'));
   assert.equal(text(files, ref), reference);
   assert.ok(text(files, 'docs/references/references.md').includes(basename(ref)));
   assert.ok(text(files, 'docs/06-art-bible.md').includes('references/' + basename(ref)));
@@ -71,7 +83,7 @@ export async function verifyPlan({ files, project, library, questions, transcrip
 
 // Editorial checks are reported separately from broken UI or lost answers.
 // --strict turns the current quality backlog into a failing acceptance test.
-export async function writeReport({ files, library, transcript, blocked, early, output }) {
+export async function writeReport({ files, compact, library, transcript, blocked, early, output }) {
   const paths = Object.keys(files);
   const read = path => text(files, path);
   const handoff = read('HANDOFF.md');
@@ -83,30 +95,33 @@ export async function writeReport({ files, library, transcript, blocked, early, 
   if (stale.length) findings.push('Исходные четыре буя за 15 ходов остались в ' + stale.join(', ') + '. В GDD уже три буя за 12 ходов.');
   const missing = [step, todo].filter(item => !all.includes(item));
   if (missing.length) findings.push('В Markdown отсутствуют пункты Game plan — ' + missing.map(s => '«' + s + '»').join(', ') + '.');
-  if (/^- \[ \].*лучший результат/m.test(qa) && read('docs/15-roadmap.md').includes('сохранение рекордов')) {
+  if (qa.includes('лучший результат') && read('docs/15-roadmap.md').includes('сохранение рекордов')) {
     findings.push('В QA попала проверка рекордов, отложенных за пределы прототипа.');
   }
   const missingScope = transcript.filter(q => ['mechanics-7', 'scope-0', 'scope-5'].includes(q.id) && !early.open.includes(q.question));
-  if (early.ready && missingScope.length) {
-    findings.push('После двух ответов показано «Your plan is ready». В открытых вопросах пропущены ' +
+  if (missingScope.length) {
+    findings.push('В открытых вопросах пропущены ' +
       missingScope.map(q => '«' + q.question + '»').join(', ') + '.');
   }
-  if (blocked.includes('/api/codex/models')) findings.push('Форма с No AI запрашивала каталог моделей Codex. Запрос перехвачен.');
+  if (blocked.length) findings.push('Обнаружены запросы к интеграциям — ' + blocked.join(', '));
+  const copies = [...library.keys(), 'START-HERE.md', 'CHECKLIST.md', 'HANDOFF.md', 'interview.md', 'prompts/global-prompt.md'];
   const report = [
     '# Плейтест «Свет маяка»', '',
-    'Режим No AI и No engine. Проверки доступности инструментов перехвачены в браузере. Ответы заданы сценарием.',
+    'Режим No AI и No engine. Браузер блокирует подключения к инструментам. Ответы заданы сценарием.',
     '', '## Результат', '',
-    '- Ответов в девяти разделах — ' + transcript.length + '. Проверены возврат, изменение ответа и восстановление черновика.',
-    '- ' + library.size + ' документов совпали в библиотеке, папке проекта и ZIP. Оба предпросмотра совпали с HANDOFF.md.',
+    '- Первые восемь ответов дают [краткий план](brief.zip). Всего с девятью дополнительными разделами — ' + transcript.length + '.',
+    '- Проверены возврат, изменение ответа и восстановление черновика. Предпросмотры совпали с файлами в пяти выгрузках.',
+    '- ' + library.size + ' документов совпали в библиотеке, папке проекта и обоих форматах ZIP.',
+    '- В [компактном архиве](plan.zip) файлов — ' + Object.keys(compact).length + '. Есть референс и чек-лист с сохранёнными отметками.',
     '- ' + paths.length + ' файлов в полном архиве, из них ' + paths.filter(p => p.startsWith('.agents/')).length + ' в .agents/.',
     '- Пустых шаблонов по данным HANDOFF.md — ' + templates.length + '.',
     '- Перехвачено фоновых запросов — ' + blocked.length + '. Задачи не запускались.',
-    '', '## Замечания', '', ...findings.map(s => '- ' + s),
+    '', '## Замечания', '', ...(findings.length ? findings.map(s => '- ' + s) : ['Проверки качества пройдены.']),
     '', '## Документы полного проекта', '',
-    ...[...library.keys(), 'HANDOFF.md', 'interview.md', 'prompts/global-prompt.md'].map(path =>
+    ...copies.map(path =>
       '- [' + path + '](' + basename(path) + ')'),
     '', '## Быстрое завершение', '',
-    'Оставлена идея, жанр пропущен, выбрано Curious. Ниже открытые вопросы из второго HANDOFF.md.',
+    'Сохранены идея и первое действие, жанр пропущен. Приложение показало черновик. Проверен возврат к пропущенному жанру. Ниже открытые вопросы из второго HANDOFF.md.',
     '', early.open.trim(), '', '### QA после двух ответов', '', '~~~md', early.qa.split('## Asset review')[0].trim(), '~~~',
     '', '## Полное интервью', '',
   ];
@@ -116,8 +131,8 @@ export async function writeReport({ files, library, transcript, blocked, early, 
     if (options.length) report.push('Варианты — ' + options.join(' · '), '');
     report.push('Ответ — ' + value, '');
   }
-  for (const path of [...library.keys(), 'HANDOFF.md', 'interview.md', 'prompts/global-prompt.md']) {
-    await writeFile(join(output, basename(path)), files[path]);
+  for (const path of copies) {
+    await writeFile(join(output, basename(path)), compact[path] ?? files[path]);
   }
   await writeFile(join(output, 'report.md'), report.join('\n'));
   return findings;

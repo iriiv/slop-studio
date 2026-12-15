@@ -111,7 +111,7 @@ function ProjectRow({ project }: { project: Project }) {
   const icon = project.artwork?.icon;
   const download = async () => {
     setBusy(true);
-    await act(() => downloadProject(project, true));
+    await act(() => downloadProject(project, 'assets'));
     setBusy(false);
   };
   return <div className="hub-project">

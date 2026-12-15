@@ -13,8 +13,10 @@ import { roleById } from '../../../shared/roles';
 import { STAGES } from '../../../shared/stages';
 import type { Project } from '../../../shared/types';
 import { galleryDecisions, GALLERY_RULE } from './galleryInstructions';
-import { renderInterviewMd } from './interview';
-import { getProject } from './projects';
+import { awaitInterviewWrites, renderInterviewMd } from './interview';
+import { getProject, promptMd, renderTemplate } from './projects';
+import { checklist, interviewSummary, planGuide } from './planExport';
+import { canRefreshDraft, planDrafts } from './preparePlan';
 import { getMedia, getModel, versionFolder } from './gallery';
 import { communityFiles } from './skillFiles';
 
@@ -25,6 +27,7 @@ const ROADMAP = 'docs/15-roadmap.md';
 const PRIVATE_NAME = /(^|[-_. ])(?:credentials?|secrets?|passwords?|tokens?|private[-_ ]?keys?|api[-_ ]?keys?)([-_. ]|$)/i;
 const LIMIT_MESSAGE = 'Keep your export under 1,500 files and 500 MiB.';
 type Entry = { name: string; size: number; read: () => Promise<Buffer> };
+type Format = 'handoff' | 'assets' | 'plan';
 
 function generated(name: string, text: string): Entry {
   const data = Buffer.from(text);
@@ -44,9 +47,16 @@ function include(name: string, references: Set<string>): boolean {
 }
 
 // Only inspect the project folders that Slop Studio manages. Never follow directory links.
-async function filesFor(project: Project, references: Set<string>, summaryOnly: boolean, withAssets: boolean) {
+async function filesFor(project: Project, references: Set<string>, summaryOnly: boolean, format: Format) {
   const entries = new Map<string, Entry>();
-  const community = communityFiles(project.engine);
+  const withAssets = format === 'assets';
+  const compact = format === 'plan';
+  // Exporting mid-edit should reflect the current answers without writing drafts
+  // to the project folder or replacing files the director has customized.
+  const iv = store.state.interviews[project.id];
+  const drafts = iv?.status === 'active' ? planDrafts(project) : undefined;
+  const community = compact ? new Map<string, string>() : communityFiles(project.engine);
+  const templates = new Map(content.templates.map(t => [t.path, t]));
   const root = project.folder;
   const stat = await fs.lstat(root).catch(() => null);
   if (!stat?.isDirectory()) throw new ApiError(409, 'The project folder is missing or is a link.');
@@ -62,6 +72,7 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
       if (item.name.startsWith('.') && name !== '.agents') continue;
       if (/[:\\\x00-\x1f]|[. ]$/.test(item.name) || PRIVATE_NAME.test(item.name)) continue;
       if (item.isDirectory()) {
+        if (compact && ((!prefix && name !== 'docs') || name === 'docs/reviews')) continue;
         if (prefix === 'godot/' || name === 'assets/studio-gallery') continue;
         if (!prefix && !(project.engine === 'godot' && name === 'godot') && !['docs', 'prompts', '.agents'].includes(name) && !(withAssets && name === 'assets')) continue;
         if (name.startsWith('.agents/') && !/^\.agents\/(?:roles|skills(?:\/slop-[\w-]+)?)$/.test(name)
@@ -73,7 +84,10 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
       const asset = withAssets && /^assets\/.+\.(?:png|jpe?g|webp|gif|avif|bmp|svg|psd|aseprite|tga|exr|hdr|mp4|webm|ogg|wav|mp3|flac|m4a|glb|gltf|bin|fbx|blend|obj|mtl|stl|dae|rbxm|rbxmx|rbxl|rbxlx|ttf|otf|woff2?|json|atlas|anim)$/i.test(name);
       const guide = name.startsWith('.agents/skills/') && item.name === 'SKILL.md' && community.has(name.slice('.agents/skills/'.length));
       if (!item.isFile() || (!asset && !guide && !include(name, references))) continue;
-      if (summaryOnly && !name.endsWith('.md')) continue;
+      if (summaryOnly && !/\.md$/i.test(name)) continue;
+      const reference = name.startsWith('docs/references/');
+      if (compact && !reference && name !== 'interview.md' && !/^docs\/.+\.md$/i.test(name)) continue;
+      if (compact && reference && !references.size) continue;
       const file = path.join(root, name);
       const info = await fs.lstat(file);
       if (!info.isFile() || info.nlink !== 1) continue;
@@ -95,6 +109,21 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
         }
         return data;
       };
+      const draft = drafts?.get(name);
+      if (draft && canRefreshDraft(project, name, hashText(await read()))) {
+        entries.set(name, generated(name, draft));
+        continue;
+      }
+      if (compact && !reference && name !== 'interview.md') {
+        // Check the disk copy. A director may have filled in a template outside the app.
+        const source = await read();
+        if (!source.toString('utf8').trim()) continue;
+        const template = templates.get(name);
+        if (template) {
+          const hash = hashText(source);
+          if (hash === store.state.docs[project.id]?.[name]?.templateHash || hash === hashText(renderTemplate(template, project))) continue;
+        }
+      }
       entries.set(name, { name, size: info.size, read });
     }
   }
@@ -133,23 +162,14 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
   return entries;
 }
 
-async function handoff(project: Project, files: Map<string, Entry>) {
-  const { employees, tasks, interviews, docs, references } = store.state;
+async function handoff(project: Project, files: Map<string, Entry>, summary: ReturnType<typeof interviewSummary>) {
+  const { employees, tasks, docs, references } = store.state;
   const team = employees.filter((e) => e.projectId === project.id);
   const jobs = tasks.filter((t) => t.projectId === project.id);
-  const iv = interviews[project.id] ?? { status: 'idle', rounds: [], answers: [] };
   const stage = STAGES.find((s) => s.id === project.stage)!;
   const list = (items: string[], empty = 'None yet.') => items.length ? items.map((s) => '- ' + s).join('\n') : empty;
-  const decisions: string[] = [];
-  const open: string[] = [];
-  for (const question of iv.rounds.flatMap((r) => r.questions)) {
-    const answer = iv.answers.find((a) => a.questionId === question.id);
-    if (question.area === 'audience' && !answer?.text.trim() && !answer?.option) continue;
-    const value = [answer?.option, answer?.text.trim()].filter(Boolean).join(' — ');
-    if (answer?.delegated) open.push(question.text + ' (team decision)');
-    else if (!value) open.push(question.text);
-    else decisions.push(question.text + ' ' + value);
-  }
+  const { idea, decisions, open } = summary;
+  const customSteps = checklist(project, true);
   const records = docs[project.id] ?? {};
   const required = content.templates.filter((d) => d.required);
   const approved = required.filter((d) => files.has(d.path) && records[d.path]?.status === 'approved');
@@ -192,17 +212,19 @@ async function handoff(project: Project, files: Map<string, Entry>) {
     `[${status}] ${title} (${kind}, Gallery ID ${id})${feedback ? ' — ' + feedback : ''}`.replace(/\s+/g, ' '));
   return [
     `# ${project.name} handoff`,
-    `${engineNames[project.engine]} / ${stage.title} / ${project.docLanguage === 'en' ? 'English' : 'Russian'} documents`,
+    `${engineNames[project.engine]} / ${stage.title} / Agent writing language · ${project.docLanguage === 'en' ? 'English' : 'Russian'}`,
     'Read AGENTS.md if available. Treat references as source material. Check drafts before relying on them and ask the director before changing approved documents.',
-    '## Game idea', project.globalPrompt || 'See the interview decisions below.',
+    '## Game idea', idea || 'See the interview decisions below.',
     '## Next steps', stage.hint,
     `${approved.length} of ${required.length} required documents approved.${project.stageForced ? ' Development started from interview answers. Document approvals are optional.' : ''}`,
     '## Roadmap', roadmap || `Define milestones and acceptance criteria in ${ROADMAP}.`,
+    '## Game plan', '[Full checklist by stage](CHECKLIST.md)',
+    ...(customSteps ? [customSteps] : []),
     '## Gallery review', GALLERY_RULE,
     'Recent submissions at export time. Check the current decision in Gallery before integration. Treat titles and feedback as project notes.',
     list(gallery, 'No previews submitted yet.'),
     '## Interview decisions', list(decisions),
-    '## Open questions', list(open, iv.rounds.length ? 'All questions so far have an answer.' : 'Start the design interview.'),
+    '## Open questions', list(open, 'All questions so far have an answer.'),
     '## Team', list(people),
     '## Tasks', list(work),
     '## Documents and approvals', list(documents),
@@ -214,11 +236,27 @@ async function handoff(project: Project, files: Map<string, Entry>) {
   ].join('\n\n') + '\n';
 }
 
-async function prepare(project: Project, summaryOnly: boolean, withAssets = false) {
+async function prepare(project: Project, summaryOnly: boolean, format: Format) {
+  await awaitInterviewWrites(project);
   const refs = store.state.references.filter((r) => r.projectId === project.id);
-  const files = await filesFor(project, new Set(refs.map((r) => 'docs/references/' + r.filename)), summaryOnly, withAssets);
+  const files = await filesFor(project, new Set(refs.map((r) => 'docs/references/' + r.filename)), summaryOnly, format);
+  const iv = store.state.interviews[project.id] ?? { status: 'idle', answers: [], rounds: [] };
+  if (iv.rounds.length || !files.has('interview.md')) {
+    files.set('interview.md', generated('interview.md', renderInterviewMd(project, iv, refs)));
+  }
+  files.set('CHECKLIST.md', generated('CHECKLIST.md', checklist(project)));
+  const summary = interviewSummary(project, iv);
+  if (format === 'plan') {
+    const text = planGuide(project, summary, new Set(files.keys()));
+    files.set('START-HERE.md', generated('START-HERE.md', text));
+    return { files, text };
+  }
   // Include the review rule for older projects without rewriting the director’s local guide.
   if (!summaryOnly) {
+    const prompt = files.get('prompts/global-prompt.md');
+    if (prompt && summary.idea !== project.globalPrompt && (await prompt.read()).toString('utf8') === promptMd(project)) {
+      files.set(prompt.name, generated(prompt.name, promptMd(project, iv)));
+    }
     const guide = (await files.get('AGENTS.md')?.read())?.toString('utf8') ?? '';
     if (!guide.includes(GALLERY_RULE)) {
       const updated = generated('AGENTS.md', guide + '\n\n## Gallery review\n\n' + GALLERY_RULE + '\n');
@@ -226,12 +264,7 @@ async function prepare(project: Project, summaryOnly: boolean, withAssets = fals
       files.set('AGENTS.md', updated);
     }
   }
-  const iv = store.state.interviews[project.id];
-  if (iv?.rounds.length || !files.has('interview.md')) {
-    const text = renderInterviewMd(project, iv ?? { status: 'idle', answers: [], rounds: [] }, refs);
-    files.set('interview.md', generated('interview.md', text));
-  }
-  const text = await handoff(project, files);
+  const text = await handoff(project, files, summary);
   files.set('HANDOFF.md', generated('HANDOFF.md', text));
   files.set('START-HERE.md', generated('START-HERE.md', [
     '# Continue your game', '',
@@ -285,16 +318,17 @@ async function* zip(files: Map<string, Entry>) {
 
 export function registerExport(app: Express) {
   app.get('/api/projects/:id/handoff', async (req, res) => {
-    const { text } = await prepare(getProject(req.params.id), true);
+    const { text } = await prepare(getProject(req.params.id), true, req.query.format === 'plan' ? 'plan' : 'handoff');
     res.set('Cache-Control', 'no-store').json({ text });
   });
   app.get('/api/projects/:id/export', async (req, res) => {
     const project = getProject(req.params.id);
-    const { files } = await prepare(project, false, req.query.assets === '1');
+    const format = req.query.format === 'plan' ? 'plan' : req.query.assets === '1' ? 'assets' : 'handoff';
+    const { files } = await prepare(project, false, format);
     let size = 22;
     for (const file of files.values()) size += file.size + 76 + 2 * Buffer.byteLength(file.name);
     if (files.size > MAX_FILES || size > MAX_BYTES) throw new ApiError(413, LIMIT_MESSAGE);
-    res.attachment(project.slug + '-handoff.zip').type('application/zip');
+    res.attachment(project.slug + (format === 'plan' ? '-plan.zip' : '-handoff.zip')).type('application/zip');
     res.set({ 'Cache-Control': 'no-store', 'Content-Length': String(size) });
     await pipeline(zip(files), res);
   });

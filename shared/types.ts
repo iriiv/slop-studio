@@ -96,6 +96,8 @@ export interface Answer {
 }
 
 export interface InterviewRound {
+  /** Starter brief for a new local project, before any optional topic rounds. */
+  quick?: boolean;
   section?: number;
   clarificationChecked?: boolean;
   id: string;

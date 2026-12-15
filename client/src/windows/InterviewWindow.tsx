@@ -1,14 +1,20 @@
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { areaById, type Area } from '@shared/areas';
-import { engineNames, type Project, type Interview, type InterviewRound, type Question } from '@shared/types';
+import type { Project, Interview, InterviewRound, Question } from '@shared/types';
 import { P, api } from '../lib/api';
 import { act, interviewOf, toast, useApp, useAssistantEnabled } from '../lib/store';
 import { Button } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { ReferencesDrawer } from './References';
-import { clarificationDue, INTERVIEW_ROUNDS, remainingQuestions } from '@shared/interview';
+import { clarificationDue, INTERVIEW_ROUNDS, missingEssentials, QUICK_IDS, remainingQuestions } from '@shared/interview';
+import { gameIdea } from '@shared/idea';
+
+const briefLabels: Record<string, string> = {
+  'core-0': 'Game idea', 'core-7': 'Genre', 'core-1': 'First action', 'core-10': 'Core loop',
+  'mechanics-7': 'Win condition', 'mechanics-1': 'Mistakes', 'scope-0': 'First build', 'scope-5': 'Success test',
+};
 
 const visibleQuestions = (iv: Interview) => iv.rounds.flatMap(r => r.questions.filter(q =>
   q.area !== 'audience' && q.area !== 'monetization' && !q.text.includes('share a server')
@@ -54,14 +60,23 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const [busy, setBusy] = useState(false);
   const [references, setReferences] = useState(false);
   const attached = state.references.filter(r => r.projectId === project.id).length;
-  const total = questions.length + remainingQuestions(iv);
   const index = Math.max(0, Math.min(cursor, questions.length - 1));
   const q = questions[index];
-  const section = iv.rounds.find(r => r.questions.some(item => item.id === q?.id))?.section;
+  const round = iv.rounds.find(r => r.questions.some(item => item.id === q?.id));
+  const section = round?.section;
+  const starter = iv.rounds[0]?.quick;
+  const step = round?.questions.findIndex(item => item.id === q?.id) ?? 0;
+  const total = round?.questions.length ?? 0;
+  const remaining = remainingQuestions(iv);
+  const idea = gameIdea(project, iv);
+  const gaps = missingEssentials(iv, idea);
+  const detailStart = starter ? iv.rounds[0].questions.length : 0;
+  const unanswered = questions.findIndex((item, i) => i >= detailStart && !iv.answers.some(a => a.questionId === item.id));
+  const canExtend = remaining > 0 || unanswered >= 0;
   const followUp = q?.id.startsWith('followup-');
   const saved = iv.answers.find(a => a.questionId === q?.id);
   const value = q && (draft[q.id] ?? saved ?? {
-    text: q.id === 'core-0' ? project.globalPrompt.slice(0, 5000) : '', option: '', delegated: false,
+    text: q.id === 'core-0' ? idea : '', option: '', delegated: false,
   });
   const updateAnswer = (change: Draft) => {
     if (!q) return;
@@ -69,19 +84,33 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
     setDraft(updated);
     remember(draftKey, updated);
   };
-  const last = index === total - 1;
+  const last = index === questions.length - 1 && (round?.quick || !remaining);
   const move = (i: number) => { setCursor(i); remember(positionKey, i); };
-  const start = async () => {
+  const start = async (position = 0) => {
     setBusy(true);
     const result = await act(() => api.post(base + '/start'));
-    if (result) { move(0); setDraft({}); }
+    if (result) {
+      setDraft({});
+      remember(draftKey, null);
+      if (position && position === questions.length && remaining) {
+        const reply = await act(() => api.post<{ round: InterviewRound | null }>(base + '/next'));
+        move(reply?.round ? position : position - 1);
+      } else move(position);
+    }
     setBusy(false);
   };
   const save = async () => {
     if (!active || !q || !value) return iv;
-    return act(() => api.post<Interview>(base + '/answers', {
+    const updated = await act(() => api.post<Interview>(base + '/answers', {
       answers: [{ questionId: q.id, text: value.text, option: value.option, delegated: value.delegated }],
     }));
+    if (updated && draft[q.id]) {
+      const rest = { ...draft };
+      delete rest[q.id];
+      remember(draftKey, Object.keys(rest).length ? rest : null);
+      setDraft(rest);
+    }
+    return updated;
   };
   const proceed = async (action: (saved: Interview) => void | Promise<void>) => {
     if (busy) return;
@@ -92,7 +121,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
     } finally { setBusy(false); }
   };
   const finish = async () => {
-    const result = await act(() => api.post(base + '/finish'), 'Game plan saved');
+    const result = await act(() => api.post(base + '/finish'));
     if (result) {
       remember(draftKey, null);
       remember(positionKey, null);
@@ -101,6 +130,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   };
   const next = async (saved: Interview) => {
     if (index + 1 < visibleQuestions(saved).length) return move(index + 1);
+    if (round?.quick) return finish();
     if (canClarify && followUps && clarificationDue(saved)) {
       const controller = new AbortController();
       pending.current = controller;
@@ -139,23 +169,26 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       <Button size="sm" variant={assistant ? 'default' : 'carpet'} icon="folder" onClick={() => go('export')}>Export ZIP</Button>
       <span className="spacer" />
       {assistant && <Button size="sm" variant="carpet" icon="play" onClick={() => go('build')}>Build with Codex</Button>}
-    </> : <Button variant="carpet" icon="chat" disabled={busy} onClick={start}>Start interview</Button>}>
+    </> : <Button variant="carpet" icon="chat" disabled={busy} onClick={() => start()}>Start interview</Button>}>
     <section className="assistant-desk">
       {!done && !active && <>
         <h2>Welcome to {project.name}</h2>
-        <p>Let’s turn your idea into a game plan. Answer one question at a time or skip anything you haven’t decided.</p>
-        <small>Saved on this computer · Nine sections · Every question is optional</small>
+        {project.assistant === 'local' ? <>
+          <p>Start with eight questions about what players do, how they win and what to build first.</p>
+          <p>Review your brief, export it or add details about the world, visuals, sound and technology.</p>
+        </> : <p>Turn your idea into a game plan in nine sections.</p>}
+        <small>Saved on this computer · Skip any question or finish early</small>
         {canClarify && <p>Codex can check your answers at four points and ask one follow-up each time. This uses tokens. You can turn it off during the interview.</p>}
       </>}
       {active && q && <>
         <div className="interview-meter">
           <div className="assistant-step">
-            <span>{section === undefined ? areaById(q.area).title : (section + 1) + '/' + INTERVIEW_ROUNDS.length + ' ' + INTERVIEW_ROUNDS[section].title}
-              <small> · {followUp ? 'Codex follow-up' : 'Question ' + (index + 1) + ' of ' + total}</small></span>
-            <span>{total - index - 1} left</span>
+            <span>{round?.quick ? 'First playable brief' : section === undefined ? areaById(q.area).title : (section + 1) + '/' + INTERVIEW_ROUNDS.length + ' ' + INTERVIEW_ROUNDS[section].title}
+              {followUp && <small> · Codex follow-up</small>}</span>
+            <span>Question {step + 1} of {total}</span>
           </div>
-          <div className="question-pixels" role="progressbar" aria-label="Interview position" aria-valuenow={index + 1} aria-valuemax={total}>
-            {Array.from({ length: total }, (_, i) => <i key={i} data-step={i < index ? 'past' : i === index ? 'current' : 'future'} />)}
+          <div className="question-pixels" role="progressbar" aria-label="Interview position" aria-valuenow={step + 1} aria-valuemax={total}>
+            {Array.from({ length: total }, (_, i) => <i key={i} data-step={i < step ? 'past' : i === step ? 'current' : 'future'} />)}
           </div>
           {canClarify && <label className="followup-toggle">
             <input type="checkbox" checked={followUps} disabled={busy} onChange={event => {
@@ -183,15 +216,33 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         {references && <ReferencesDrawer project={project} onClose={() => setReferences(false)} />}
       </>}
       {done && <>
-        <h2>Your plan is ready</h2>
-        <p><strong>Engine · {engineNames[project.engine]}</strong></p>
-        <p>Your answers and design files are saved on this computer. You can export them now without connecting any tools.</p>
-        <details><summary>Review answers</summary><PastRounds projectId={project.id} /></details>
+        <div className="brief-heading">
+          <h2>{gaps.length ? 'Draft saved' : 'Your plan is ready'}</h2>
+          <small>{QUICK_IDS.length - gaps.length} / {QUICK_IDS.length} essentials</small>
+        </div>
+        <section className="brief-sheet" aria-label="First playable brief">
+          <h3>{project.name}</h3>
+          <dl>{QUICK_IDS.map(id => {
+            const a = iv.answers.find(item => item.questionId === id);
+            const text = id === 'core-0' ? idea : [a?.option, a?.text.trim()].filter(Boolean).join(' — ');
+            const target = questions.findIndex(question => question.id === id);
+            return <div key={id}><dt>{briefLabels[id]}</dt><dd>{!gaps.includes(id) ? text : target < 0 ?
+              'Undecided' : <button disabled={busy} onClick={() => start(target)} aria-label={'Decide ' + briefLabels[id]}>Decide ↗</button>}</dd></div>;
+          })}</dl>
+        </section>
+        {gaps.length > 0 && <p>You can export a draft now. Open decisions will stay in the plan.</p>}
+        {canExtend && <div className="brief-more">
+          <Button size="sm" variant="teal" disabled={busy} onClick={() => start(unanswered < 0 ? questions.length : unanswered)}>
+            {starter && iv.rounds.length === 1 ? 'Add details' : 'Continue interview'}
+          </Button>
+          <small>Optional questions about gameplay, art, sound and production.</small>
+        </div>}
         <div className="row">
-          <Button size="sm" disabled={busy} onClick={start}>Edit answers</Button>
+          <Button size="sm" disabled={busy} onClick={() => start()}>Edit answers</Button>
           <Button size="sm" onClick={() => go('files')}>View files</Button>
           {assistant && <Button size="sm" onClick={() => go('roadmap?chat=1&interview=1')}>Ask assistant</Button>}
         </div>
+        <details><summary>Review answers</summary><PastRounds projectId={project.id} /></details>
         {assistant && <>
           <h3>Ready to build?</h3>
           <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose your engine and review the tasks. {project.engine === 'godot' ? 'Godot files can be created with the editor closed.' : project.engine === 'roblox' ? 'Open your place in Studio for development and QA.' : ''}</p>
@@ -223,7 +274,7 @@ function QuestionFields({
         {toolbar}
         <textarea
           className="input"
-          rows={3} maxLength={5000}
+          rows={3} maxLength={question.id === 'core-0' ? 20000 : 5000}
           aria-label={question.text}
           aria-describedby={question.hint ? "question-hint" : undefined}
           placeholder="Write your answer…"

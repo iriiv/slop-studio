@@ -10,11 +10,13 @@ import { hashText, newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { content, type DocTemplate } from '../content/loader';
 import { GALLERY_RULE } from './galleryInstructions';
+import { writeInterviewFile } from './interview';
+import { gameIdea, legacyIdea } from '../../../shared/idea';
 import { gateStatus, type GateStatus } from '../../../shared/pipeline';
 import { nextStage } from '../../../shared/stages';
 import { autoTiers } from '../../../shared/models';
 import { engineNames } from '../../../shared/types';
-import type { DocInfo, DocLanguage, DocRecord, Engine, Project, Settings } from '../../../shared/types';
+import type { DocInfo, DocLanguage, DocRecord, Engine, Interview, Project, Settings } from '../../../shared/types';
 
 export function listProjects(): Project[] {
   return [...store.state.projects].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
@@ -64,6 +66,10 @@ export function touch(project: Project): void {
 
 export function renderTemplate(template: DocTemplate, project: Project): string {
   return `${template.body.replaceAll('{{name}}', () => project.name).trim()}\n`;
+}
+
+export function promptMd(project: Project, iv?: Interview): string {
+  return `# ${project.name} game idea\n\n${gameIdea(project, iv)}\n`;
 }
 
 function agentsMd(project: Project): string {
@@ -162,7 +168,7 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
   await ensureDir(path.join(folder, 'docs', 'reviews'));
   await ensureDir(path.join(folder, 'prompts'));
   await writeFileAtomic(path.join(folder, 'AGENTS.md'), agentsMd(project));
-  await writeFileAtomic(path.join(folder, 'prompts', 'global-prompt.md'), `# ${project.name} game idea\n\n${project.globalPrompt}\n`);
+  await writeFileAtomic(path.join(folder, 'prompts', 'global-prompt.md'), promptMd(project));
   await writeFileAtomic(path.join(folder, 'docs', 'references', 'references.md'), referencesMd(project));
 
   const records: Record<string, DocRecord> = {};
@@ -185,19 +191,40 @@ export async function updateProject(
   project: Project,
   patch: { name?: string; globalPrompt?: string; docLanguage?: DocLanguage; assistant?: Project['assistant'] },
 ): Promise<void> {
+  const iv = store.state.interviews[project.id];
+  const previousPrompt = promptMd(project);
+  const previousGuide = agentsMd(project);
   store.mutate(() => {
     if (patch.assistant) project.assistant = patch.assistant;
     if (patch.name?.trim()) project.name = patch.name.trim();
-    if (patch.globalPrompt !== undefined) project.globalPrompt = patch.globalPrompt.trim();
+    if (patch.globalPrompt !== undefined) {
+      project.globalPrompt = patch.globalPrompt.trim();
+      const answer = iv?.answers.find(a => a.questionId === 'core-0');
+      if (answer && !legacyIdea(iv)) {
+        answer.text = project.globalPrompt;
+        answer.option = '';
+        answer.delegated = false;
+      }
+    } else if (patch.name !== undefined && iv && !legacyIdea(iv)) {
+      // Older versions only changed the first answer. Keep it on title-only edits.
+      project.globalPrompt = gameIdea(project, iv);
+    }
     if (patch.docLanguage) project.docLanguage = patch.docLanguage;
     touch(project);
   });
   if (patch.assistant && Object.keys(patch).length === 1) return;
-  await writeFileAtomic(
-    path.join(project.folder, 'prompts', 'global-prompt.md'),
-    `# ${project.name} game idea\n\n${project.globalPrompt}\n`,
-  );
-  await writeFileAtomic(path.join(project.folder, 'AGENTS.md'), agentsMd(project));
+  if (patch.globalPrompt !== undefined || patch.name !== undefined) {
+    await writeInterviewFile(project, previousPrompt);
+    if (iv?.status === 'done' && previousPrompt !== promptMd(project) &&
+      Object.values(store.state.docs[project.id] ?? {}).some(record => record.interviewHash)) {
+      const { preparePlan } = await import('./preparePlan');
+      await preparePlan(project);
+    }
+  }
+  const guide = path.join(project.folder, 'AGENTS.md');
+  if (previousGuide !== agentsMd(project) && await readFileText(guide) === previousGuide) {
+    await writeFileAtomic(guide, agentsMd(project));
+  }
 }
 
 export function removeProject(project: Project): void {

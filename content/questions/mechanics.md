@@ -1,10 +1,10 @@
 # Game mechanics
 
 What makes the goal challenging?
-hint: Give one rule that forces a choice. For example, growing longer makes it harder to avoid your tail.
+hint: Name one obstacle or limit and explain how it changes the player's next move.
 
 What happens when the player makes a mistake?
-hint: For example, hitting a wall ends the run. One tap starts a new round.
+hint: Describe one mistake, what resets, what stays and how the player can recover.
 options: Restart | Try from a checkpoint | Lose a life | Keep playing
 
 How do players interact with each other?
@@ -27,7 +27,7 @@ What choice should make a player stop and think?
 hint: For example, take a safe route or risk a shortcut for a bigger reward.
 
 What counts as winning or finishing a run?
-hint: Give a clear condition or describe how open-ended play works.
+hint: Name the exact event that ends a round. In open-ended play, what marks progress?
 options: Complete a goal | Last as long as possible | Finish a story | Open-ended play
 
 What rule must players discover to solve a puzzle?

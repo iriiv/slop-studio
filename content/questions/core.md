@@ -1,13 +1,13 @@
 # Core gameplay
 
 Tell me about your game.
-hint: Imagine explaining it to a friend. What happens, and what makes it exciting?
+hint: In one sentence, describe what players do and what makes it fun.
 
 What does the player do in the first 10 seconds?
-hint: Describe one action and its result. For example, steer toward a berry, eat it and grow.
+hint: Name the first action a new player can try and what changes on screen when they try it.
 
 What would make someone want another round?
-hint: For example, try a faster route or beat a personal record.
+hint: What could players discover or do differently on their next attempt?
 options: Beat a record | Discover secrets | Play with friends | Unlock rewards
 
 What sets your game apart from similar games?
@@ -18,15 +18,15 @@ hint: Think about how much time players need to reach a goal, collect a reward, 
 options: Under 5 minutes | 5–15 minutes | 15–30 minutes | Over 30 minutes
 
 How can the player tell an action worked?
-hint: For example, the snake grows one segment and the score goes up.
+hint: Pick one action and describe the cue players see or hear as soon as it works.
 options: Score change | Animation | Sound | Progress bar
 
 What is the player trying to achieve?
-hint: Give a clear goal, such as collecting ten berries, surviving a minute or beating a record.
+hint: Describe a target the player can track during play, such as a score, a destination or a creation.
 options: Reach a target | Survive | Beat a record | Create freely
 
 Which genre comes closest to your idea?
-hint: Pick a starting point or describe a mix of genres.
+hint: Pick the closest genre. You can describe a mix or write your own answer.
 options: Action | Adventure | Puzzle | RPG | Strategy | Simulation | Horror | Arcade
 
 How should players feel while playing?
@@ -37,4 +37,4 @@ Which games or experiences inspire you?
 hint: Name a specific moment you want to capture. You can attach a reference here.
 
 What will the player do over and over?
-hint: Describe a short sequence. For example, explore a cave, collect ore, upgrade a tool and go deeper.
+hint: Walk through one turn or a few seconds of play. What makes the player repeat that sequence?
