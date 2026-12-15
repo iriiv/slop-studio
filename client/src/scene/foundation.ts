@@ -1,41 +1,46 @@
 import { plant } from './art';
 import { drawFurniture } from './isoFurniture';
-import { drawExterior, wallRise } from './isoWalls';
-import { office } from './map';
+import { drawExterior } from './isoWalls';
+import { office, section } from './map';
 
-const back = -120;
-const front = 170;
-const span = 658;
 const oak = ['#e8bf8e', '#edc491', '#eabc8c', '#e4b584'];
 const maple = ['#dfac7e', '#ecb784', '#eab283', '#e7aa7a'];
 
-function flooring(x: number, y: number) {
-  // Entrance runner turns into a continuous aisle with a brass inlay.
-  const runner = x < -462 && y >= 12 ? Math.abs(x + 558) - 36 : 100;
-  const edge = Math.min(runner, x >= -558 && x < 475 ? Math.abs(y - 12) - 10 : 100);
-  if (edge <= 0) {
-    if (edge === 0) return '#563448';
-    if (edge === -2) return '#ffdc91';
-    if (edge === -4) return (x+y)&2 ? '#fbb979' : '#9a4c55';
-    const diamond = Math.abs(((x+1006)%24)-12) + Math.abs(y-12);
-    if (diamond === 3 || diamond === 0) return '#ffc680';
-    return (x+y)&2 ? '#ab535a' : '#b55959';
+function flooring(u: number, v: number) {
+  // The runner leads straight from the steps to the front of the counter.
+  const across = Math.abs(u + 266);
+  if (v >= 300 && across <= 30) {
+    if (across === 30) return '#563448';
+    if (across === 28) return '#ffdc91';
+    if (across === 26) return (u+v)&2 ? '#fbb979' : '#9a4c55';
+    const diamond = Math.abs((v % 24)-12) + across;
+    if (diamond === 4 || diamond === 0) return '#ffc680';
+    return (u+v)&2 ? '#ab535a' : '#b55959';
   }
-  if (x > 452 && y < -12) {
-    const a = Math.floor((x + y*2)/24), b = Math.floor((x - y*2)/24);
-    return (a+b)&1 ? '#84baba' : '#76a9af';
+  // A continuous woven floor for the creative wing instead of five display plinths.
+  if (u >= -80 && u <= 288 && v >= -285 && v <= 81) {
+    const inset = Math.min(u+80,288-u,v+285,81-v);
+    if (inset === 0) return '#895948';
+    if (inset === 2 || inset === 5) return '#edba85';
+    if (inset < 6) return '#af7865';
+    if ((u+v)%5 === 0) return '#a87162';
+    return ((u-v)&2) ? '#b77f6d' : '#bb8470';
   }
-  const row = Math.floor((y+160)/9);
-  const plank = x+1024+row*23;
-  if ((y+160)%9===0 || plank%62===0) return '#c48d68';
-  if ((y+160)%9===1 && plank%62<39) return '#ffdaa7';
-  return (x < -461 || x > 451 ? maple : oak)[(row*5 + Math.floor(plank/62)*3)%4];
+  if (v < -312) {
+    if (!(u % 16) || !(v % 16)) return '#558b9a';
+    return (Math.floor(u/16)+Math.floor(v/16))&1 ? '#84baba' : '#76a9af';
+  }
+  const row = Math.floor((v+504)/9);
+  const plank = u+1024+row*23;
+  if (v%9===0 || plank%62===0) return '#c48d68';
+  if ((v+504)%9===1 && plank%62<39) return '#ffdaa7';
+  return (v > 198 || u > 312 ? maple : oak)[(row*5 + Math.floor(plank/62)*3)%4];
 }
 
 function shell(c: CanvasRenderingContext2D) {
-  for (let x = -span; x <= span; x++) {
-    const top = back + wallRise(x);
-    const bottom = front - (x < -609 ? Math.min(48, (-609-x)) : x < 0 ? 0 : wallRise(x));
+  for (let x = -814; x <= 810; x++) {
+    const { top, bottom } = section(x);
+    const offset = Math.floor(x/2);
     const strip = (y: number, height: number, color: string) => {
       c.fillStyle = color;
       c.fillRect(x, y, 1, height);
@@ -50,10 +55,11 @@ function shell(c: CanvasRenderingContext2D) {
     if (Math.abs(x) % 48 < 5) strip(bottom + 4, 2, '#ffd887');
 
     for (let y = top; y < bottom; y++) {
-      strip(y, 1, flooring(x,y));
+      strip(y, 1, flooring(y+offset,y-offset));
     }
     // Continuous wainscot, skirting, plaster and rafters on the two exterior walls.
-    const left = x < 0;
+    const left = section(x+2).top < top;
+    const corner = section(x-2).top === section(x+2).top;
     strip(top - 57, 58, '#251d36');
     strip(top - 55, 52, left ? '#b47054' : '#93565a');
     strip(top - 54, 3, left ? '#f4b875' : '#d89664');
@@ -66,9 +72,9 @@ function shell(c: CanvasRenderingContext2D) {
     if (!(x % 5)) strip(top - 12, 8, '#6133485f');
     strip(top - 4, 1, '#ffda8d');
     strip(top - 3, 2, '#79404a');
-    if (Math.abs(x) >= span - 5 || Math.abs(x) === 548) {
+    if (corner || x < -810 || x > 806) {
       strip(top - 50, 50, '#4a2c3e');
-      if (Math.abs(x) !== span && Math.abs(x) !== 548) strip(top - 49, 48, left ? '#bf704e' : '#8f4953');
+      if (!corner) strip(top - 49, 48, left ? '#bf704e' : '#8f4953');
     }
     if (bottom - top > 15) {
       strip(top + 1, 4, '#50314e32');
@@ -76,43 +82,46 @@ function shell(c: CanvasRenderingContext2D) {
     }
   }
   c.save();
-  c.translate(0, back);
+
   drawExterior(c);
   c.restore();
 
+  // Stair treads follow the exposed v=414 edge.
   for (let step=0; step<5; step++) {
-    const y = front - 2 + step*6;
-    for (const [left,w,h,color] of [[-607,98,9,'#301e39'],[-605,94,7,'#985851'],[-605,94,4,'#e3a571'],[-605,94,1,'#ffe8ae'],[-594,72,6,'#904352'],[-594,72,4,'#ba5557']] as const) {
-      c.fillStyle = color;
-      c.fillRect(left-step,y,w+2*step,h);
+    for (let i=-40; i<=40; i++) {
+      const x=-680+i-step*4, y=74+Math.floor(i/2)+step*5;
+      c.fillStyle='#392437';
+      c.fillRect(x,y,1,9);
+      c.fillStyle=Math.abs(i)<30 ? '#9a4054' : '#a66651';
+      c.fillRect(x,y,1,7);
+      c.fillStyle=Math.abs(i)<28 ? '#c3565c' : '#ffda8b';
+      c.fillRect(x,y,1,4);
+      c.fillStyle=Math.abs(i)<28 ? '#df7765' : '#fff3ba';
+      c.fillRect(x,y,1,1);
     }
-    c.fillStyle = '#ffdb86';
-    for (const side of [-1,1]) c.fillRect(-559+side*(34+step),y,2,6);
   }
 }
 
-// Glass fins with a clear break at the runner. Narrow profiles keep adjacent desks visible.
-function partition(c: CanvasRenderingContext2D, x: number, from: number, to: number) {
-  for (let y=from; y<to; y+=24) {
-    for (let i=0; i<24; i++) {
-      const px=x+12-((y-from)%48 === 0 ? i : 23-i), py=y+i;
-      const line=(dy:number,h:number,color:string)=>{
-        c.fillStyle=color;
-        c.fillRect(px,py+dy,1,h);
-      };
-      line(0,5,'#35244736');
-      line(-38,38,'#72d1da80');
-      line(-39,2,'#39516a');
-      line(-38,1,'#efffff');
-      line(-15,3,'#c8fffa99');
-      line(-5,5,'#5995a4');
-      line(-1,2,'#384659');
-      for (let j=0;j<28;j++) if ((i*2+j)%29<4) line(j-35,1,'#f5fffbb0');
-      if (i===0 || i===23) {
-        line(-40,42,'#393451');
-        line(-39,39,i===0?'#abccda':'#526886');
-        line(-40,2,'#fafae0');
-      }
+// A single uninterrupted pane with posts every 32 world units.
+function partition(c: CanvasRenderingContext2D, u: number, v: number, length: number, axis: 1 | -1) {
+  for (let i=0; i<=length; i++) {
+    const x=u-v+axis*i, y=Math.floor((u+v+i)/2);
+    const line=(dy:number,h:number,color:string)=>{
+      c.fillStyle=color;
+      c.fillRect(x,y+dy,1,h);
+    };
+    line(0,4,'#35244736');
+    line(-33,33,'#70cfdb87');
+    line(-35,3,'#334964');
+    line(-34,1,'#e5ffff');
+    line(-15,2,'#d7fffabf');
+    line(-4,4,'#5995a4');
+    line(-1,2,'#384659');
+    for (let j=0;j<27;j++) if ((i+j)%32<3) line(j-31,1,'#f5fffbb0');
+    if (i%32===0 || i===length) {
+      line(-36,38,'#393451');
+      line(-35,36,'#66889d');
+      line(-36,2,'#fff5dc');
     }
   }
 }
@@ -131,31 +140,36 @@ export function foundation() {
     drawFurniture(c, id, 0);
     c.restore();
   };
-  for (const x of [-464,-194,-16,452]) {
-    partition(c,x,-109,-13);
-    partition(c,x,58,130);
-    plant(c,x-4,151,true);
-    plant(c,x+3,-2,false);
-  }
-  place('bench',-616,42,true);
-  place('book-trolley',-627,-43);
-  place('garden',-506,-86,true);
-  place('parcel',-512,96);
-  place('fern',-638,87);
-  place('fern',-413,130);
-  place('printer',-224,143);
-  place('cooler',-158,67);
-  place('bench',-83,118);
-  place('book-trolley',-55,62);
-  place('paint-cart',20,76);
-  place('printer',214,85);
-  place('parcel',215,132);
-  place('fern',366,132);
-  place('snacks',586,-54);
-  place('games-table',599,101);
+  partition(c,-286,195,90,1);
+  partition(c,-148,215,88,-1);
+  partition(c,-157,2,96,1);
+  partition(c,20,78,76,-1);
+  partition(c,-94,-114,84,-1);
+  partition(c,104,-55,89,-1);
+  partition(c,111,-293,94,1);
+  partition(c,253,-169,52,1);
+  place('bench',-733,-9,true);
+  place('book-trolley',-660,-52);
+  place('garden',-423,47,true);
+  place('parcel',-591,93);
+  place('fern',-757,18);
+  place('fern',-308,123);
+  place('printer',-209,94);
+  place('cooler',-129,62);
+  place('bench',-91,98);
+  place('book-trolley',-6,43);
+  place('paint-cart',32,40);
+  place('printer',187,103);
+  place('parcel',220,153);
+  place('fern',320,105);
+  place('snacks',589,-71);
+  place('games-table',462,48);
   place('lounge',office.lounge.x,office.lounge.y);
-  for (const [x,y] of [[-624,9],[-496,20],[-442,-6],[-222,-6],[-163,142],[-52,-69],[141,-12],[293,-9],[416,95],[471,-39],[630,76],[488,131]]) {
+  for (const [x,y] of [[-698,15],[-467,14],[-406,7],[-178,109],[-130,99],[-19,-87],[144,-118],[297,-112],[400,40],[449,-91],[650,32],[507,68],[714,-33]]) {
     plant(c,x,y,true);
+  }
+  for (const [x,y] of [[-593,59],[-639,-42],[-231,111],[177,81],[361,92],[604,51]]) {
+    plant(c,x,y,false);
   }
   return canvas;
 }
@@ -225,11 +239,11 @@ export function drawAmenities(c: CanvasRenderingContext2D, t: number, coffeeActi
   }
   c.restore();
   c.save();
-  c.translate(-117, 47);
+  c.translate(-73, 35);
   drawFurniture(c, 'aquarium', t);
   c.restore();
   c.save();
-  c.translate(623, -8);
+  c.translate(675, -42);
   drawFurniture(c, 'arcade', t);
   c.restore();
 }

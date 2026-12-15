@@ -144,7 +144,7 @@ export class OfficeScene {
     this.fit = fit;
     // Start narrow viewports at the entrance. Reset still frames the whole floor.
     if (!this.floor && initialZoom > 1) {
-      this.camera.x = Math.min(558 * this.scale, (office.width * this.scale - this.w) / 2 + 12);
+      this.camera.x = Math.min(544 * this.scale, (office.width * this.scale - this.w) / 2 + 12);
     }
     this.floor ??= foundation();
     this.bound();
@@ -164,7 +164,7 @@ export class OfficeScene {
   }
 
   zoomBy(factor: number, anchor = this.center) {
-    const next = Math.min(4, Math.max(1, this.zoom * factor));
+    const next = Math.min(6, Math.max(1, this.zoom * factor));
     const ratio = 1 - next / this.zoom;
     this.camera.x += (anchor.x - this.origin.x) * ratio;
     this.camera.y += (anchor.y - this.origin.y) * ratio;
@@ -354,8 +354,8 @@ export class OfficeScene {
       const active = activeId === room.id;
       const x = origin.x + room.x * scale;
       const y = origin.y + room.y * scale;
-      overlays.push({ id: room.id, x, y: y - signs.rise * scale, active });
-      if (x + 160 * scale < 0 || x - 160 * scale > this.w || y + 99 * scale < 0 || y - 50 * scale > this.h) continue;
+      overlays.push({ id: room.id, x, y: y - (signs.rise + (room.id === 'dev' ? 19 : 0)) * scale, active });
+      if (x + 160 * scale < 0 || x - 160 * scale > this.w || y + 130 * scale < 0 || y - 70 * scale > this.h) continue;
       c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(x * dpr), Math.round(y * dpr));
       const interior = this.art.get(room.id)!;
       interior.paint(c, t, active);
@@ -376,10 +376,10 @@ export class OfficeScene {
       this.onTooltip({ x: origin.x + x * scale, y: origin.y + (y - 56) * scale }, 'References', line);
       this.lastTooltip = 'gallery';
     } else if (hover?.person) {
-      const pos = overlays.find((p) => p.id === hover.room)!;
+      const room = this.layout.rooms.find(r => r.id === hover.room)!;
       const p = hover.person;
       const line = p.id === 'orchestrator' ? (this.intake ? 'Open Reception' : 'Ask assistant') : this.lines[p.id] || (p.status === 'working' ? 'Working' : p.status === 'idle' ? 'View profile' : 'Check task log');
-      this.onTooltip({ x: pos.x + p.x * scale, y: pos.y + (p.y + signs.rise - 33) * scale }, p.name, line);
+      this.onTooltip({ x: origin.x + (room.x + p.x) * scale, y: origin.y + (room.y + p.y - 33) * scale }, p.name, line);
       this.lastTooltip = p.id;
     } else if (this.lastTooltip) {
       this.onTooltip(null);

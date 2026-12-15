@@ -19,7 +19,7 @@ const paper = '#fff9da';
 const shadow = (col('#362042') & 0xffffff) | 0x56000000;
 
 type Furnishing = RoomId | 'lounge' | 'cafe' | 'arcade' | 'garden' | 'aquarium' | 'turntable' | 'doormat'
-  | 'front-counter' | 'front-chair' | 'workbench' | 'testbench' | 'printer' | 'parcel' | 'fern' | 'snacks'
+  | 'ficus' | 'jade' | 'front-counter' | 'front-chair' | 'workbench' | 'testbench' | 'printer' | 'parcel' | 'fern' | 'snacks'
   | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active' | 'turntable-active';
 function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   const layer = new PixelBuffer(floor.w, floor.h);
@@ -315,6 +315,48 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   }
 
   switch (id) {
+    case 'ficus':
+    case 'jade': {
+      const tall = id === 'ficus';
+      const ceramic: Paint = ['#ffedb4','#ffc07c','#e7804c','#954354'];
+      const foliage: Paint[] = [
+        ['#caf071','#7aba47','#378454','#18514d'],
+        ['#9de671','#52b85e','#28815d','#18474a'],
+        ['#eeff96','#aad953','#58a644','#24654c'],
+      ];
+      const pot = tall ? 14 : 10;
+      const a = 8 - pot / 2;
+      top(a - 1,a,0,pot + 6,pot + 1,'',true);
+      box(a+2,a+2,0,pot-4,pot-4,2,darkWood);
+      box(a+1,a+1,2,pot-2,pot-2,7,ceramic);
+      face(a+3,a+pot-1,4,2,4,ceramic[1]);
+      box(a-1,a-1,9,pot+2,pot+2,3,birch);
+      top(a+1,a+1,12,pot-2,pot-2,ink);
+      top(a+2,a+2,12,pot-4,pot-4,darkWood[3]);
+      top(a+3,a+4,12,2,1,wood[2]);
+      box(7,7,12,3,3,tall ? 13 : 7,wood);
+      function leaves(u: number,v: number,z: number,r: number,tone: number) {
+        const m = foliage[tone];
+        box(u,v,z,r,r,5,m,'#193d3e');
+        box(u+1,v+1,z+5,r-2,r-2,2,m,m[2]);
+        top(u+2,v+2,z+7,2,2,m[0]);
+        face(u+1,v+r,z+3,2,2,m[1]);
+      }
+      if (tall) {
+        leaves(0,0,20,9,1);
+        leaves(10,1,21,9,0);
+        leaves(-2,8,19,10,0);
+        leaves(9,9,20,9,1);
+        leaves(3,3,27,10,2);
+        leaves(8,10,26,6,0);
+      } else {
+        leaves(2,2,16,7,0);
+        leaves(8,4,16,7,1);
+        leaves(3,9,15,7,2);
+        leaves(6,5,21,6,0);
+      }
+      break;
+    }
     case 'printer': {
       // Floor-standing copier, output tray, feeder and a tilted control panel.
       box(0, 0, 0, 26, 20, 18, steel);
@@ -621,14 +663,19 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
     }
     case 'front-counter': {
       // Walnut counter with a pale stone cap, open guest book and brass bell.
-      box(21, 21, 0, 40, 15, 16, darkWood);
-      for (let a = 23; a < 60; a += 3) face(a, 36, 2, 1, 12, wood[2]);
-      face(22, 36, 2, 39, 1, brass[1]);
-      face(34, 36, 5, 15, 7, ink);
-      face(35, 36, 6, 13, 5, brass[1]);
-      face(37, 36, 8, 9, 1, darkWood[3]);
-      box(19, 19, 16, 44, 19, 3, ivory);
-      lamp(24, 24, 19, wine);
+      // Return on the right, walnut slats and a continuous brass kickplate.
+      box(56, 1, 0, 15, 38, 17, darkWood);
+      box(54, 0, 17, 19, 40, 3, ivory);
+      box(3, 21, 0, 68, 18, 16, darkWood);
+      for (let a = 5; a < 70; a += 3) face(a, 39, 2, 1, 13, wood[2]);
+      face(4, 39, 2, 67, 1, brass[1]);
+      face(4, 39, 15, 67, 1, brass[0]);
+      face(29, 39, 5, 19, 8, ink);
+      face(30, 39, 6, 17, 6, brass[1]);
+      face(33, 39, 9, 11, 1, darkWood[3]);
+      box(1, 19, 16, 72, 22, 3, ivory);
+      lamp(10, 25, 19, wine);
+      blossom(62, 9, 20);
       top(31, 22, 19, 17, 12, wine[3]);
       for (const a of [32, 40]) {
         top(a, 23, 19, 7, 10, paper);
@@ -839,7 +886,10 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
         face(37, 10, 33, 1, 5, '#292238');
         face(46, 10, 33, 1, 5, '#292238');
       });
-      table(13, 13, 48, 20, wood);
+      table(6, 11, 61, 22, birch);
+      box(7,14,0,11,17,10,steel);
+      face(9,31,2,7,7,ink);
+      face(10,31,6,5,1,teal[1]);
       monitor(16, 16, 'code');
       monitor(38, 16, 'code');
       keys(28, 25, 13);
@@ -898,6 +948,18 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
     case 'testbench':
     case 'qa': {
       if (id === 'qa') mirror(() => arcade(violet, 'game'));
+      if (id === 'testbench') {
+        table(12, 9, 56, 23, steel);
+        box(14,11,13,31,3,18,coal);
+        display(16,14,15,'landscape',28,14);
+        box(49,12,13,10,11,16,ivory);
+        face(51,23,15,2,11,ink);
+        face(55,23,16,2,2,teal[1]);
+        keys(24,23,13,17);
+        cup(60,26,13,wine);
+        chair(32,36,teal,true);
+        break;
+      }
       table(20, 9, 39, 21, birch);
       box(24, 10, 13, 23, 12, 18, ivory);
       face(25, 22, 14, 22, 16, steel[2]);

@@ -27,29 +27,48 @@ export function departmentRoom(id: RoomId): OfficeId {
   return Object.hasOwn(ROOMS, id) ? id as OfficeId : 'design';
 }
 
-// Screen-space anchors shared by furniture, staff, signs and pointer targets.
+// World axes project to (1, 1/2) and (-1, 1/2). Each bay overlaps
+// its neighbour, so the floor has continuous aisles and a stepped silhouette.
+export const bays = [
+  [-400,-134,198,414], [-292,38,-22,316], [-178,146,-122,170],
+  [-104,312,-312,104], [98,390,-420,-144],
+] as const;
+
+export function section(x: number) {
+  const offset = Math.floor(x / 2);
+  let top = Infinity, bottom = -Infinity;
+  for (const [u0,u1,v0,v1] of bays) {
+    const near = Math.max(u0 - offset, v0 + offset);
+    const far = Math.min(u1 - offset, v1 + offset);
+    if (near <= far) {
+      top = Math.min(top, near);
+      bottom = Math.max(bottom, far);
+    }
+  }
+  return { top, bottom };
+}
+
 export const office = {
-  width: 1344,
-  height: 456,
-  lounge: { x: 550, y: 29 },
-  cafe: { x: 523, y: -86 },
-  turntable: { x: -124, y: 98 },
-  gallery: { x: -106, y: -74 },
+  width: 1648, height: 568,
+  lounge: { x: 556, y: -24 },
+  cafe: { x: 508, y: -115 },
+  turntable: { x: -54, y: 90 },
+  gallery: { x: -59, y: -86 },
   rooms: [
-    { id: 'dev', x: -328, y: -91 },
-    { id: 'art', x: 64, y: -91 },
-    { id: 'design', x: 218, y: -91 },
-    { id: 'audio', x: 372, y: -91 },
-    { id: 'orchestrator', x: -558, y: -31 },
-    { id: 'qa', x: -328, y: 44 },
-    { id: 'copy', x: 115, y: 44 },
-    { id: 'marketing', x: 319, y: 44 },
+    { id: 'design', x: 227, y: -131 },
+    { id: 'dev', x: -268, y: -100 },
+    { id: 'art', x: 85, y: -90 },
+    { id: 'audio', x: 372, y: -79 },
+    { id: 'orchestrator', x: -544, y: -21 },
+    { id: 'qa', x: -306, y: 29 },
+    { id: 'copy', x: 103, y: 27 },
+    { id: 'marketing', x: 260, y: 47 },
   ] satisfies Room[],
 };
 
-export const stations = { dev: [-78, 0, 78], qa: [-48, 48] };
+export const stations = { dev: [-62, 0, 62], qa: [-42, 42] };
 export function extension(id?: OfficeId) {
-  return id === 'dev' ? 78 : id === 'qa' ? 48 : 0;
+  return id === 'dev' ? 62 : id === 'qa' ? 42 : 0;
 }
 
 // The smallest whole-map preview uses pictograms to keep all eight zones distinct.
@@ -69,12 +88,15 @@ export function fitOffice(width: number, height: number, toolbarHeight = 0) {
   const fit = Math.max(.01, Math.min((width - 22) / office.width, available / office.height));
   // Start with readable signage on phones. Zooming out reveals the entire floor.
   const readable = width <= 700 ? .94 : .75;
-  return { center, fit, initialZoom: Math.min(4, Math.max(1, readable / fit)) };
+  return { center, fit, initialZoom: Math.min(6, Math.max(1, readable / fit)) };
 }
 
 export function insideRoom(x: number, y: number, id?: OfficeId) {
-  if (id === 'orchestrator' && Math.abs(x) < 70 && y >= -163 && y < 0) return true;
-  if (extension(id)) return Math.abs(x) <= extension(id) + 52 && y >= -18 && y <= 84;
+  if (id === 'orchestrator' && Math.abs(x) < 53 && y >= x / 2 - 131 && y < 0) return true;
+  if (extension(id)) {
+    const u = y - 40 + x / 2, v = y - 40 - x / 2;
+    return Math.abs(u) <= extension(id) + 58 && v >= -59 && v <= 46;
+  }
   const edge = Math.abs(x) / 2;
   return edge <= 76 / 2 && y >= edge - 22 && y <= 80 - edge;
 }

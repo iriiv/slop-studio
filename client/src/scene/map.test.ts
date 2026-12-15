@@ -62,7 +62,7 @@ test('the entrance, technical team, gallery, creative wing and cafe run left to 
   const main = office.rooms.find((r) => r.id === 'orchestrator')!;
   const dev = office.rooms.find(room => room.id === 'dev')!;
   const qa = office.rooms.find(room => room.id === 'qa')!;
-  assert.ok(main.x < dev.x && dev.x === qa.x && dev.y < qa.y);
+  assert.ok(main.x < dev.x && Math.abs(dev.x - qa.x) < 60 && dev.y < qa.y);
   assert.ok(qa.x < office.gallery.x && office.gallery.x < office.lounge.x);
   assert.deepEqual([...roomIds].sort(), expected);
   assert.deepEqual(office.rooms.map((room) => room.id).sort(), expected);

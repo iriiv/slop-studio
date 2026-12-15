@@ -207,7 +207,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         <div className="map-zoom" role="group" aria-label="Map controls">
           <button type="button" aria-label="Zoom out" title="Zoom out" disabled={zoom <= 100} onClick={() => sceneRef.current?.zoomBy(1 / 1.3)}>−</button>
           <button type="button" className="map-reset" aria-label={zoom + '% · Reset view to 100%'} title="Reset view to 100%" onClick={() => sceneRef.current?.reset()}>{zoom}%</button>
-          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 400} onClick={() => sceneRef.current?.zoomBy(1.3)}>+</button>
+          <button type="button" aria-label="Zoom in" title="Zoom in" disabled={zoom >= 600} onClick={() => sceneRef.current?.zoomBy(1.3)}>+</button>
         </div>
         </div>
       </div>

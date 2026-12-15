@@ -1,3 +1,4 @@
+import { section } from './map';
 const INK = '#292238';
 const SHADE = '#46325446';
 const PAPER = '#fff5d8';
@@ -8,15 +9,13 @@ const PINK = '#ff7095';
 const BLUE = '#508aba';
 const SLATE = '#514969';
 
-// The long back wall meets two short diagonal returns.
-export function wallRise(x: number) { return Math.max(0, Math.abs(x) - 548) >> 1; }
 type Paint = (x: number, y: number, width: number, height: number, color: string) => void;
 
 function panel(ctx: CanvasRenderingContext2D, left: number, top = 33): Paint {
   return (x, y, width, height, color) => {
     ctx.fillStyle = color;
     for (let u = left + x; u < left + x + width; u++) {
-      ctx.fillRect(u, wallRise(u) - top + y, 1, height);
+      ctx.fillRect(u, section(u).top - top + y, 1, height);
     }
   };
 }
@@ -450,15 +449,12 @@ function gauges(p: Paint, t: number) {
 }
 
 function launchSign(ctx: CanvasRenderingContext2D) {
-  const p: Paint = (x,y,w,h,color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(x-615, y-74, w, h);
-  };
-  frame(p, 114, 68, '#302740', BRASS);
-  for (let x=4; x<111; x+=5) p(x,3,1,62,'#39304b');
-  p(3,3,108,1,GOLD);
-  p(3,64,108,1,GOLD);
-  motif(p,29,6,[
+  const p = panel(ctx,-596,75);
+  frame(p,104,68,'#302740',BRASS);
+  for (let x=4; x<101; x+=5) p(x,3,1,62,'#39304b');
+  p(3,3,98,1,GOLD);
+  p(3,64,98,1,GOLD);
+  motif(p,24,6,[
     '.................1',
     '..............1111',
     '...........111111.',
@@ -483,28 +479,29 @@ function launchSign(ctx: CanvasRenderingContext2D) {
 }
 export function drawExterior(ctx: CanvasRenderingContext2D) {
   const at = (x: number, top = 44) => panel(ctx, x, top);
-  windowView(at(-644), 37, 'park', 0);
-  windowView(at(-493), 49, 'park', 0);
+  windowView(at(-790), 72, 'park', 0);
+  clock(at(-705), GOLD, 0);
+  windowView(at(-678), 67, 'park', 0);
   launchSign(ctx);
-  windowView(at(-406), 60, 'park', 0);
-  poster(at(-335, 40), 'sail');
-  poster(at(-307, 46), 'flower');
-  poster(at(-279, 40), 'mountain');
-  windowView(at(-247), 68, 'park', 0);
-  noticeboard(at(-165, 42), 'plan');
-  clock(at(-110, 40), GOLD, 0);
-  windowView(at(-84), 72, 'park', 0);
-  windowView(at(12), 70, 'park', 0);
-  neon(at(96, 43), 0);
-  gauges(at(157, 44), 0);
-  windowView(at(226), 66, 'park', 0);
-  lifeMeter(at(303, 42), 0);
-  noticeboard(at(364), 'testing');
-  windowView(at(440), 84, 'sunset', 0);
-  record(at(540), GOLD);
-  windowView(at(578), 63, 'sunset', 0);
-  // Little brass wall lights between the frames and trails of hanging ivy.
-  for (const x of [-342, -254, -91, 89, 219, 358]) {
+  windowView(at(-481), 72, 'park', 0);
+  kanban(at(-397));
+  windowView(at(-338), 60, 'park', 0);
+  gauges(at(-262), 0);
+  noticeboard(at(-205), 'testing');
+  poster(at(-145), 'sail');
+  poster(at(-117), 'flower');
+  poster(at(-89), 'mountain');
+  record(at(-42), GOLD);
+  windowView(at(27), 82, 'park', 0);
+  noticeboard(at(126), 'plan');
+  windowView(at(220), 86, 'park', 0);
+  neon(at(326), 0);
+  record(at(426), GOLD);
+  windowView(at(456), 54, 'sunset', 0);
+  windowView(at(530), 82, 'sunset', 0);
+  lifeMeter(at(628), 0);
+  windowView(at(701), 88, 'sunset', 0);
+  for (const x of [-712,-405,-350,-270,-152,14,118,195,315,403,521,620,694]) {
     const p = at(x - 3, 39);
     p(-2, -2, 11, 14, '#ffce632e');
     p(2, 1, 3, 13, INK);
@@ -514,7 +511,7 @@ export function drawExterior(ctx: CanvasRenderingContext2D) {
     p(2, 3, 2, 5, PAPER);
     p(1, 11, 5, 1, INK);
   }
-  for (const x of [-173, 1, 297]) {
+  for (const x of [-802,-485,-160,6,181,395,681,798]) {
     const p = at(x, 51);
     for (let i = 0; i < 13; i++) {
       const n = Math.round(1.5 * Math.sin(i / 2));

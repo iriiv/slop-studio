@@ -55,10 +55,11 @@ function position(person: EmployeeView, index: number, count: number, t: number)
       const desk = count === 1 && room === 'dev' ? 0 : desks[index];
       const phase = (t + index * 3) % 12;
       const walk = working ? 0 : Math.max(0, Math.min(1, phase - 6, 10 - phase));
-      return { x: desk - 3 + Math.round(14 * walk), y: 40 + Math.round(14 * walk),
+      return { x: desk - 3 + Math.round(14 * walk), y: 40 + desk / 2 + Math.round(14 * walk),
         direction: walk === 0 ? 'up' : 'down', step: walk > 0 && walk < 1 ? 1 + Math.floor(t * 7) % 2 : 0 };
     }
-    return { x: (index - desks.length) * 26 - 78, y: 72, direction: 'down', step: 0 };
+    const x = (index - desks.length) * 22 - 74;
+    return { x, y: 73 + Math.floor(x / 2), direction: 'down', step: 0 };
   }
   if (count > 5) {
     const back = index < 5;
