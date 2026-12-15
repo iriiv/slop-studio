@@ -110,16 +110,29 @@
 .chat-markdown table { display: block; overflow: auto; }
 .chat-markdown :is(th,td) { border: 1px solid #d3cdd6; text-align: left; padding: 4px 8px; }
 .thread [role="alert"] { margin-top: 10px; color: var(--red-dark); }
-.composer { margin: 10px 12px 4px; border: 2px solid var(--ink); padding: 8px; background: var(--paper); }
+.composer { container-type: inline-size; margin: 10px 12px 4px; border: 2px solid var(--ink); padding: 8px; background: var(--paper); }
 .composer:focus-within { border-color: var(--carpet); }
 .composer textarea.input { display: block; resize: vertical; min-height: 42px; max-height: 24dvh; padding: 0 4px; min-width: 0; font-size: 17px; }
 .chat-actions {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: flex;
+  align-items: center;
   gap: 8px;
   margin-top: 6px;
 }
-.chat-actions .btn:first-child { justify-self: start; }
+.chat-actions .btn { flex: none; min-height: 36px; gap: 5px; padding: 5px 8px; font-size: 15px; white-space: nowrap; }
+.chat-actions .btn svg { width: 18px; height: 18px; }
+.chat-actions .btn--ghost { padding-inline: 3px; }
+.chat-actions .btn--ghost svg { display: none; }
+.chat-actions .chat-send { margin-left: auto; width: 42px; }
+@container (max-width: 430px) {
+  .chat-actions .btn--ghost svg { display: block; }
+  .chat-actions .btn--ghost span { display: none; }
+  .chat-actions .btn--ghost { width: 36px; }
+}
+@container (max-width: 365px) {
+  .chat-actions .btn span { display: none; }
+  .chat-actions .btn { width: 40px; min-height: 40px; }
+}
 .chat-privacy { font: 400 14px/1.3 var(--font-ui); padding: 5px 14px 10px; }
 .chat-privacy[open] summary { margin-bottom: 5px; }
 @media (max-width: 760px) {
@@ -133,14 +146,12 @@
   .roadmap__plan ol { grid-template-columns: 1fr; }
   .composer { margin-inline: 7px; padding: 6px; }
   .chat-actions { gap: 5px; }
-  .chat-actions .btn { padding-inline: 5px; gap: 4px; }
   .chat-meta { padding-inline: 10px; }
   .thread { font-size: 17px; }
   .brief-answer { display: block; }
   .brief-answer b { display: block; }
 }
 @media (max-width: 400px) {
-  .chat-actions .btn svg { display: none; }
   .chat-meta { gap: 4px; padding-inline: 6px; }
   .chat-meta:has(.btn--ghost) .chat-model > span:last-child { display: none; }
   .chat-meta > .btn--ghost { padding-inline: 2px; }

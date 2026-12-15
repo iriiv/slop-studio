@@ -10,6 +10,7 @@ import { fmtWhen } from '../lib/format';
 import { act, useApp } from '../lib/store';
 import { Badge, Button, Loading, MarkdownView } from '../ui/kit';
 import { ModelBadge } from '../ui/ModelBadge';
+import { Icon } from '../ui/PixelArt';
 import { Window } from '../ui/Window';
 
 type ProjectWindow = { project: Project; onClose: () => void };
@@ -284,24 +285,28 @@ export function ChatWindow({ project, sessionKey, onClose }: ProjectWindow & { s
       </div>
       {purpose && enabled && <>
         <form className="composer" onSubmit={e => { e.preventDefault(); void send(); }}>
-          <textarea className="input" rows={2} maxLength={4000} aria-label="Question for Codex"
-            placeholder="Ask about your game…" value={question} disabled={sending}
+          <textarea className="input" rows={2} maxLength={4000} aria-label="Message to Codex"
+            placeholder="Write a reply or ask a question…" value={question} disabled={sending}
             onChange={e => change({ question: e.target.value })} onKeyDown={e => {
               if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void send(); }
             }} />
           <div className="chat-actions">
-            <Button size="sm" variant="ghost" disabled={!question.trim() || sending} onClick={() => void saveIdea(question)}>Add to brief</Button>
+            <Button size="sm" variant="ghost" title="Add to brief" aria-label="Add to brief" disabled={!question.trim() || sending}
+              onClick={() => void saveIdea(question)}><Icon name="checklist" px={1} /><span>Add to brief</span></Button>
             {(purpose === 'orchestrator' || purpose === 'art') && project.assistant !== 'local' &&
-              <Button type="button" size="sm" icon="image" aria-expanded={art?.key === sessionKey} onClick={() => {
+              <Button type="button" size="sm" icon="image" aria-expanded={art?.key === sessionKey}
+                aria-label={art?.key === sessionKey ? 'Hide art' : 'Create image'} title={art?.key === sessionKey ? 'Hide art' : 'Create image'} onClick={() => {
                 follow.current = true;
                 setArt(art?.key === sessionKey ? undefined : { key: sessionKey, brief: question.trim() });
-              }}>{art?.key === sessionKey ? 'Hide art' : 'Create image'}</Button>}
-            <Button size="sm" icon="team" onClick={() => navigate('/p/' + project.id + '/tasks?run=team', { state: { goal: question } })}>Run team</Button>
-            <Button type="submit" size="sm" variant="carpet" disabled={!transcript || !!syncError || !question.trim() || running}>Ask Codex</Button>
+              }}><span>{art?.key === sessionKey ? 'Hide art' : 'Create image'}</span></Button>}
+            <Button size="sm" icon="team" title="Run team" aria-label="Run team"
+              onClick={() => navigate('/p/' + project.id + '/tasks?run=team', { state: { goal: question } })}><span>Run team</span></Button>
+            <Button type="submit" className="chat-send" variant="carpet" aria-label="Send message" title="Send message (Enter)"
+              disabled={!transcript || !!syncError || !question.trim() || running}><Icon name="send" px={1.5} /></Button>
           </div>
         </form>
         <details className="chat-privacy soft fine">
-          <summary>Ask Codex uses tokens · What gets sent?</summary>
+          <summary>Sending a message uses tokens · What gets sent?</summary>
           Your message continues this project’s Codex session. {settings.codexProjectContext
             ? 'The request includes your idea, interview, team and reference notes.'
             : 'No new project details are added.'} Add to brief saves locally.
