@@ -35,7 +35,7 @@
   background-image: radial-gradient(#473e60 1px, transparent 1px);
   background-size: 12px 12px;
 }
-.review-cover { aspect-ratio: 4/3; overflow: hidden; border-bottom: 2px solid var(--ink); }
+.review-cover { flex: none; aspect-ratio: 4/3; overflow: hidden; border-bottom: 2px solid var(--ink); }
 .review-cover > span { position: absolute; bottom: 7px; left: 8px; background: #221c3be8; padding: 3px 8px; font-size: 14px; }
 .review-cover > svg { position: absolute; inset: 0; margin: auto; filter: drop-shadow(2px 3px 0 var(--ink)); }
 .review-cover :is(img,video), .review-strip img, .review-local :is(img,video) {
@@ -87,7 +87,9 @@
 }
 
 .asset-group, .asset-entry { display: grid; min-width: 0; gap: 12px; align-content: start; overflow-wrap: anywhere; }
-.asset-entry .review-tile { width: 100%; }
+.asset-entry .review-tile { width: 100%; height: auto; }
+.asset-entry .review-cover img { object-fit: contain; }
+.asset-group h3 { font: 600 18px var(--font-display); color: var(--carpet-dark); }
 .asset-download { color: var(--carpet-dark); text-decoration: underline; overflow-wrap: anywhere; }
 .asset-download:hover { color: var(--ink); }
 .model-picker { width: 100%; font: inherit; color: inherit; }

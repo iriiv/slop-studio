@@ -152,7 +152,8 @@ export interface ActivityItem {
 }
 
 export interface Task {
-  imageKind?: 'concept' | 'texture' | 'sprite';
+  writtenBrief?: boolean;
+  imageKind?: 'concept' | 'texture' | 'sprite' | 'icon';
   studioId?: string;
   autopilot?: boolean;
   repairRound?: number;

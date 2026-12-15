@@ -92,7 +92,7 @@ export function AssetLibrary({ project, items, open }: Pick<BoardProps, 'project
             <span className={'review-state ' + item.status}>{statuses[item.status]}</span>
           </button>
           {item.modelFile ? <ModelLink item={item} /> :
-            <a className="asset-download" href={mediaUrl(item, 0) + '?download=1'} download>Download {item.media[0].filename}</a>}
+            <a className="asset-download" href={mediaUrl(item, 0) + '?download=1'} download title={item.media[0].filename}>Download {item.media[0].kind} · {item.media[0].filename.split('.').pop()?.toUpperCase()}</a>}
         </div>;
       })}</div>
     </section>)}

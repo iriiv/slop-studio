@@ -97,6 +97,11 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
   const finished = new Set(completed.map(t => t.id));
   const visible = tasks.map(t => t.status !== 'done' && finished.has(t.id) ? { ...t, status: 'done' as const } : t).filter((t) => !hideCancelled || t.status !== 'cancelled');
   const open = tasks.find((t) => t.id === (linkedId ?? openId)) ?? null;
+  const openCard = (task: Task) => {
+    const item = state.gallery?.find(i => i.projectId === project.id && i.taskId === task.id && i.status === 'pending');
+    if (item) navigate('/p/' + project.id + '/gallery?item=' + item.id);
+    else setOpenId(task.id);
+  };
   const closeTask = () => {
     setOpenId(null);
     if (linkedId) setParams({}, { replace: true });
@@ -116,6 +121,10 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
   };
   const [advancing, setAdvancing] = useState(false);
 
+  if (creating) return <NewTaskForm project={project} employeeId={location.state?.employeeId}
+    onDone={() => setCreating(false)} onCreated={id => { setCreating(false); setOpenId(id); }} />;
+  if (open) return <TaskModal key={open.id} project={project} task={open} onClose={closeTask}
+    onHistory={history ? undefined : () => { closeTask(); setHistory(true); }} />;
   if (history) {
     const back = () => setHistory(false);
     const date = (task: Task) => state.gallery?.find(item => item.taskId === task.id)?.reviewedAt
@@ -132,7 +141,6 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
           </button>
         ))}
       </div>
-      {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} />}
     </Window>;
   }
 
@@ -150,7 +158,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
     <Window
       title="Tasks"
       icon="checklist"
-      onClose={open ? closeTask : onClose}
+      onClose={onClose}
       size="wide"
       footer={
         <>
@@ -212,11 +220,11 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
                 </div>
                 {visible
                   .filter((t) => column.statuses.includes(t.status))
-                  .map((task) => <TaskCard key={task.id} task={task} onOpen={() => setOpenId(task.id)} />)}
+                  .map((task) => <TaskCard key={task.id} task={task} onOpen={() => openCard(task)} />)}
                 {column.id === 'done' && failed.length > 0 && (
                   <>
                     <div className="kanban__title">{hideCancelled ? 'Failed' : 'Failed or canceled'}</div>
-                    {failed.map((task) => <TaskCard key={task.id} task={task} onOpen={() => setOpenId(task.id)} />)}
+                    {failed.map((task) => <TaskCard key={task.id} task={task} onOpen={() => openCard(task)} />)}
                   </>
                 )}
               </div>
@@ -225,8 +233,6 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
         )}
       </div>
 
-      {creating && <NewTaskForm project={project} onDone={() => setCreating(false)} />}
-      {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} onHistory={() => { closeTask(); setHistory(true); }} />}
     </Window>
   );
 }
@@ -288,6 +294,24 @@ async function queueStudioTask(project: Project, task: Task, state: AppState) {
   return true;
 }
 
+type Output = NonNullable<Task['imageKind']> | 'brief' | 'auto';
+function suggestedImage(title: string): NonNullable<Task['imageKind']> {
+  if (/icon|иконк|иконок|логотип|logo/i.test(title)) return 'icon';
+  if (/texture|текстур/i.test(title)) return 'texture';
+  if (/sprite|спрайт/i.test(title)) return 'sprite';
+  return 'concept';
+}
+function ArtOutput({ value, change, title, locked }: { value: Output; change: (v: Output) => void; title: string; locked?: boolean }) {
+  const labels = { icon: 'Game icon', concept: 'Concept art', texture: 'Texture', sprite: 'Sprite' };
+  return <label className="field"><span className="field__label">Deliverable</span>
+    <span className="px px--sunken"><select className="input" value={value} onChange={e => change(e.target.value as Output)}>
+      {!locked && <option value="auto">Auto · {labels[suggestedImage(title)]}</option>}
+      {Object.entries(labels).map(([id,label]) => <option key={id} value={id}>{label}</option>)}
+      {!locked && <option value="brief">Written brief only</option>}
+    </select></span>
+  </label>;
+}
+
 function TaskModal({ project, task, onClose, onHistory }: { project: Project; task: Task; onClose: () => void; onHistory?: () => void }) {
   const state = useApp((s) => s.state)!;
   const navigate = useNavigate();
@@ -302,8 +326,11 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
   const openPreview = (id: string) => navigate(`/p/${project.id}/gallery?item=${id}`);
   const approved = task.docPath && state.docs[project.id]?.[task.docPath]?.status === 'approved';
   const next = taskRoute(state.settings, project, task, team.find(e => e.id === task.assigneeId)?.roleId);
-  const [optedIn, setUseCodex] = useState(false);
-  const useCodex = (project.assistant !== 'local' && state.settings.codexEnabled) && (live || godot || !!task.imageKind || optedIn);
+  const useCodex = project.assistant !== 'local' && state.settings.codexEnabled;
+  const artist = team.find(e => e.id === task.assigneeId)?.roleId === 'artist-2d';
+  const [output, setOutput] = useState<Output>();
+  const deliverable = output ?? task.imageKind ?? (artist && task.createdBy === 'user' && !task.mode && !task.writtenBrief ? 'auto' : 'brief');
+  const imageKind = task.kind === 'art' && deliverable !== 'brief' ? deliverable === 'auto' ? suggestedImage(task.title) : deliverable : undefined;
   const images = referencesOf(state, project.id)
     .filter((image) => image.kind === 'image' && task.description.includes(referencePath(image)));
   const block = referenceBlock(images);
@@ -322,7 +349,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
               value={task.assigneeId ?? ''}
               disabled={running || busy || Boolean(preview)}
               onChange={(event) => {
-                setUseCodex(false);
+                setOutput(undefined);
                 void act(() => api.patch(base, { assigneeId: event.target.value || null }), 'Assignment updated');
               }}
             >
@@ -344,6 +371,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
     setBusy(false);
   };
   const run = async () => {
+    if (!useCodex) return navigate('/p/' + project.id + '/settings');
     const status = task.docPath && state.docs[project.id]?.[task.docPath]?.status;
     if (task.kind === 'doc' && status !== 'empty' && !window.confirm('Replace this document with a new draft?')) return;
     setBusy(true);
@@ -353,10 +381,9 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
         if (!await queueStudioTask(project, task, state)) return;
         navigate('/p/' + project.id, { replace: true });
       } else {
-        await api.post(base + '/run', useCodex ? { useCodex, confirmImage: !!task.imageKind, model: next.model, tier: next.tier } : { useCodex });
+        await api.post(base + '/run', { useCodex: true, imageKind, confirmImage: !!imageKind, model: next.model, tier: next.tier });
       }
-      toast(useCodex ? 'Codex task queued' : 'Demo task queued', 'ok');
-      setUseCodex(false);
+      toast('Codex task queued', 'ok');
     } catch (error) {
       setProblem(error instanceof Error ? error.message : 'Could not start this task.');
     } finally { setBusy(false); }
@@ -365,6 +392,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
   return (
     <Window
       title={task.title}
+      onBack={onClose}
       icon={task.kind === 'review' ? 'search' : 'checklist'}
       onClose={onClose}
       size="narrow"
@@ -396,10 +424,10 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
               variant="teal"
               icon="play"
               onClick={run}
-              disabled={Boolean(approved) || !task.assigneeId || busy || ((live || godot || !!task.imageKind) && !useCodex)}
+              disabled={Boolean(approved) || !task.assigneeId || busy}
               title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
             >
-              {busy ? (live ? 'Checking Studio…' : 'Starting…') : task.imageKind ? 'Generate image' : live ? 'Run in Studio' : godot ? task.kind === 'dev' ? 'Build with Codex' : 'Review code' : useCodex ? 'Run with Codex' : 'Run demo'}
+              {busy ? (live ? 'Checking Studio…' : 'Starting…') : !useCodex ? 'Enable Codex' : imageKind ? imageKind === 'icon' ? 'Generate icon' : 'Generate image' : live ? 'Run in Studio' : godot ? task.kind === 'dev' ? 'Build with Codex' : 'Review code' : 'Run with Codex'}
             </Button>
           )}
         </>
@@ -430,17 +458,17 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
             </> : reviewing ? <p>{task.docPath ? 'Read the draft or accept it now.' : 'Accept this result or come back later.'}</p>
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
         </section>
-        {!running && task.imageKind && !preview && <p className="soft">Generate one image with Codex. This uses credits.{previous ? ' The previous preview and revision notes will be sent.' : ''}</p>}
+        {!running && !preview && task.kind === 'art' && useCodex &&
+          <ArtOutput value={deliverable} change={setOutput} title={task.title} locked={!!task.imageKind} />}
+        {!running && imageKind && useCodex && !preview && <p className="soft">Generate one image with Codex. This uses your image allowance.{images.length > 0 && ' Attached reference images will be sent to Codex.'}{previous ? ' The previous preview and revision notes will be sent.' : ''}</p>}
         {!running && task.kind === 'dev' && ['review', 'done'].includes(task.status) && <ArtOffer project={project} stage="update" />}
-        {!running && task.kind === 'art' && !task.imageKind && !preview && <ArtOffer project={project} stage="brief" brief={task.description} />}
+        {!running && !preview && !imageKind && useCodex && !live && !godot && <p className="soft">Running this task uses Codex tokens.</p>}
         {problem && <div role="alert" className="sticky px px--sticky">{problem}</div>}
         {project.assistant !== 'local' && state.settings.codexEnabled && task.mode === 'codex' &&
           <div><Button icon="chat" variant="ghost" onClick={() => navigate(sessionPath(project, 'task-' + task.id))}>View Codex session</Button></div>}
         {running && task.log.findLast(e => e.kind === 'handoff')?.text}
         {preview?.playtest?.verdict === 'fail' && <p>{reviewNote(preview.playtest.reason)}</p>}
-        <AutoApprove project={project} />
-        {!running && !preview && !approved && !reviewing && !live && !godot && !task.imageKind && (project.assistant !== 'local' && state.settings.codexEnabled) &&
-          <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+        {!imageKind && <AutoApprove project={project} />}
         {needsOwner && ownerField}
         <details className="task-logs" onToggle={event => setShowLogs(event.currentTarget.open)}>
           <summary>Task details, files &amp; activity</summary>
@@ -460,8 +488,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
           </div>
         )}
         {!live && !preview && !approved && (reviewing || task.status === 'done') && <div className="stack">
-          {!task.imageKind && !godot && (project.assistant !== 'local' && state.settings.codexEnabled) && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
-          <Button disabled={busy || !task.assigneeId || (godot && !useCodex)} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
+          <Button disabled={busy || !task.assigneeId} onClick={run}>{!useCodex ? 'Enable Codex' : imageKind ? 'Generate image' : 'Run again with Codex'}</Button>
         </div>}
         {(previous || (canSubmit && !preview)) && <div className="row">
           {previous && <Button onClick={() => openPreview(previous.id)}>Previous version</Button>}
@@ -540,14 +567,18 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
   );
 }
 
-function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void }) {
+function NewTaskForm({ project, onDone, employeeId, onCreated }: { project: Project; onDone: () => void; employeeId?: string; onCreated: (id: string) => void }) {
   const formId = useId();
   const state = useApp((s) => s.state)!;
   const team = employeesOf(state, project.id);
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [kind, setKind] = useState<TaskKind>('dev');
-  const [assigneeId, setAssigneeId] = useState('');
+  const initial = team.find(e => e.id === employeeId);
+  const dept = initial && roleById(initial.roleId)?.department;
+  const [kind, setKind] = useState<TaskKind>(dept === 'art' || dept === 'qa' || dept === 'audio' ? dept : dept === 'content' ? 'copy' : dept === 'marketing' ? 'research' : 'dev');
+  const [assigneeId, setAssigneeId] = useState(initial?.id ?? '');
+  const [output, setOutput] = useState<Output>(initial?.roleId === 'artist-2d' ? 'auto' : 'brief');
+  const imageKind = kind !== 'art' || output === 'brief' ? undefined : output === 'auto' ? suggestedImage(title) : output;
   const [selected, setSelected] = useState<string[]>([]);
   const [gallery, setGallery] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -569,15 +600,15 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
     if (busy || details.length > 5000 || !title.trim()) return;
     setBusy(true);
     const task = await act(
-      () => api.post<Task>(`${P(project.id)}/tasks`, { title, description: details, kind, assigneeId: assigneeId || null }),
+      () => api.post<Task>(`${P(project.id)}/tasks`, { title, description: details, kind, imageKind, writtenBrief: kind === 'art' && !imageKind, assigneeId: assigneeId || null }),
       'Task created',
     );
     setBusy(false);
-    if (task) onDone();
+    if (task) onCreated(task.id);
   };
 
   return (
-    <Window title="New task" icon="plus" size="narrow" onClose={onDone} footer={<>
+    <Window title="New task" onBack={onDone} icon="plus" size="narrow" onClose={onDone} footer={<>
       <Button onClick={onDone} disabled={busy}>Cancel</Button>
       <span className="spacer" />
       <Button variant="teal" icon="plus" type="submit" form={formId} disabled={busy || !title.trim() || details.length > 5000}>
@@ -592,7 +623,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
           void create();
         }}
       >
-        <p className="soft">{project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : project.engine === 'godot' ? 'Build local Godot 4 files with Codex or request a static code review.' : 'Create a task first. Choose a free demo or a Codex draft when you run it.'}</p>
+        <p className="soft">{kind === 'art' ? 'Create the assignment, then start it from the task. Images go to Gallery for your approval.' : project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : project.engine === 'godot' ? 'Build local Godot 4 files with Codex or request a static code review.' : 'Create a task first. Start it separately with Codex.'}</p>
         <div className="task-create__fields">
           <label className="field">
             <span className="field__label">Task title</span>
@@ -605,7 +636,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
             <span className="px px--sunken">
               <select className="input" value={kind} onChange={(event) => {
                 const next = event.target.value as TaskKind;
-                if (next === 'art' && !wantsImages && !images.length) setGallery(true);
+                if (next === 'art') setOutput('auto');
                 setKind(next);
               }}>
                 {KINDS.map((k) => (
@@ -621,7 +652,10 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
             <span className="px px--sunken">
               <select className="input" value={assigneeId} onChange={(event) => {
                 const next = event.target.value;
-                if (isArtist(next) && !wantsImages && !images.length) setGallery(true);
+                if (isArtist(next)) {
+                  setKind('art');
+                  setOutput(team.find(e => e.id === next)?.roleId === 'artist-2d' ? 'auto' : 'brief');
+                }
                 setAssigneeId(next);
               }}>
                 <option value="">Assign later</option>
@@ -634,6 +668,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
             </span>
           </label>
         </div>
+        {kind === 'art' && <ArtOutput title={title} value={output} change={setOutput} />}
         <label className="field task-create__details">
           <span className="field__label">Details</span>
           <span className="px px--sunken">

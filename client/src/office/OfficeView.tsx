@@ -8,7 +8,7 @@ import { useNavigate, useParams } from 'react-router';
 import { roleById, type RoomId } from '@shared/roles';
 import { modelRoute, roleRoute } from '@shared/models';
 import type { Employee, Project } from '@shared/types';
-import { P, api } from '../lib/api';
+import { API_BASE, P, api } from '../lib/api';
 import { act, employeesOf, latestLog, pendingReviews, tasksOf, useAdvice, useApp, useAssistantEnabled } from '../lib/store';
 import { EMPLOYEE_STATUS_LABEL, TASK_STATUS_LABEL, clampText } from '../lib/format';
 import { lookFor, orchestratorLook } from '../pixel/looks';
@@ -214,8 +214,8 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
               data-signal={signal.kind} title={hint} aria-label={hint}
               ref={node => { if (node) signalNodes.current.set(person.id, node); else signalNodes.current.delete(person.id); }}
               onClick={() => {
-                useApp.setState({ selectedEmployeeId: null });
-                navigate('/p/' + projectId + '/' + signal.path);
+                if (signal.kind === 'review') useApp.setState({ selectedEmployeeId: person.id });
+                else navigate('/p/' + projectId + '/' + signal.path);
               }}>
               <span aria-hidden="true">{signal.kind === 'review'
                 ? <PixelArt rows={['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..']} px={2} />
@@ -253,10 +253,15 @@ function EmployeePanel({ employee, project }: { employee: Employee; project: Pro
   const projectId = project.id;
   const role = roleById(employee.roleId);
   const tasks = tasksOf(state, projectId).filter(t => t.assigneeId === employee.id);
+  const reviews = (state.gallery ?? []).filter(i => i.projectId === projectId && i.status === 'pending' &&
+    (i.assigneeId === employee.id || tasks.some(t => t.id === i.taskId)));
+  const waiting = tasks.filter(t => t.status === 'review' && !reviews.some(i => i.taskId === t.id) &&
+    (!t.docPath || state.docs[projectId]?.[t.docPath]?.status !== 'approved'));
   const priority = (t: typeof tasks[number]) => t.id === employee.taskId ? 0
     : t.status === 'running' ? 1 : t.status === 'queued' ? 2 : t.status === 'backlog' ? 3 : 4;
   tasks.sort((a, b) => priority(a) - priority(b) || b.createdAt.localeCompare(a.createdAt));
   const task = tasks[0];
+  const otherTasks = tasks.filter(t => !waiting.includes(t) && !reviews.some(i => i.taskId === t.id));
   const assigned = task?.status === 'running' || task?.status === 'queued' ? task.modelRoute : undefined;
   const route = assigned ?? (project.assistant !== 'local' && state.settings.codexEnabled ? roleRoute(state.settings, project, employee.roleId) : undefined);
   const close = () => useApp.setState({ selectedEmployeeId: null });
@@ -284,15 +289,26 @@ function EmployeePanel({ employee, project }: { employee: Employee; project: Pro
           </Badge>
           <span className="soft">{employee.stats.done} done · {employee.stats.failed} failed</span>
         </div>
+        {(reviews.length + waiting.length > 0) && <section className="emp__reviews">
+          <h3>Needs your review</h3>
+          {reviews.map(item => <button key={item.id} type="button" onClick={() => navigate('/p/' + projectId + '/gallery?item=' + item.id)}>
+            {item.media[0]?.kind === 'image' && <img alt="" src={API_BASE + P(projectId) + '/gallery/' + item.id + '/media/' + item.media[0].id} />}
+            <strong>{item.title}</strong><Icon name="arrowRight" px={1} />
+          </button>)}
+          {waiting.map(t => <button key={t.id} type="button" onClick={() => navigate('/p/' + projectId + '/' +
+            (t.docPath ? 'docs?file=' + encodeURIComponent(t.docPath) : 'tasks?task=' + t.id))}>
+            <strong>{t.title}</strong><Icon name="arrowRight" px={1} />
+          </button>)}
+        </section>}
         {role && <p>{role.tagline}.</p>}
         {route && <div className="emp__model" title={assigned ? 'Assigned Codex model' : 'Default Codex model'}>
           <ModelBadge route={route} />
           <span>{route.model || 'Codex default'}</span>
         </div>}
-        <section className="emp__tasks">
-          <h3>Tasks <span>{tasks.length}</span></h3>
+        {(otherTasks.length > 0 || !tasks.length) && <section className="emp__tasks">
+          <h3>Tasks <span>{otherTasks.length}</span></h3>
           {tasks.length === 0 && <p className="soft">No assignments yet.</p>}
-          {tasks.slice(0, 3).map((item, i) => {
+          {otherTasks.slice(0, 3).map((item, i) => {
             const note = latestLog(item)?.text || item.summary;
             return (
               <button type="button" key={item.id} className="emp__task"
@@ -303,9 +319,9 @@ function EmployeePanel({ employee, project }: { employee: Employee; project: Pro
               </button>
             );
           })}
-        </section>
+        </section>}
         <div className="emp__actions">
-          <Button size="sm" variant="carpet" icon="checklist" onClick={() => navigate(`/p/${projectId}/tasks`)}>
+          <Button size="sm" variant="carpet" icon="checklist" onClick={() => navigate(`/p/${projectId}/tasks`, { state: { employeeId: employee.id } })}>
             Open tasks
           </Button>
           <Button size="sm" icon="gear" onClick={() => navigate(`/p/${projectId}/team?profiles=${employee.roleId}`)}>

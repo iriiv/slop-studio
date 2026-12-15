@@ -67,6 +67,7 @@ function requireLocalRequest(req: Request): void {
 }
 
 const modelId = z.string().trim().refine(id => !id || MODEL_ID.test(id), 'Enter a valid model ID or choose Auto.');
+const imageType = z.enum(['concept', 'texture', 'sprite', 'icon']);
 const S = {
   settings: z.object({
     projectsFolder: z.string().max(500).nullable().optional(),
@@ -93,6 +94,7 @@ const S = {
   stage: z.object({ force: z.boolean().optional(), skipQA: z.boolean().optional() }),
   review: z.object({ path: z.string().min(1), useCodex: z.boolean().optional() }),
   run: z.object({
+    imageKind: imageType.optional(),
     confirmImage: z.boolean().optional(),
     autopilot: z.boolean().optional(),
     studioId: z.string().min(1).max(128).optional(),
@@ -116,6 +118,8 @@ const S = {
   name: z.object({ name: z.string().trim().min(1, 'Enter a name.').max(40) }),
   caption: z.object({ caption: z.string().max(500) }),
   taskCreate: z.object({
+    writtenBrief: z.boolean().optional(),
+    imageKind: imageType.optional(),
     title: z.string().trim().min(1, 'Enter a task title.').max(120),
     description: z.string().max(5000),
     kind: z.enum(KINDS),
@@ -446,7 +450,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
   app.post('/api/projects/:id/generate-art', async (req, res) => {
     const project = projects.getProject(req.params.id);
     const { kind, direction } = parse(z.strictObject({
-      confirm: z.literal(true), kind: z.enum(['concept', 'texture', 'sprite']),
+      confirm: z.literal(true), kind: imageType,
       direction: z.string().trim().max(2000),
     }), req.body);
     tasks.requireCodex(project);
@@ -462,7 +466,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
     }
     const teamArt = team.employeesOf(project.id).filter(e => e.roleId === role);
     const artist = teamArt.find(e => e.status === 'idle') ?? teamArt[0] ?? team.hire(project, role);
-    const title = { concept: 'Concept art', texture: 'Seamless texture', sprite: 'Game sprite' }[kind];
+    const title = { icon: 'Game icon', concept: 'Concept art', texture: 'Seamless texture', sprite: 'Game sprite' }[kind];
     const input = {
       kind: 'art' as const, imageKind: kind, title, createdBy: 'user' as const, assigneeId: artist.id,
       description: 'Generate one ' + title.toLowerCase() + '. ' + (direction || 'Use the game brief and visual direction.'),
@@ -714,14 +718,15 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   app.post('/api/projects/:id/tasks/:taskId/run', async (req, res) => {
-    const { useCodex, model, tier, studioId, autopilot, confirmImage } = parse(S.run, req.body ?? {});
+    const { useCodex, model, tier, studioId, autopilot, confirmImage, imageKind } = parse(S.run, req.body ?? {});
     const preview = model !== undefined && tier ? { model, tier } : undefined;
     const project = projects.getProject(req.params.id);
     const task = tasks.getTask(project.id, req.params.taskId);
-    if (task.imageKind && !confirmImage) throw new ApiError(409, 'Confirm this image request first.');
+    if (imageKind && (task.kind !== 'art' || !useCodex)) throw new ApiError(400, 'Only Codex art tasks can generate images.');
+    if ((task.imageKind || imageKind) && !confirmImage) throw new ApiError(409, 'Confirm this image request first.');
     if (useCodex) tasks.requireCodex(project);
     await preflight(project, [task], studioId);
-    res.json(tasks.runTask(project, task, useCodex, preview, studioId, autopilot));
+    res.json(tasks.runTask(project, task, useCodex, preview, studioId, autopilot, 0, imageKind));
   });
 
   app.post('/api/projects/:id/tasks/:taskId/cancel', (req, res) => {

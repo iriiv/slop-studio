@@ -96,6 +96,25 @@ async function readMedia(file: string, since?: number) {
   return await handle.readFile();
 }
 
+export async function attachedImages(project: Project, task: Task) {
+  const paths = task.description.split('**Image references**\n\n').at(1)?.split('\n') ?? [];
+  const refs = store.state.references.filter(r => r.projectId === project.id && r.kind === 'image' &&
+    paths.includes('    docs/references/' + r.filename));
+  if (!refs.length) return [];
+  const folder = await directory(project, ['docs', 'references']);
+  const frames: Buffer[] = [];
+  let size = 0;
+  for (const { filename } of refs) {
+    if (!/\.(png|jpe?g|webp)$/i.test(filename)) throw new ApiError(400, 'Use PNG, JPEG or WebP references for image generation.');
+    const buffer = await readMedia(safeJoin(folder, filename));
+    mediaType({ filename, buffer });
+    size += buffer.length;
+    if (size > MAX_FILE_SIZE) throw new ApiError(413, 'Keep image references under 25 MiB combined.');
+    frames.push(buffer);
+  }
+  return frames;
+}
+
 function storedName(media: GalleryItem['media'][number]) {
   const extension = path.extname(media.filename).toLowerCase();
   if (!/^[a-zA-Z0-9_-]+$/.test(media.id) || !formats[extension]) throw new ApiError(404, 'Preview not found.');

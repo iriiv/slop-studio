@@ -33,6 +33,7 @@ function log(task: Task, kind: ActivityKind, text: string): void {
 }
 
 export interface TaskInput {
+  writtenBrief?: boolean;
   imageKind?: Task['imageKind'];
   title: string;
   description: string;
@@ -55,6 +56,7 @@ function validateDocument(project: Project, task: Pick<TaskInput, 'kind' | 'docP
 }
 
 export function createTask(project: Project, input: TaskInput): Task {
+  if (input.imageKind && input.kind !== 'art') throw new ApiError(400, 'Choose Art for image generation.');
   validateDocument(project, input);
   if (input.assigneeId && !findEmployee(project.id, input.assigneeId)) {
     throw new ApiError(404, 'Team member not found in this project.');
@@ -66,6 +68,7 @@ export function createTask(project: Project, input: TaskInput): Task {
     description: input.description.trim(),
     kind: input.kind,
     imageKind: input.imageKind,
+    writtenBrief: input.writtenBrief,
     status: 'backlog',
     assigneeId: input.assigneeId || null,
     docPath: input.docPath ?? null,
@@ -365,7 +368,7 @@ export function checkTaskRun(
   return { employee, route };
 }
 
-export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview, studioId?: string, autopilot = false, repairRound = 0): Task {
+export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview, studioId?: string, autopilot = false, repairRound = 0, imageKind?: Task['imageKind']): Task {
   if (task.imageKind && !useCodex) throw new ApiError(409, 'Use Codex to generate images.');
   if (reviewForTask(task)) throw new ApiError(409, 'This task has a gallery submission. Start a new task for a new version.');
   const live = needsStudio(project, task.kind);
@@ -379,6 +382,7 @@ export function runTask(project: Project, task: Task, useCodex = false, preview?
   // Keep the selection the director saw when starting the run, even if the task has to wait.
   const { route } = checkTaskRun(project, task, useCodex, preview);
   store.mutate(() => {
+    if (imageKind) task.imageKind = imageKind;
     task.autopilot = live && autopilot && !!project.autoApprove;
     task.repairRound = repairRound;
     task.recovery = live && task.status === 'failed' ? task.summary?.slice(0, 1200) : undefined;

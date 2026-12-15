@@ -494,3 +494,13 @@
   .task-board__actions > button { padding: 2px; white-space: normal; font-size: 15px; height: 42px; }
   .task-board__actions svg { display: none; }
 }
+
+.emp__reviews { display: grid; gap: 6px; }
+.emp__reviews h3 { color: var(--carpet-dark); font-size: 17px; }
+.emp__reviews button {
+  display: flex; align-items: center; gap: 8px; padding: 6px 9px; text-align: left;
+  min-height: var(--button-height); border: 2px solid var(--ink); background: var(--sticky); cursor: pointer;
+}
+.emp__reviews button:hover { background: #ffe9ae; }
+.emp__reviews strong { flex: 1; overflow-wrap: anywhere; }
+.emp__reviews img { width: 48px; height: 48px; object-fit: contain; background: #261e3e; }

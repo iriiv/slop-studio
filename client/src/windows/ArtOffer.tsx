@@ -8,6 +8,7 @@ import './art-offer.css';
 
 const kinds = [
   ['concept', 'Concept art', 'A floating market at dusk, painted in warm colors'],
+  ['icon', 'Game icon', 'A bold, square game icon with one clear focal point'],
   ['texture', 'Texture', 'Seamless mossy stone tiles for a dungeon floor'],
   ['sprite', 'Sprite', 'A small pixel-art courier with a yellow backpack'],
 ] as const;
