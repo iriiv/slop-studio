@@ -194,7 +194,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         </div>
         {assistant && <>
           <h3>Ready to build?</h3>
-          <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose your engine and review the tasks. Roblox development and QA require an open Studio place.</p>
+          <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose your engine and review the tasks. {project.engine === 'godot' ? 'Godot files can be created with the editor closed.' : project.engine === 'roblox' ? 'Open your place in Studio for development and QA.' : ''}</p>
         </>}
         <Button size="sm" onClick={onClose}>Meet your team</Button>
       </>}

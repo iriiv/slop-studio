@@ -16,11 +16,6 @@ a.btn { text-decoration: none; }
 .tool__status--ok { color: #8ce5b7; }
 .tool__status--disabled { color: #d8d1ea; }
 .tool__status--disabled i { background: #b9aecb; }
-.tool-icon { display: grid; place-items: center; width: 24px; height: 24px; font: bold 14px/1 monospace; color: #151126; flex: none; }
-.tool-icon--codex { background: #19162c; color: #acfed5; border: 2px solid #9886ba; }
-.tool-icon--studio::before { content: ''; width: 78%; height: 78%; border: 6px solid #2084d2; transform: rotate(14deg); }
-.engine-name .tool-icon { width: 15px; height: 15px; }
-.engine-name .tool-icon::before { border-width: 4px; }
 .newpage__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(245px, 1fr); gap: 32px; align-items: start; padding-block: 32px 60px; max-width: 1000px; }
 .newform { display: grid; min-width: 0; gap: 21px; padding: 30px; }
 .newform .px--sunken { --px-t: 1px; }

@@ -73,7 +73,7 @@ function agentsMd(project: Project): string {
 
 This game project belongs to Slop Studio. Each agent works on an assigned task and saves the results in this folder.
 
-${project.engine === 'none' ? 'Keep the plan portable. Ask the director before choosing a game engine.' : 'Target engine: ' + engineNames[project.engine] + '.'}
+${project.engine === 'none' ? 'Keep the plan portable. Ask the director before choosing a game engine.' : project.engine === 'godot' ? 'Target Godot 4. Use GDScript in godot/Main.gd with godot/Main.tscn as the main scene. The editor and MCP are optional for authoring. Report code reviews separately from actual playtests.' : 'Target engine: ' + engineNames[project.engine] + '.'}
 
 ## Before you start
 

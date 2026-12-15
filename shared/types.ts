@@ -198,7 +198,7 @@ export interface DocInfo {
   summary: string;
 }
 
-export type IntegrationId = 'codex' | 'studio' | 'robloxMcp';
+export type IntegrationId = 'codex' | 'studio' | 'robloxMcp' | 'godot' | 'godotMcp';
 export type IntegrationState = 'ok' | 'warn' | 'missing';
 
 export interface IntegrationStatus {

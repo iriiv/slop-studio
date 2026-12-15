@@ -46,7 +46,7 @@ export default function HomeScreen() {
         </nav>
         <div className="hub-intro hub-width">
           <h1>Slop <span>Studio</span></h1>
-          <p>Plan your game, build an AI team and follow their work in a pixel office.</p>
+          <p>Sketch your game idea, assemble a team and watch your studio come to life.</p>
           <Link to="/new" className="hub-create"><Icon name="plus" />New project</Link>
         </div>
       </div>

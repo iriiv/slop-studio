@@ -32,6 +32,7 @@ function generated(name: string, text: string): Entry {
 
 function include(name: string, references: Set<string>): boolean {
   if (/^docs\/worknotes\/[\w-]+-[a-f0-9]{8}-\d+\.(?:luau|cs|cpp|h|gd)$/.test(name)) return true;
+  if (['godot/project.godot', 'godot/Main.tscn', 'godot/Main.gd'].includes(name)) return true;
   if (name === 'AGENTS.md' || name === 'interview.md') return true;
   if (/^\.agents\/(?:roles\/[\w-]+\.md|skills\/slop-[\w-]+\/SKILL\.md)$/.test(name)) return true;
   if (name.startsWith('docs/references/')) {
@@ -59,7 +60,8 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
       if (item.name.startsWith('.') && name !== '.agents') continue;
       if (/[:\\\x00-\x1f]|[. ]$/.test(item.name) || PRIVATE_NAME.test(item.name)) continue;
       if (item.isDirectory()) {
-        if (!prefix && !['docs', 'prompts', '.agents'].includes(name) && !(withAssets && name === 'assets')) continue;
+        if (prefix === 'godot/') continue;
+        if (!prefix && !(project.engine === 'godot' && name === 'godot') && !['docs', 'prompts', '.agents'].includes(name) && !(withAssets && name === 'assets')) continue;
         if (name.startsWith('.agents/') && !/^\.agents\/(?:roles|skills(?:\/slop-[\w-]+)?)$/.test(name)) continue;
         if (name.split('/').length > 20) throw new ApiError(413, 'A project folder is nested too deeply to export.');
         await walk(name + '/');
@@ -212,6 +214,7 @@ async function prepare(project: Project, summaryOnly: boolean, withAssets = fals
   files.set('HANDOFF.md', generated('HANDOFF.md', text));
   files.set('START-HERE.md', generated('START-HERE.md', [
     '# Continue your game', '',
+    ...(files.has('godot/project.godot') ? ['Review Main.gd, import godot/project.godot in Godot 4 and press F5 to play.', ''] : []),
     '1. Review the archive and remove private references before sharing.',
     '2. Attach the ZIP to a coding agent or extract it into a new project folder.',
     '3. Paste this request into the agent chat.', '',

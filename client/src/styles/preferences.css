@@ -155,16 +155,18 @@
 .tool-checks > section { min-width: 0; }
 .tool-checks > section > h3 { display: flex; gap: 12px; align-items: center; color: var(--carpet-dark); font-size: 20px; }
 .tool-checks > section > h3::after { content: ''; flex: 1; border-top: 2px dotted #c1bacb; }
-.tool-upcoming { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 5px 0 5px 36px; }
+.tool-upcoming { display: flex; align-items: center; gap: 12px; padding: 6px 0; }
 .tool-upcoming span, .tool-hint { font-size: 15px; color: var(--ink-soft); }
-.tool-upcoming span { flex: none; }
+.tool-upcoming span { flex: none; margin-left: auto; }
+.tool-checks .brand-icon { flex: none; }
+.tool-checks .brand-icon--roblox { color: #2058a4; }
 .tool-codex { position: relative; padding-left: 36px; }
-.tool-codex > .tool-icon { position: absolute; top: 11px; left: 0; }
-.tool-roblox summary { display: flex; align-items: center; gap: 12px; min-height: 44px; list-style: none; }
-.tool-roblox summary::-webkit-details-marker { display: none; }
-.tool-roblox summary:hover strong { color: var(--carpet); }
-.tool-roblox summary svg { margin-left: auto; color: var(--carpet); }
-.tool-roblox details[open] summary svg { transform: rotate(90deg); }
+.tool-codex > .brand-icon { color: #096859; position: absolute; top: 11px; left: 0; }
+.tool-engine summary { display: flex; align-items: center; gap: 12px; min-height: 44px; list-style: none; }
+.tool-engine summary::-webkit-details-marker { display: none; }
+.tool-engine summary:hover strong { color: var(--carpet); }
+.tool-engine summary svg:last-child { margin-left: auto; color: var(--carpet); }
+.tool-engine details[open] summary svg:last-child { transform: rotate(90deg); }
 .tool-light { width: 11px; height: 11px; border: 2px solid var(--ink-soft); background: #c1bacb; }
 .tool-light.is-ok { background: #45c884; border-color: #167054; }
 .tool-light.is-warn { background: #ffcc52; border-color: #965715; }

@@ -4,11 +4,13 @@ import type { IntegrationId, IntegrationStatus } from '@shared/types';
 import { refreshIntegrations, useApp } from '../lib/store';
 import { Button, MarkdownView } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
+import { BrandIcon, type Brand } from '../ui/BrandIcon';
 import { Window } from '../ui/Window';
 import '../styles/preferences.css';
 
 const detected: Record<IntegrationId, string> = {
   codex: 'Signed in', studio: 'Installed', robloxMcp: 'Connected',
+  godot: 'Installed', godotMcp: 'Connected',
 };
 
 export function ToolStatus({ item, off, checking }: { item?: IntegrationStatus; off?: boolean; checking?: boolean }) {
@@ -20,23 +22,30 @@ export function ToolStatus({ item, off, checking }: { item?: IntegrationStatus; 
     title={off ? 'Enable Codex in Settings' : item?.detail}>{label}</span>;
 }
 
-function Upcoming({ names }: { names: string[] }) {
-  return names.map(name => <li key={name} className="tool-upcoming">{name}<span>Coming soon</span></li>);
+function Upcoming({ items }: { items: Partial<Record<Brand, string>> }) {
+  return (Object.keys(items) as Brand[]).map(id => (
+    <li key={id} className="tool-upcoming"><BrandIcon id={id} />{items[id]}<span>Coming soon</span></li>
+  ));
 }
 
-function RobloxSummary({ integrations, checking }: { integrations: IntegrationStatus[] | null; checking: boolean }) {
-  const studio = integrations?.find(i => i.id === 'studio');
-  const mcp = integrations?.find(i => i.id === 'robloxMcp');
-  const ready = studio?.state === 'ok' && mcp?.state === 'ok';
+function EngineSummary({ engine, integrations, checking }: {
+  engine: 'roblox' | 'godot'; integrations: IntegrationStatus[] | null; checking: boolean;
+}) {
+  const godot = engine === 'godot';
+  const name = godot ? 'Godot' : 'Roblox';
+  const studio = integrations?.find(i => i.id === (godot ? 'godot' : 'studio'));
+  const mcp = integrations?.find(i => i.id === (godot ? 'godotMcp' : 'robloxMcp'));
+  const ready = studio?.state === 'ok' && (godot || mcp?.state === 'ok');
   const state = ready ? 'ok' : studio || mcp ? 'warn' : 'off';
-  const studioStatus = !studio ? 'Studio status unavailable' : studio.state === 'ok' ? 'Studio installed'
-    : studio.state === 'missing' ? 'Studio not found' : 'Studio needs setup';
-  const mcpStatus = !mcp ? 'MCP status unavailable' : mcp.state === 'ok' ? 'MCP connected' : 'MCP needs setup';
-  const status = !studio && !mcp && checking ? 'Checking Studio and MCP…' : studioStatus + '. ' + mcpStatus + '.';
+  const studioStatus = !studio ? 'status unavailable' : studio.state === 'ok' ? 'installed'
+    : studio.state === 'missing' ? 'not found' : 'needs setup';
+  const mcpStatus = !mcp ? 'status unavailable' : mcp.state === 'ok' ? 'connected' : 'needs setup';
+  const status = !studio && !mcp && checking ? 'Checking ' + name + ' and MCP…'
+    : name + ' ' + studioStatus + '. ' + (godot ? 'Optional MCP ' : 'MCP ') + mcpStatus + '.';
   return (
     <summary title={status}>
-      <span className="tool-icon tool-icon--studio" aria-hidden="true" />
-      <strong>Roblox</strong>
+      <BrandIcon id={engine} />
+      <strong>{name}</strong>
       <span className={'tool-light is-' + state} aria-hidden="true" />
       <span className="sr-only">{status}</span>
       <Icon name="arrowRight" px={1.5} />
@@ -112,30 +121,40 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
           <h3>AI agents</h3>
           <ul>
             <li className="tool-codex">
-              <span className="tool-icon tool-icon--codex" aria-hidden="true">&gt;_</span>
+              <BrandIcon id="codex" />
               {check('codex', 'Codex CLI')}
             </li>
-            <Upcoming names={['Claude']} />
+            <Upcoming items={{ claude: 'Claude Code', gemini: 'Gemini CLI' }} />
           </ul>
         </section>
         <section>
           <h3>Game engines</h3>
           <ul>
-            <li className="tool-roblox">
+            <li className="tool-engine">
               <details>
-                <RobloxSummary integrations={integrations} checking={checking} />
+                <EngineSummary engine="roblox" integrations={integrations} checking={checking} />
                 <div className="tool-components">
                   {check('studio', 'Roblox Studio')}
                   {check('robloxMcp', 'MCP server')}
                 </div>
               </details>
             </li>
-            <Upcoming names={['Unity', 'Unreal Engine', 'Godot']} />
+            <li className="tool-engine">
+              <details>
+                <EngineSummary engine="godot" integrations={integrations} checking={checking} />
+                <div className="tool-components">
+                  <p className="soft tool-hint">You can create game files with the editor closed. Install Godot 4 to run the game.</p>
+                  {check('godot', 'Godot 4')}
+                  {check('godotMcp', 'Godot MCP · optional')}
+                </div>
+              </details>
+            </li>
+            <Upcoming items={{ unity: 'Unity', unreal: 'Unreal Engine' }} />
           </ul>
         </section>
         <section>
           <h3>Other tools</h3>
-          <ul><Upcoming names={['Blender', 'GitHub']} /></ul>
+          <ul><Upcoming items={{ blender: 'Blender', github: 'GitHub' }} /></ul>
         </section>
       </div>
     </Window>

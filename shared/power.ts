@@ -7,7 +7,7 @@ export const POWER_LEVELS = [
   { name: 'Small', size: 4, parallel: 2 },
   { name: 'Balanced', size: 8, parallel: 3 },
   { name: 'Turbo', size: 14, parallel: 4 },
-  { name: 'Token Max', size: 'all', parallel: 6 },
+  { name: 'Token Max', size: 'all', parallel: 8 },
 ] as const;
 
 const core = ['producer', 'game-designer', 'gameplay-developer', 'art-director', 'ui-designer', 'sound-designer'];

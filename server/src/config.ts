@@ -8,4 +8,4 @@ export const DIST_CLIENT_DIR = path.join(ROOT, 'dist', 'client');
 export const HOST = '127.0.0.1';
 export const PORT = Number(process.env.PORT ?? 8787);
 export const CLIENT_ORIGIN = 'http://localhost:5173';
-export const DEFAULT_PROJECTS_FOLDER = path.join(path.dirname(ROOT), `${path.basename(ROOT)}-projects`);
+export const DEFAULT_PROJECTS_FOLDER = process.env.SLOP_PROJECTS_DIR ? path.resolve(process.env.SLOP_PROJECTS_DIR) : path.join(path.dirname(ROOT), `${path.basename(ROOT)}-projects`);

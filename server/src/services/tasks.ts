@@ -196,6 +196,7 @@ export async function approveTask(project: Project, task: Task, automatic = fals
 
 export async function autoReview(project: Project, task: Task) {
   if (!project.autoApprove || task.status !== 'review') return;
+  if (project.engine === 'godot' && (task.kind === 'dev' || task.kind === 'qa')) return;
   const verdict = reviewForTask(task)?.playtest?.verdict;
   if (reviewForTask(task)?.playtest && verdict !== 'pass') return;
   if (needsStudio(project, task.kind) && !reviewForTask(task)?.playtest) return;
@@ -320,7 +321,7 @@ export function currentBackend(): AgentBackend | null {
 
 const queue: string[] = [];
 const running = new Map<string, { controller: AbortController; projectId: string }>();
-const MAX_RUNNING = 6;
+const MAX_RUNNING = 8;
 
 export function requireCodex(project?: Project): void {
   if (project?.assistant === 'local') throw new ApiError(403, 'Select Codex in project settings first.');
@@ -341,6 +342,9 @@ export function checkTaskRun(
   project: Project, task: Pick<TaskInput, 'kind' | 'docPath' | 'assigneeId'>, useCodex: boolean, preview?: RunPreview,
 ) {
   if (useCodex) requireCodex(project);
+  if (!useCodex && project.engine === 'godot' && (task.kind === 'dev' || task.kind === 'qa')) {
+    throw new ApiError(409, 'Enable Codex to build or review a Godot project.');
+  }
   if (needsStudio(project, task.kind)) {
     if (!useCodex) throw new ApiError(409, 'Use Codex and open Roblox Studio for development or QA.');
     checkLive(project, task.kind);
@@ -408,6 +412,11 @@ export function pump(): void {
       const task = store.state.tasks.find((t) => t.id === id);
       if (!task || task.status !== 'queued') return true;
       if (pool(task.projectId).free <= 0) return false;
+      // Godot dev and QA share a single working tree. Other specialists can run in parallel.
+      if ((task.kind === 'dev' || task.kind === 'qa') &&
+          store.state.projects.some(p => p.id === task.projectId && p.engine === 'godot') &&
+          store.state.tasks.some(t => t.projectId === task.projectId && running.has(t.id) &&
+            (t.kind === 'dev' || t.kind === 'qa'))) return false;
       const assignee = findEmployee(task.projectId, task.assigneeId);
       return !assignee || assignee.status === 'idle';
     });

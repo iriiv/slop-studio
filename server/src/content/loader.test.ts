@@ -40,7 +40,7 @@ test('all documents assigned to roles have templates', () => {
 });
 
 test('setup guides link to existing integrations', () => {
-  const ids = ['codex', 'studio', 'robloxMcp'];
+  const ids = ['codex', 'studio', 'robloxMcp', 'godot', 'godotMcp'];
   for (const id of ids) assert.ok(content.skills.some((s) => s.integration === id), id);
   for (const skill of content.skills) {
     assert.ok(skill.title && skill.summary && skill.body.length > 100, skill.id);

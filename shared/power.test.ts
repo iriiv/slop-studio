@@ -4,7 +4,7 @@ import { POWER_LEVELS, planCrew } from './power';
 import { HIRABLE_ROLES } from './roles';
 
 test('power presets grow a new team without recruiting QA by default', () => {
-  assert.deepEqual(POWER_LEVELS.map((power) => power.parallel), [1, 2, 3, 4, 6]);
+  assert.deepEqual(POWER_LEVELS.map((power) => power.parallel), [1, 2, 3, 4, 8]);
   const plans = POWER_LEVELS.map((power) => planCrew(power, [], [], false).selected);
   assert.deepEqual(plans.map((plan) => plan.length), [2, 4, 8, 14, 22]);
   assert.ok(plans.flat().every((role) => role.department !== 'qa'));

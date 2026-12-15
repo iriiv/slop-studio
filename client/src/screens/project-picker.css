@@ -20,6 +20,8 @@
   content: ''; position: absolute; top: 8px; right: 7px; background: #ffda7c; width: 12px; height: 10px;
   clip-path: polygon(0 40%,20% 40%,20% 60%,40% 60%,40% 40%,60% 40%,60% 20%,80% 20%,80% 0,100% 0,100% 40%,80% 40%,80% 60%,60% 60%,60% 80%,40% 80%,40% 100%,20% 100%,20% 80%,0 80%);
 }
+.project-pick .brand-icon--codex { color: #a4f5de; }
+.project-pick .brand-icon--roblox { color: #84c6ff; }
 .project-pick svg { filter: drop-shadow(0 2px #19142e); }
 .project-pick:disabled { cursor: not-allowed; background: #27203c; color: #b4aaca; border-color: #463c61; box-shadow: none; }
 .project-pick:disabled svg { opacity: .63; }

@@ -95,7 +95,7 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
           <LanguageField value={values.docLanguage} change={(docLanguage) => update({ docLanguage })} />
           <Field label="Default parallel tasks" hint="Shared by projects without an Agent power preset.">
             <span className="parallel-tasks">
-              <PixelSlider min={1} max={4} value={values.maxConcurrentTasks}
+              <PixelSlider min={1} max={8} value={values.maxConcurrentTasks}
                 aria-label="Default parallel tasks"
                 onChange={e => update({ maxConcurrentTasks: e.target.valueAsNumber })} />
               <b aria-hidden="true" className="px px--carpet">{values.maxConcurrentTasks}</b>

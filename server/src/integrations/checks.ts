@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
 import { runCmd } from '../lib/exec';
-import type { IntegrationId, IntegrationStatus } from '../../../shared/types';
+import type { IntegrationStatus } from '../../../shared/types';
+import { checkGodot, checkGodotMcp } from './godot';
 
-const TITLES: Record<IntegrationId, string> = {
+const TITLES = {
   codex: 'Codex CLI',
   studio: 'Roblox Studio',
   robloxMcp: 'Roblox Studio MCP',
@@ -155,12 +156,12 @@ function probeStudio(dir: string): Promise<number | null> {
   });
 }
 
-async function checkMcp(): Promise<IntegrationStatus> {
+async function checkMcp(listPromise: ReturnType<typeof runCmd>): Promise<IntegrationStatus> {
   const status = (state: IntegrationStatus['state'], detail: string): IntegrationStatus => ({
     id: 'robloxMcp', title: TITLES.robloxMcp, state, detail,
     skillId: state === 'ok' ? null : 'roblox-studio-mcp', checkedAt: new Date().toISOString(),
   });
-  const list = await runCmd('codex mcp list --json', { timeoutMs: 10000 });
+  const list = await listPromise;
   if (list.code !== 0) return status('missing', 'Could not read MCP settings. Check Codex CLI first.');
   let servers;
   try {
@@ -189,7 +190,8 @@ export async function checkIntegrations(force = false): Promise<IntegrationStatu
   if (!force && cache && Date.now() - cache.at < 20000) return cache.items;
   if (inflight) return inflight;
   inflight = (async () => {
-    const items = await Promise.all([checkCodex(), checkStudio(), checkMcp()]);
+    const list = runCmd('codex mcp list --json', { timeoutMs: 10000 });
+    const items = await Promise.all([checkCodex(), checkStudio(), checkMcp(list), checkGodot(), checkGodotMcp(list)]);
     cache = { at: Date.now(), items };
     return items;
   })();

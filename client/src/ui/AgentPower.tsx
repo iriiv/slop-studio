@@ -59,7 +59,7 @@ function TeamModels({ project, level }: { project: Project; level: number }) {
 export function AgentPower({ project, team, advice, floating = false }: Props) {
   const settings = useApp((s) => s.state!.settings);
   const defaults = settings.maxConcurrentTasks;
-  const current = project.powerLevel ?? Math.max(0, POWER_LEVELS.findIndex((level) => level.parallel === defaults));
+  const current = project.powerLevel ?? POWER_LEVELS.findLastIndex(level => level.parallel <= defaults);
   const [preview, setPreview] = useState<number>();
   const [requested, setRequested] = useState<number>();
   const [includeQA, setQA] = useState(false);
@@ -74,7 +74,7 @@ export function AgentPower({ project, team, advice, floating = false }: Props) {
   const name = !open && project.powerLevel == null ? 'Default' : power.name;
   const size = team.length + (open ? count : 0);
   const crew = size + (size === 1 ? ' agent' : ' agents');
-  const parallel = power.parallel;
+  const parallel = !open && project.powerLevel == null ? defaults : power.parallel;
   const speed = parallel === 1 ? '1 task at a time' : parallel + ' tasks at a time';
   const changed = project.powerLevel !== level;
   const maxModel = modelRoute(settings, { powerLevel: last }, 'orchestrator').model || 'Codex default';
@@ -149,7 +149,7 @@ export function AgentPower({ project, team, advice, floating = false }: Props) {
         </ul>
       ) : <p className="power-unchanged">{team.length ? 'Your team stays the same.' : 'No agents will be hired.'}</p>}
       {max && <p className="power-note" role="status">
-        Token Max uses Smart{floating && <> ({maxModel})</>} for every new Codex request. Up to six tasks can run at once.
+        Token Max uses Smart{floating && <> ({maxModel})</>} for every new Codex request. Up to eight tasks can run at once.
         {(settings.codexEnabled && project.assistant !== 'local') ? ' This can use tokens faster.' : ' Codex stays off until enabled in Settings.'}
       </p>}
       {floating && !max && current === last && <p className="power-note" role="status">

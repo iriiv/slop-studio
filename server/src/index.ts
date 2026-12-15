@@ -23,7 +23,8 @@ async function main(): Promise<void> {
       console.log('Use the live client at http://localhost:5173');
     } else if (built) {
       console.log(`Open Slop Studio at http://localhost:${PORT}`);
-      if (process.env.NO_OPEN !== '1') void runCmd(`start "" http://localhost:${PORT}`);
+      const opener = process.platform === 'win32' ? 'start ""' : process.platform === 'darwin' ? 'open' : 'xdg-open';
+      if (process.env.NO_OPEN !== '1') void runCmd(`${opener} http://localhost:${PORT}`);
     } else {
       console.log('No client build found. For development, open http://localhost:5173');
     }

@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "description": "Slop Studio — a local pixel-art workspace for planning Roblox games with agents",
+  "description": "Local pixel-art game studio for Godot and Roblox with Codex agents",
   "scripts": {
     "dev": "concurrently -k -n server,client -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/src/index.ts",
@@ -24,7 +24,10 @@
     "react-router": "^8.5.4",
     "remark-gfm": "^4.0.1",
     "zod": "^4.6.7",
-    "zustand": "^5.1.0"
+    "zustand": "^5.1.0",
+    "tsx": "^4.23.16",
+    "vite": "^8.4.3",
+    "@vitejs/plugin-react": "^6.3.1"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
@@ -32,10 +35,23 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
-    "tsx": "^4.23.16",
-    "typescript": "^7.0.2",
-    "vite": "^8.4.3"
-  }
+    "typescript": "^7.0.2"
+  },
+  "bin": {
+    "slop-studio": "bin/studio.mjs"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "files": [
+    "bin",
+    "client",
+    "server/src",
+    "shared",
+    "agent-skills",
+    "content",
+    "vite.config.ts",
+    "tsconfig*.json"
+  ]
 }

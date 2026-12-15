@@ -121,7 +121,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
         <span className="spacer" />
         <Button size="sm" variant="carpet" icon="play"
           disabled={!enabled || !!busy || !selected.length || selected.length > 25 || selected.some(row => !row.person)}
-          onClick={dispatch}>{busy === 'run' ? 'Queuing…' : project.workspace === 'office' ? 'Start build with Codex' : 'Run selected with Codex'}</Button>
+          onClick={dispatch}>{busy === 'run' ? 'Queuing…' : project.engine === 'godot' ? 'Development writes godot/project.godot and updates Main.gd locally. QA reviews the code. Review the script before playing in Godot 4.' : project.workspace === 'office' ? 'Start build with Codex' : 'Run selected with Codex'}</Button>
       </>}>
       <div className="team-run stack">
         {!enabled ? <p><Link to={studio + '/settings'}>Enable Codex</Link> to plan and run a team assignment.</p> : <>

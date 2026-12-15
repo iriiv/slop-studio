@@ -296,12 +296,13 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
   const preview = state.gallery?.find(item => item.projectId === project.id && item.taskId === task.id);
   const previous = state.gallery?.find(item => item.projectId === project.id && item.revisionTaskId === task.id);
   const live = project.engine === 'roblox' && (task.kind === 'dev' || task.kind === 'qa');
+  const godot = project.engine === 'godot' && (task.kind === 'dev' || task.kind === 'qa');
   const canSubmit = !live && (task.kind === 'art' || task.kind === 'dev') && ['backlog', 'review', 'done'].includes(task.status);
   const openPreview = (id: string) => navigate(`/p/${project.id}/gallery?item=${id}`);
   const approved = task.docPath && state.docs[project.id]?.[task.docPath]?.status === 'approved';
   const next = taskRoute(state.settings, project, task, team.find(e => e.id === task.assigneeId)?.roleId);
   const [optedIn, setUseCodex] = useState(false);
-  const useCodex = (project.assistant !== 'local' && state.settings.codexEnabled) && (live || optedIn);
+  const useCodex = (project.assistant !== 'local' && state.settings.codexEnabled) && (live || godot || optedIn);
   const images = referencesOf(state, project.id)
     .filter((image) => image.kind === 'image' && task.description.includes(referencePath(image)));
   const block = referenceBlock(images);
@@ -394,10 +395,10 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
               variant="teal"
               icon="play"
               onClick={run}
-              disabled={Boolean(approved) || !task.assigneeId || busy || (live && !useCodex)}
+              disabled={Boolean(approved) || !task.assigneeId || busy || ((live || godot) && !useCodex)}
               title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
             >
-              {busy ? (live ? 'Checking Studio…' : 'Starting…') : live ? 'Run in Studio' : useCodex ? 'Run with Codex' : 'Run demo'}
+              {busy ? (live ? 'Checking Studio…' : 'Starting…') : live ? 'Run in Studio' : godot ? task.kind === 'dev' ? 'Build with Codex' : 'Review code' : useCodex ? 'Run with Codex' : 'Run demo'}
             </Button>
           )}
         </>
@@ -419,6 +420,12 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
               <p>{reviewing ? 'The game has not been run yet. ' : ''}Open a copy of your game in Roblox Studio in Edit mode. Choose <strong>Run in Studio</strong> and confirm the place. This uses Codex tokens.</p>
               {!(project.assistant !== 'local' && state.settings.codexEnabled) && <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>}
               <Button variant="ghost" onClick={() => navigate('/p/' + project.id + '/server')}>Check Studio connection</Button>
+            </> : godot ? <>
+              <p>{task.kind === 'qa' ? 'Codex checks the Godot source. Play the game yourself to verify the result.' :
+                task.files?.includes('godot/project.godot') ? 'Review Main.gd, import godot/project.godot in Godot 4 and press F5 to play. No automatic playtest.' :
+                'Codex writes a local Godot 4 project. The editor and MCP can stay offline.'}</p>
+              {task.files?.includes('godot/project.godot') && <Button icon="folder" onClick={() => void act(() => api.post('/api/reveal', { path: project.folder + '/godot/project.godot' }))}>Show project.godot</Button>}
+              {!useCodex && <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>}
             </> : reviewing ? <p>{task.docPath ? 'Read the draft or accept it now.' : 'Accept this result or come back later.'}</p>
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
         </section>
@@ -428,7 +435,7 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
         {running && task.log.findLast(e => e.kind === 'handoff')?.text}
         {preview?.playtest?.verdict === 'fail' && <p>{reviewNote(preview.playtest.reason)}</p>}
         <AutoApprove project={project} />
-        {!running && !preview && !approved && !reviewing && !live && (project.assistant !== 'local' && state.settings.codexEnabled) &&
+        {!running && !preview && !approved && !reviewing && !live && !godot && (project.assistant !== 'local' && state.settings.codexEnabled) &&
           <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
         {needsOwner && ownerField}
         <details className="task-logs" onToggle={event => setShowLogs(event.currentTarget.open)}>
@@ -449,8 +456,8 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
           </div>
         )}
         {!live && !preview && !approved && (reviewing || task.status === 'done') && <div className="stack">
-          {(project.assistant !== 'local' && state.settings.codexEnabled) && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
-          <Button disabled={busy || !task.assigneeId} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
+          {!godot && (project.assistant !== 'local' && state.settings.codexEnabled) && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
+          <Button disabled={busy || !task.assigneeId || (godot && !useCodex)} onClick={run}>{useCodex ? 'Run again with Codex' : 'Run demo'}</Button>
         </div>}
         {(previous || (canSubmit && !preview)) && <div className="row">
           {previous && <Button onClick={() => openPreview(previous.id)}>Previous version</Button>}
@@ -581,7 +588,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
           void create();
         }}
       >
-        <p className="soft">{project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : 'Create a task first. Choose a free demo or a Codex draft when you run it.'}</p>
+        <p className="soft">{project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : project.engine === 'godot' ? 'Build local Godot 4 files with Codex or request a static code review.' : 'Create a task first. Choose a free demo or a Codex draft when you run it.'}</p>
         <div className="task-create__fields">
           <label className="field">
             <span className="field__label">Task title</span>

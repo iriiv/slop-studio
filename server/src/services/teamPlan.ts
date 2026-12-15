@@ -60,7 +60,9 @@ export async function planTeam(
   const prompt = JSON.stringify({ ...JSON.parse(context), availableRoles });
   const output = await run(prompt, signal, project.engine === 'roblox'
     ? guidance + ' Plan at most one live Roblox task per run. Use dev for one playable milestone with keyboard controls. Only suggest qa when specifically requested, in a separate run after development review.'
-    : guidance, 90_000, route.model);
+    : project.engine === 'godot'
+      ? guidance + ' Plan one dev task for the Godot 4 playable milestone. The local build generates Main.tscn and Main.gd. QA is a separate static review after development. No editor or MCP required.'
+      : guidance, 90_000, route.model);
   signal.throwIfAborted();
   const reply = readReply(output);
   const invalid = () => new ApiError(502, 'Codex returned an invalid team plan. Try again with a more specific goal.');

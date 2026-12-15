@@ -1,12 +1,24 @@
 # Slop Studio
 
-A local game planning workspace with optional Codex tasks and Roblox Studio connection checks. The React client renders an interactive isometric office. An Express server manages project files, team profiles, task queues, integration checks and optional Codex requests.
+A local game planning workspace with Codex sessions, Godot 4 builds and Roblox Studio integration. The React client renders an interactive isometric office. An Express server manages project files, team profiles, task queues, integration checks and optional Codex requests.
 
 ## Run locally
 
 Install [Git](https://git-scm.com/downloads) and [Node.js 24 or later](https://nodejs.org/en/download) with npm. Open a new terminal in the folder where you want to keep Slop Studio. You need internet access to download the code and dependencies.
 
-### First start
+### One command
+
+With Node.js 24+ and Git installed, run this from any folder.
+
+```sh
+npx github:iriiv/slop-studio#main
+```
+
+On Windows use `npx.cmd` if PowerShell blocks scripts. Accept the npm installation prompt. The launcher builds the UI and serves it with the API at [localhost:8787](http://localhost:8787/). Keep the terminal open. Stop with Ctrl+C and use the same command next time. Use a commit hash instead of `main` to pin a specific revision.
+
+The launcher keeps its index in `~/.slop-studio/data` and defaults to `~/slop-studio-projects` for games. This is separate from the development checkout. To reuse an existing index, set `SLOP_DATA_DIR` to its absolute data directory. Never run two instances against the same index. Set `PORT` for a different port or `NO_OPEN=1` to skip browser launch. Install and sign in to Codex separately for AI tasks.
+
+### Development checkout
 
 Use the block for your operating system. If you already cloned the repository, open its `slop-studio` folder in a terminal and skip the first two commands.
 
@@ -86,6 +98,12 @@ When project context is enabled, Codex can see the titles, IDs, kinds, statuses 
 
 The **ZIP** button in the home project list includes plans, references, supported files from `assets/` and Gallery previews with their review history. Review the archive before sharing it, since it includes rejected versions and feedback.
 
+## Godot 4
+
+Choose **Godot** for a new game or in **Build setup** after planning. Codex development tasks create a local project with a single scene and a procedural GDScript. The editor and MCP are optional during authoring. In **Tools** expand **Godot** to check the engine version and optional MCP connection separately. See the [installation guide](content/skills/godot-setup.md) and [MCP guide](content/skills/godot-mcp.md).
+
+After building, click **Show project.godot** on Windows. Inspect `godot/Main.gd` before importing `godot/project.godot` in Godot 4. Press F5 to play. QA is a static code review. Godot development and QA run one at a time per game and require manual approval. Updated scripts have backups in `.godot-history/`. The ZIP includes the managed script, project file and Main.tscn. Back up any other files you add yourself separately.
+
 ## Agent power
 
 Drag the slider in the lower-left corner of the office or open **Team & hiring**. Preview who will join, adjust the hire count, and choose whether to include QA and review. Apply to save the preset to this project. Moving the slider alone does not hire people or run tasks.
@@ -96,9 +114,9 @@ Drag the slider in the lower-left corner of the office or open **Team & hiring**
 | Small | 4 | 2 |
 | Balanced | 8 | 3 |
 | Turbo | 14 | 4 |
-| Token Max | All 22 specialties, plus 3 optional QA roles | 6 |
+| Token Max | All 22 specialties, plus 3 optional QA roles | 8 |
 
-Lowering power keeps your team and lets active tasks finish. Each agent handles one task at a time. The server runs up to six tasks in total across all projects. **Use studio default** returns a project to the shared limit in Settings. The slider changes how many queued tasks can run at once. It does not set a token budget or submit new tasks.
+Lowering power keeps your team and lets active tasks finish. Each agent handles one task at a time. The server runs up to eight tasks in total across all projects. **Use studio default** returns a project to the shared limit in Settings. The slider changes how many queued tasks can run at once. It does not set a token budget or submit new tasks.
 
 ## Connect a game to Codex Desktop
 
