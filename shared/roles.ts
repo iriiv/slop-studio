@@ -25,7 +25,7 @@ export type PropId =
   | 'glasses'
   | 'hardhat'
   | 'tie'
-  | 'crown'
+  | 'ribbon'
   | 'cap'
   | 'clipboard';
 
@@ -73,7 +73,7 @@ export const ROLES: RoleDef[] = [
     takes: [],
     reasoning: 'high',
     sandbox: 'read-only',
-    prop: 'crown',
+    prop: 'ribbon',
     persona:
       'You coordinate the studio. Check the project stage, interview notes and team roster. Flag missing expertise and recommend the next action. Leave document drafting to the specialists. Respond briefly in the language the director uses.',
   },

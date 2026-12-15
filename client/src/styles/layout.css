@@ -255,6 +255,7 @@
   .hud .hud__home > svg { display: none; }
 }
 
+.app:has(.emp) .project-todo { display: none; }
 .project-todo {
   position: absolute; top: var(--studio-toolbar-height); right: clamp(14px, 1.6vw, 26px);
   display: grid; justify-items: start; width: 178px;
@@ -278,3 +279,15 @@
 .project-todo .done { color: #96e6cc; }
 .project-todo .next { color: var(--sticky); }
 .project-todo button:hover { color: white; transform: translateX(-3px); }
+@media (max-width: 1100px), (max-aspect-ratio: 3/2) {
+  .project-todo {
+    background: #211b39f2;
+    box-shadow: 0 0 0 2px #736399, 0 3px 0 2px #19142f;
+    padding: 5px;
+  }
+  .project-todo:has([aria-expanded="false"]) {
+    width: auto;
+    padding: 1px 4px;
+  }
+  .project-todo .todo-heading { font-size: 15px; }
+}

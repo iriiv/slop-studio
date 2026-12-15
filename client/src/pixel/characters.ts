@@ -20,6 +20,7 @@ export interface Frames {
   up: HTMLCanvasElement[];
   right: HTMLCanvasElement[];
   left: HTMLCanvasElement[];
+  blink?: HTMLCanvasElement;
 }
 
 export const CHAR_W = 18;
@@ -31,8 +32,8 @@ type Frame = 0 | 1 | 2;
 
 function palette(look: Look): Record<string, number> {
   const skin = SKIN[look.skin % SKIN.length];
-  const hair = HAIR_COLORS[look.hair % HAIR_COLORS.length];
-  const coat = look.prop === 'crown' ? '#b83255' : look.shirt;
+  const hair = look.prop === 'ribbon' ? '#774047' : HAIR_COLORS[look.hair % HAIR_COLORS.length];
+  const coat = look.shirt;
   const pants = look.pants ?? '#4a4768';
   return {
     '#': INK, w: col('#fffbe7'), i: col('#18122a'), m: col('#723544'), b: col('#6c4051'),
@@ -89,8 +90,7 @@ const fringe = [
 function makeFrames(look: Look): Frames {
   const colors = palette(look);
   const style = look.hairStyle % fringe.length;
-  const boss = look.prop === 'crown';
-  const render = (dir: Dir, frame: Frame, mirror: boolean): HTMLCanvasElement => {
+  const render = (dir: Dir, frame: Frame, mirror: boolean, blink = false): HTMLCanvasElement => {
     const buf = new PixelBuffer(CHAR_W, CHAR_H);
     const put = (x: number, y: number, ...rows: string[]) => {
       rows.forEach((row, dy) => {
@@ -113,40 +113,33 @@ function makeFrames(look: Look): Frames {
       } else {
         put(5, 17, '.PPppP..', '.PPppP..', '.PPppP..', '.##w##..', '.bbbwwb.');
       }
-      if (boss) put(frame === 1 ? 10 : 8, 20, 'ggb', 'bbbb');
     } else {
       put(5, 17, 'pppPPppP', 'pppP#ppP');
       for (const right of [false, true]) {
         const raised = step === (right ? 1 : -1);
         const x = right ? 10 : 5;
-        put(x, raised ? 18 : 19, 'ppP', boss ? 'ggb' : '##P');
-        put(x - (right ? 0 : 1), raised ? 20 : 21, boss ? 'bbbb' : up ? 'bPPb' : 'bwwb');
+        put(x, raised ? 18 : 19, 'ppP', '##P');
+        put(x - (right ? 0 : 1), raised ? 20 : 21, up ? 'bPPb' : 'bwwb');
       }
-    }
-    if (boss) {
-      put(2, 12, '..uuuuuuuuuu..', '.uttttttttttu.', '.uttttttttttu.', '.uttttttttttu.',
-        'uttttttttttttu', 'uttuuuuuuuuttu', 'uggu......uggu');
     }
     const torsoY = 12 + bob;
     if (side) {
       put(5, torsoY, '.uuuuuu.', 'uftttftu', 'uftttttu', 'uttttftu', '.uuuuuu.', '.PPPPPP.');
       put(6 - 2 * step, torsoY + 1, '.fft.', 'ftttu', 'ttttu', 'uutu.', '.lsS.');
-      if (boss) put(10, torsoY + 1, 'wy', 'we', 'wy', 'wg');
     } else {
       put(4, torsoY, '.uuuuuuuu.', 'uftttttttu', 'uftttttttu', 'utttttttuu', '.utttttuu.', '.PPPPPPP..');
       if (!up) {
-        if (boss) put(5, torsoY, 'wwwwwwww', 'wwgyygww', '.wgeegw.', '.wyttyw.', '.wgttgw.');
-        else if (look.prop === 'tie') put(6, torsoY, 'wwwww', 'wavad', '.wadw', '.wadw', '..a..');
+        if (look.prop === 'tie') put(6, torsoY, 'wwwww', 'wavad', '.wadw', '.wadw', '..a..');
+        else if (look.prop === 'ribbon') put(6, torsoY + 1, 'fwwwwf', 'twAdwt', '.fwwf.', '..ad..');
         else if (style % 2) put(6, torsoY + 1, 'fwwwf', 'wftfw', 'ftutu', '.ttt.');
         else put(7, torsoY + 1, 'wwww', '.ww.', '.u..', '.f..');
         if (look.prop === 'cap' || look.prop === 'headset') put(10, torsoY + 3, 'ff', 'wt');
-      } else if (boss) put(5, torsoY, 'wwwwwwww', '.wttttw.', '..tyyt..', '...g....');
-      else put(6, torsoY + 1, 'uffffu', '.tttt.');
+      } else put(6, torsoY + 1, 'uffffu', '.tttt.');
       for (const sign of [-1, 1]) {
         const lift = sign * step;
         const x = sign < 0 ? 3 : 12;
         put(x, torsoY + 1, sign < 0 ? 'ftu' : 'ttu', 'ttu', 'ttu');
-        put(x, 15 + lift, boss ? 'gyg' : 'uuf', 'lsS', '.S.');
+        put(x, 15 + lift, 'uuf', 'lsS', '.S.');
       }
       if (look.prop === 'clipboard' && !up) {
         put(9, 13, 'bg##gb', 'bwwwwb', 'bvvvwb', 'bwwwwb', 'bvvwwb', 'bggggb');
@@ -155,7 +148,7 @@ function makeFrames(look: Look): Frames {
     }
 
     const y = 1 + bob;
-    if (style === 3 && !boss) put(side ? 2 : 4, y, '.jhh.', 'jhhhH', 'hhhhH', '.hHH.');
+    if (style === 3) put(side ? 2 : 4, y, '.jhh.', 'jhhhH', 'hhhhH', '.hHH.');
     if (up) {
       put(3, y + 1, '...hhhhh....', '.hjhhhhhhh..', 'hjjhhhhhhhhH', 'hhhhhhhhhhhH', 'hhhhhhhhhhhH',
         'hhhhhhhhhhhH', 'hhhhhHhhhhHH', 'HhhhhhHhhHHH', '.HhhHHHhhHH.', '..HHHhHHHH..', '....HSSS....');
@@ -179,7 +172,7 @@ function makeFrames(look: Look): Frames {
     }
 
     // Keep stray locks below the silhouettes of opaque hats.
-    if (boss || look.prop === 'beret' || look.prop === 'cap' || look.prop === 'hardhat') {
+    if (look.prop === 'beret' || look.prop === 'cap' || look.prop === 'hardhat') {
       buf.rect(1, y, 16, 2, 0);
     }
     switch (look.prop) {
@@ -208,8 +201,16 @@ function makeFrames(look: Look): Frames {
         }
         if (side) put(8, y + 6, '...####', '####ii#', '...#wi#', '...#iv#', '....##.');
         break;
-      case 'crown':
-        put(3, y, 'y....yy....y', 'yg..gyyg..gy', 'wyggywwyggyy', 'wyayyxxyyyyg', '.gggggggggg.');
+      case 'ribbon':
+        if (up) put(7, y + 8, 'AaAd');
+        else if (side) put(2, y + 6, 'Aad');
+        else {
+          // A high ponytail and a few loose locks frame the face.
+          put(1, y + 1, '..hhH', '.jhH#', 'jhh#a', 'hh#Aa', 'hh#dH', 'hH#hH', 'jh#hH',
+            'hh#H.', 'hHH#a', 'hH#..', 'hH#..', 'H#...', 'H....');
+          put(14, y + 5, 'hH', 'hhH', 'hhH', 'hhH', 'HhH', 'aH.', '.H.');
+          if (blink) put(6, y + 7, 'ss...ss', 'ii...ii', 'ss...ss');
+        }
         break;
     }
     const final = mirror ? buf.mirror() : buf;
@@ -217,7 +218,9 @@ function makeFrames(look: Look): Frames {
     return final.toCanvas();
   };
   const set = (dir: Dir, mirror = false) => [render(dir, 0, mirror), render(dir, 1, mirror), render(dir, 2, mirror)];
-  return { down: set('down'), up: set('up'), right: set('side'), left: set('side', true) };
+  const frames: Frames = { down: set('down'), up: set('up'), right: set('side'), left: set('side', true) };
+  if (look.prop === 'ribbon') frames.blink = render('down', 0, false, true);
+  return frames;
 }
 
 const cache = new Map<string, Frames>();
@@ -233,6 +236,11 @@ export function framesFor(look: Look): Frames {
     cache.set(key, frames);
   }
   return frames;
+}
+
+export function receptionistBlink(look: Look): HTMLCanvasElement {
+  const frames = framesFor(look);
+  return frames.blink ?? frames.down[0];
 }
 
 /** Портрет: голова и плечи на клетчатом фоне цвета отдела. */

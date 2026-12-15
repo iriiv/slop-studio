@@ -1,4 +1,4 @@
-import { ROOMS, extension, stations, type OfficeId } from './map';
+import { ROOMS, extension, stations, type OfficeId, type Room } from './map';
 import { drawFurniture } from './isoFurniture';
 
 type Ctx = CanvasRenderingContext2D;
@@ -11,9 +11,9 @@ export function plant(c: Ctx, x: number, y: number, big: boolean) {
 }
 
 // Rugs sit directly on the shared floor. Each edge uses the same 2:1 steps
-// as the planks. Wider panels belong to the manager and the audio workstation.
+// as the planks. All coordinates here are local to the desk.
 function rugRadius(id: OfficeId) {
-  return id === 'orchestrator' ? 38 : id === 'audio' || id === 'art' ? 30 : 26;
+  return id === 'orchestrator' ? 41 : 39;
 }
 
 function runner(id: OfficeId, active: boolean) {
@@ -22,10 +22,10 @@ function runner(id: OfficeId, active: boolean) {
   const radius = rugRadius(id);
   const extra = extension(id);
   const canvas = document.createElement('canvas');
-  canvas.width = 180 + extra * 2;
+  canvas.width = 182 + extra * 2;
   canvas.height = 104 + extra;
   const c = canvas.getContext('2d')!;
-  c.translate(90 + extra, 52 + extra / 2);
+  c.translate(91 + extra, 52 + extra / 2);
   // Rasterize the rim and the rug together so the tips close on the same pixel
   // grid even at fractional camera zoom. Each band is one contour of the rug.
   const rim = active ? ['#fff9ce', '#fff9ce', accent, '#372841']
@@ -42,6 +42,7 @@ function runner(id: OfficeId, active: boolean) {
         c.fillRect(x, y, 1, 1);
         continue;
       }
+      if (active) continue;
       const along = (Math.floor(x / 2) + y) & 7;
       c.fillStyle = !d ? '#4d3247' : d === 2 || (d === 4 && along < 4) ? accent : rug;
       c.fillRect(x, y, 1, 1);
@@ -54,25 +55,35 @@ function runner(id: OfficeId, active: boolean) {
   return canvas;
 }
 
+// Bake rugs under the static furniture and dividers. Only the illuminated
+// edges need to be drawn on subsequent frames.
+export function layRug(c: Ctx, room: Room) {
+  const extra = extension(room.id);
+  const y = room.id === 'orchestrator' ? 36 : 40;
+  c.drawImage(runner(room.id, false), room.x - 91 - extra, room.y + y - 52 - extra / 2);
+}
+
 export class Interior {
-  private readonly rug?: HTMLCanvasElement;
   private readonly highlighted: HTMLCanvasElement;
 
   constructor(readonly id: OfficeId) {
-    if (extension(id) || id === 'orchestrator') this.rug = runner(id, false);
     this.highlighted = runner(id, true);
   }
 
-  counter(c: Ctx) { drawFurniture(c, 'front-counter', 0); }
+  counter(c: Ctx) {
+    c.save();
+    c.scale(-1, 1);
+    drawFurniture(c, 'front-counter', 0);
+    c.restore();
+  }
 
   paint(c: Ctx, t: number, active: boolean) {
     const boss = this.id === 'orchestrator';
-    c.save();
-    c.translate(0, boss ? 36 : 44);
-    const extra = extension(this.id);
-    const carpet = active ? this.highlighted : this.rug;
-    if (carpet) c.drawImage(carpet, -90 - extra, -52 - extra / 2);
     if (active) {
+      c.save();
+      c.translate(0, boss ? 36 : 40);
+      const extra = extension(this.id);
+      c.drawImage(this.highlighted, -91 - extra, -52 - extra / 2);
       const r = rugRadius(this.id);
       for (const side of [-1, 1]) {
         const x = side * (extra ? extra + 71 : r * 2 + 5);
@@ -84,8 +95,8 @@ export class Interior {
         c.fillStyle = '#fffee8';
         c.fillRect(x, y, 1, 1);
       }
+      c.restore();
     }
-    c.restore();
     if (this.id === 'dev' || this.id === 'qa') {
       for (const x of stations[this.id]) {
         c.save();
@@ -93,6 +104,11 @@ export class Interior {
         drawFurniture(c, this.id === 'dev' && x !== 0 ? 'workbench' : this.id === 'qa' && x > 0 ? 'testbench' : this.id, t);
         c.restore();
       }
-    } else drawFurniture(c, boss ? 'front-chair' : this.id, t);
+    } else {
+      c.save();
+      if (boss) c.scale(-1, 1);
+      drawFurniture(c, boss ? 'front-chair' : this.id, t);
+      c.restore();
+    }
   }
 }

@@ -2,8 +2,13 @@ import type { RoomId } from '@shared/roles';
 import type { Look } from '../pixel/characters';
 import { drawAmenities, drawRadio, foundation } from './foundation';
 import { Interior } from './art';
-import { occupants, drawPerson, drawCat, type Person, type EmployeeView } from './actors';
-import { departmentRoom, fitOffice, insideRoom, labelLayout, office, roomIds, type OfficeId, type Pt, type Room } from './map';
+import { drawVisitors } from './visitors';
+import { drawCat } from './cat';
+import { occupants, drawPerson, type Person, type EmployeeView } from './actors';
+import {
+  departmentRoom, fitOffice, gallerySign, insideRoom, labelLayout, office, roomIds,
+  signPosition, type OfficeId, type Pt, type Room,
+} from './map';
 
 interface SceneSnapshot {
   employees: EmployeeView[];
@@ -42,6 +47,7 @@ export class OfficeScene {
   private center: Pt = { x: 0, y: 0 };
   private zoom = 1;
   private initialZoom = 1;
+  private initialX = 0;
   private camera: Pt = { x: 0, y: 0 };
   private priorView?: { zoom: number; camera: Pt };
   private paused?: { room: OfficeId; at: number };
@@ -138,15 +144,17 @@ export class OfficeScene {
     this.dpr = dpr;
     this.canvas.width = Math.round(this.w * dpr);
     this.canvas.height = Math.round(this.h * dpr);
-    const { center, fit, initialZoom } = fitOffice(this.w, this.h, toolbarHeight);
-    if (this.zoom === this.initialZoom && !this.camera.x && !this.camera.y) this.zoom = initialZoom;
+    const { center, fit, initialZoom, initialX } = fitOffice(this.w, this.h, toolbarHeight);
+    // Keep an untouched camera at the entrance on phones, including rotations.
+    // Once panned or zoomed the user controls the framing.
+    if (this.zoom === this.initialZoom && this.camera.x === this.initialX && !this.camera.y) {
+      this.zoom = initialZoom;
+      this.camera.x = initialX;
+    }
     this.initialZoom = initialZoom;
+    this.initialX = initialX;
     this.center = center;
     this.fit = fit;
-    // Start narrow viewports at the entrance. Reset still frames the whole floor.
-    if (!this.floor && initialZoom > 1) {
-      this.camera.x = Math.min(544 * this.scale, (office.width * this.scale - this.w) / 2 + 12);
-    }
     this.floor ??= foundation();
     this.bound();
     this.invalidate();
@@ -208,7 +216,9 @@ export class OfficeScene {
       const x = mx - room.x, y = my - room.y;
       if (!insideRoom(x, y, room.id)) continue;
       const team = this.people.get(room.id) ?? [];
-      const person = team.findLast((p) => Math.abs(x - p.x) <= 9 && y - p.y <= 4 && y - p.y >= (p.id === 'orchestrator' ? -30 : -23));
+      const reception = room.id === 'orchestrator';
+      const person = team.findLast(p =>
+        Math.abs(x - p.x) <= (reception ? 13 : 9) && y - p.y <= 4 && y - p.y >= (reception ? -36 : -23));
       return { room: room.id, person };
     }
     return null;
@@ -308,15 +318,15 @@ export class OfficeScene {
       const active = target?.person === p || p.id === this.selected;
       drawPerson(c, p, t, active);
       if (p.id === 'orchestrator' && !active && this.hasAdvice) {
-        const y = p.y - 39 - Math.round(Math.sin(t * 3));
+        const x = p.x + 15, y = p.y - 40 - Math.round(Math.sin(t * 3));
         c.fillStyle = '#312038';
-        c.fillRect(p.x - 5, y - 5, 11, 11);
-        c.fillRect(p.x - 1, y + 6, 3, 2);
+        c.fillRect(x - 5, y - 5, 11, 11);
+        c.fillRect(x - 1, y + 6, 3, 2);
         c.fillStyle = '#ffda66';
-        c.fillRect(p.x - 4, y - 4, 9, 9);
+        c.fillRect(x - 4, y - 4, 9, 9);
         c.fillStyle = '#513047';
-        c.fillRect(p.x, y - 3, 1, 4);
-        c.fillRect(p.x, y + 2, 1, 1);
+        c.fillRect(x, y - 3, 1, 4);
+        c.fillRect(x, y + 2, 1, 1);
       }
     }
   }
@@ -341,21 +351,20 @@ export class OfficeScene {
     c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(origin.x * dpr), Math.round(origin.y * dpr));
     if (this.floor) c.drawImage(this.floor, -this.floor.width / 2, -this.floor.height / 2);
     drawAmenities(c, t, activeId === 'kitchen', activeId === 'gallery', this.pendingReviews > 0);
+    // The cat crosses the café behind the speakers, then follows the open aisle.
+    drawCat(c, t, office.catRoute, this.cursor ? {
+      x: (this.cursor.x - origin.x) / scale, y: (this.cursor.y - origin.y) / scale,
+    } : undefined);
     drawRadio(c, t, activeId === 'radio', this.playing);
-    const lounge = this.layout.lounge;
-    c.save();
-    c.translate(lounge.x, lounge.y);
-    const nearCat = this.cursor && Math.abs((this.cursor.x - origin.x) / scale - lounge.x) < 26
-      && Math.abs((this.cursor.y - origin.y) / scale - lounge.y - 60) < 18;
-    drawCat(c, t, Boolean(nearCat));
-    c.restore();
+    drawVisitors(c, t);
     const overlays: OverlayPos[] = [];
     const signs = labelLayout(scale);
     for (const room of this.layout.rooms) {
       const active = activeId === room.id;
       const x = origin.x + room.x * scale;
       const y = origin.y + room.y * scale;
-      overlays.push({ id: room.id, x, y: y - (signs.rise + (room.id === 'dev' ? 19 : 0)) * scale, active });
+      const sign = signPosition(room, scale);
+      overlays.push({ id: room.id, x: origin.x + sign.x * scale, y: origin.y + sign.y * scale, active });
       if (x + 160 * scale < 0 || x - 160 * scale > this.w || y + 130 * scale < 0 || y - 70 * scale > this.h) continue;
       c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(x * dpr), Math.round(y * dpr));
       const interior = this.art.get(room.id)!;
@@ -363,6 +372,7 @@ export class OfficeScene {
       this.drawTeam(room, t, hover);
       if (room.id === 'orchestrator') interior.counter(c);
     }
+
     const signals: (Pt & { id: string })[] = [];
     for (const sign of overlays) {
       const room = this.layout.rooms.find(r => r.id === sign.id)!;
@@ -376,8 +386,7 @@ export class OfficeScene {
     }
     this.onSignals(signals);
     this.onOverlays(overlays, this.zoom, signs);
-    const gallery = this.layout.gallery;
-    this.onGalleryLabel?.(origin.x + gallery.x * scale, origin.y + (gallery.y - 34) * scale, activeId === 'gallery');
+    this.onGalleryLabel?.(origin.x + gallerySign.x * scale, origin.y + gallerySign.y * scale, activeId === 'gallery');
     if (hover?.room === 'radio') {
       const { x, y } = this.layout.turntable;
       this.onTooltip({ x: origin.x + (x + 14) * scale, y: origin.y + (y - 32) * scale }, 'Studio radio', this.playing ? 'Now playing' : 'Listen to live radio');

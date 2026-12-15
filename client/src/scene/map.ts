@@ -27,42 +27,48 @@ export function departmentRoom(id: RoomId): OfficeId {
   return Object.hasOwn(ROOMS, id) ? id as OfficeId : 'design';
 }
 
-// World axes project to (1, 1/2) and (-1, 1/2). Each bay overlaps
-// its neighbour, so the floor has continuous aisles and a stepped silhouette.
-export const bays = [
-  [-400,-134,198,414], [-292,38,-22,316], [-178,146,-122,170],
-  [-104,312,-312,104], [98,390,-420,-144],
-] as const;
+// A square floor in (u, v). Positive u goes down-right, positive v down-left.
+// Shift its centre to leave headroom for the upper walls and the front fascia.
+export const halfSide = 280;
+const floorY = 30;
+
+export function project(u: number, v: number): Pt {
+  return { x: u - v, y: floorY + Math.floor((u + v) / 2) };
+}
 
 export function section(x: number) {
-  const offset = Math.floor(x / 2);
-  let top = Infinity, bottom = -Infinity;
-  for (const [u0,u1,v0,v1] of bays) {
-    const near = Math.max(u0 - offset, v0 + offset);
-    const far = Math.min(u1 - offset, v1 + offset);
-    if (near <= far) {
-      top = Math.min(top, near);
-      bottom = Math.max(bottom, far);
-    }
-  }
-  return { top, bottom };
+  const offset = Math.abs(Math.floor(x / 2));
+  return { top: floorY - halfSide + offset, bottom: floorY + halfSide - offset };
+}
+
+// Furniture is drawn from the back corner. Workstation centres are 40 units
+// along each axis from there, including the active area and the staff.
+function workstation(id: OfficeId, u: number, v: number): Room {
+  return { id, ...project(u - 40, v - 40) };
 }
 
 export const office = {
-  width: 1648, height: 568,
-  lounge: { x: 556, y: -24 },
-  cafe: { x: 508, y: -115 },
-  turntable: { x: -54, y: 90 },
-  gallery: { x: -59, y: -86 },
+  width: 1140, height: 680,
+  entrance: project(-210, halfSide),
+  lounge: project(-264, -256),
+  cafe: project(-268, -76),
+  turntable: project(-204, -76),
+  gallery: project(-34, -238),
+  aquarium: project(-254, 44),
+  arcade: project(156, -114),
+  catRoute: [
+    project(-192, -188), project(-161, -157), project(-161, -111),
+    project(-218, -101), project(-218, -36), project(-185, -26), project(-185, 0), project(158, 0),
+  ],
   rooms: [
-    { id: 'design', x: 227, y: -131 },
-    { id: 'dev', x: -268, y: -100 },
-    { id: 'art', x: 85, y: -90 },
-    { id: 'audio', x: 372, y: -79 },
-    { id: 'orchestrator', x: -544, y: -21 },
-    { id: 'qa', x: -306, y: 29 },
-    { id: 'copy', x: 103, y: 27 },
-    { id: 'marketing', x: 260, y: 47 },
+    workstation('dev', 0, -64),
+    { id: 'orchestrator', ...project(-258, 130) },
+    workstation('art', 208, -204),
+    workstation('qa', 0, 64),
+    workstation('marketing', -64, 208),
+    workstation('copy', 208, 68),
+    workstation('design', 72, 208),
+    workstation('audio', 208, 208),
   ] satisfies Room[],
 };
 
@@ -79,6 +85,18 @@ export function labelLayout(scale: number) {
   return { width, rise, size: scale < .75 ? 'overview' : width < 130 ? 'mini' : width < 178 ? 'compact' : 'full' };
 }
 
+// Put the reception sign over the transom, with the logo and desk below it.
+export function signPosition(room: Room, scale: number): Pt {
+  if (room.id === 'orchestrator') return { x: room.x - 18, y: room.y - 120 };
+  const lift = room.id === 'dev' ? 26 : room.id === 'qa' ? 30 : 6;
+  // At desk zoom, reveal the diagrams mounted on the front partitions.
+  const front = room.id === 'marketing' || room.id === 'design' || room.id === 'audio';
+  const shift = front ? Math.min(30, Math.max(0, (scale - 1) * 35)) : 0;
+  return { x: room.x - shift, y: room.y - labelLayout(scale).rise - lift };
+}
+
+export const gallerySign: Pt = { x: office.gallery.x, y: office.gallery.y - 34 };
+
 // Reserve the toolbar only when framing the office. The canvas and pointer
 // coordinates span the full viewport, including the area behind the controls.
 export function fitOffice(width: number, height: number, toolbarHeight = 0) {
@@ -88,11 +106,19 @@ export function fitOffice(width: number, height: number, toolbarHeight = 0) {
   const fit = Math.max(.01, Math.min((width - 22) / office.width, available / office.height));
   // Start with readable signage on phones. Zooming out reveals the entire floor.
   const readable = width <= 700 ? .94 : .75;
-  return { center, fit, initialZoom: Math.min(6, Math.max(1, readable / fit)) };
+  const initialZoom = Math.min(6, Math.max(1, readable / fit));
+  const scale = fit * initialZoom;
+  const entrance = office.rooms.find(room => room.id === 'orchestrator')!;
+  const initialX = initialZoom > 1 ? Math.max(0, Math.min(-entrance.x * scale, (office.width * scale - width) / 2 + 12)) : 0;
+  return { center, fit, initialZoom, initialX };
 }
 
 export function insideRoom(x: number, y: number, id?: OfficeId) {
-  if (id === 'orchestrator' && Math.abs(x) < 53 && y >= x / 2 - 131 && y < 0) return true;
+  if (id === 'orchestrator') {
+    // The feature wall, assistant, and the return of the mirrored counter.
+    return (Math.abs(x + 18) <= 52 && y >= -x / 2 - 96 && y <= 49)
+      || (x >= -74 && x <= 44 && y >= Math.abs(x) / 2 - 26 && y <= 80 - Math.abs(x) / 2);
+  }
   if (extension(id)) {
     const u = y - 40 + x / 2, v = y - 40 - x / 2;
     return Math.abs(u) <= extension(id) + 58 && v >= -59 && v <= 46;

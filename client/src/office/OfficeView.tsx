@@ -190,7 +190,6 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
                 onClick={() => { useApp.setState({ selectedEmployeeId: null }); onOpenRoom(id); }}>
                 <PixelArt rows={pictograms[id]} px={1.6} />
                 <span className="room-label__name">{ROOMS[id].title}</span>
-                {id === 'orchestrator' && <span className="room-label__short">Desk</span>}
                 {team.length > 0 && <small className={working ? 'is-working' : ''}>{working ? working + '/' : ''}{team.length}</small>}
                 {route && <ModelBadge compact route={route} />}
               </button>

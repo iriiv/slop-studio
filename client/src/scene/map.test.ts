@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DEPARTMENTS, HIRABLE_ROLES, ORCHESTRATOR, type RoleDef } from '../../../shared/roles';
 import { occupants, type EmployeeView } from './actors';
-import { departmentRoom, fitOffice, insideRoom, labelLayout, office, roomIds, roomModelGroup, type OfficeId } from './map';
+import {
+  departmentRoom, fitOffice, gallerySign, halfSide, insideRoom, labelLayout, office, project,
+  roomIds, roomModelGroup, section, signPosition, type OfficeId, type Pt,
+} from './map';
 
 const departments = Object.keys(DEPARTMENTS) as (keyof typeof DEPARTMENTS)[];
 const officeFor = (department: keyof typeof DEPARTMENTS): OfficeId => department === 'content' ? 'copy' : department;
@@ -28,18 +31,35 @@ test('the viewport changes camera scale without rearranging desks', () => {
   }
 });
 
+test('the first view includes the receptionist and her sign, even on a phone', () => {
+  const desk = office.rooms.find(room => room.id === 'orchestrator')!;
+  for (const [w, h, toolbar] of [[1440, 900, 72], [1280, 720, 104], [390, 844, 132], [320, 568, 132]]) {
+    const { center, fit, initialZoom, initialX } = fitOffice(w, h, toolbar);
+    const scale = fit * initialZoom;
+    const sign = signPosition(desk, scale);
+    const x = center.x + initialX + sign.x * scale;
+    assert.ok(x > 60 && x < w - 60);
+    assert.ok(center.y + sign.y * scale > toolbar + 18);
+    assert.ok(center.y + (desk.y + 48) * scale < h - 58);
+  }
+});
+
 test('labels have sufficient separation from minimum scale through maximum zoom', () => {
-  for (let step = 34; step <= 800; step++) {
+  for (let step = 26; step <= 800; step++) {
     const scale = step / 100;
     const { width, rise, size } = labelLayout(scale);
     assert.ok(width >= 42);
     assert.ok(rise >= 8);
-    for (const a of office.rooms) for (const b of office.rooms) {
+    const signs = [
+      ...office.rooms.map(room => ({ id: room.id, ...signPosition(room, scale) })),
+      { id: 'gallery', ...gallerySign },
+    ];
+    for (const a of signs) for (const b of signs) {
       if (a.id === b.id) continue;
       const dx = Math.abs(a.x - b.x) * scale;
       const dy = Math.abs(a.y - b.y) * scale;
       const h = size === 'overview' ? 24 : width < 178 ? 32 : 47;
-      const w = size === 'overview' ? 38 : width + 8;
+      const w = size === 'overview' ? (scale < .32 ? 24 : 38) : width + 8;
       assert.ok(dx > w || dy > h, a.id + ' and ' + b.id + ' at ' + scale);
     }
   }
@@ -57,21 +77,91 @@ test('clicks include desks and aisles but exclude corners', () => {
   }
 });
 
-test('the entrance, technical team, gallery, creative wing and cafe run left to right', () => {
+// Compare positions on the floor, where rows run parallel to the u axis.
+function floorPoint({ x, y }: Pt) {
+  const row = y - project(0, 0).y;
+  return { u: row + x / 2, v: row - x / 2 };
+}
+
+function centre(id: OfficeId) {
+  const room = office.rooms.find(room => room.id === id)!;
+  return floorPoint({ x: room.x, y: room.y + (id === 'orchestrator' ? 0 : 40) });
+}
+
+test('all four edges of the square meet the floor sections and fit the canvas', () => {
+  const centreY = project(0, 0).y;
+  assert.deepEqual(project(2, 0), { x: 2, y: centreY + 1 });
+  assert.deepEqual(project(0, 2), { x: -2, y: centreY + 1 });
+  assert.ok(2 * halfSide < office.width / 2);
+  assert.ok(centreY - halfSide - 82 >= -office.height / 2, 'back walls');
+  assert.ok(centreY + halfSide + 25 <= office.height / 2, 'front fascia');
+  for (let n = -halfSide; n <= halfSide; n += 2) {
+    for (const p of [project(-halfSide, n), project(n, -halfSide)]) assert.equal(p.y, section(p.x).top);
+    for (const p of [project(halfSide, n), project(n, halfSide)]) assert.equal(p.y, section(p.x).bottom);
+  }
+});
+
+test('every department has one station area inside the office, with three rooms along the front', () => {
   const expected = ['orchestrator', ...departments.map(officeFor)].sort();
-  const main = office.rooms.find((r) => r.id === 'orchestrator')!;
-  const dev = office.rooms.find(room => room.id === 'dev')!;
-  const qa = office.rooms.find(room => room.id === 'qa')!;
-  assert.ok(main.x < dev.x && Math.abs(dev.x - qa.x) < 60 && dev.y < qa.y);
-  assert.ok(qa.x < office.gallery.x && office.gallery.x < office.lounge.x);
   assert.deepEqual([...roomIds].sort(), expected);
   assert.deepEqual(office.rooms.map((room) => room.id).sort(), expected);
   for (const room of office.rooms) {
+    const { u, v } = centre(room.id);
+    assert.ok(Math.max(Math.abs(u), Math.abs(v)) < halfSide, room.id);
     assert.ok(Math.abs(room.x) + 76 <= office.width / 2, room.id);
     assert.ok(room.y - 22 >= -office.height / 2 && room.y + 80 <= office.height / 2, room.id);
-    if (['art', 'design', 'audio', 'marketing', 'copy'].includes(room.id)) {
-      assert.ok(room.x > office.gallery.x && room.x < office.cafe.x);
+  }
+  const marketing = centre('marketing'), design = centre('design'), audio = centre('audio');
+  assert.ok(marketing.v > halfSide / 2);
+  assert.equal(marketing.v, design.v);
+  assert.equal(design.v, audio.v);
+  assert.ok(marketing.u < design.u && design.u < audio.u);
+  assert.equal(design.u - marketing.u, audio.u - design.u);
+  assert.equal(centre('art').u, audio.u);
+  assert.equal(centre('copy').u, audio.u);
+});
+
+test('development and QA face the same clear central aisle', () => {
+  const dev = centre('dev'), qa = centre('qa');
+  assert.equal(dev.u, 0);
+  assert.equal(qa.u, dev.u);
+  assert.ok(dev.v < 0 && qa.v === -dev.v);
+  for (let u = -120; u <= 120; u += 2) {
+    const { x, y } = project(u, 0);
+    for (const room of office.rooms) {
+      assert.ok(!insideRoom(x - room.x, y - room.y, room.id), room.id + ' obstructs aisle at ' + u);
     }
+  }
+});
+
+test('the left entrance leads to a seated, clickable receptionist', () => {
+  const front = floorPoint(office.entrance), desk = centre('orchestrator');
+  assert.equal(front.v, halfSide);
+  assert.ok(front.u < -halfSide / 2 && desk.u < -halfSide / 2);
+  assert.ok(desk.v > 0 && desk.v < front.v && Math.abs(desk.u - front.u) < 64);
+  const assistant = { ...employee(ORCHESTRATOR, 0), id: 'orchestrator' };
+  for (const t of [0, 4, 8, 12]) {
+    const [{ x, y, direction }] = occupants([assistant], t, null);
+    assert.deepEqual({ x, y, direction }, { x: -18, y: 16, direction: 'down' });
+    assert.ok(insideRoom(x, y, 'orchestrator'));
+    assert.ok(insideRoom(x, y - 36, 'orchestrator'));
+  }
+});
+
+test('coffee and radio share the upper left, with references at the back and games to the right', () => {
+  for (const p of [office.lounge, office.cafe, office.turntable]) {
+    const { u, v } = floorPoint(p);
+    assert.ok(u < -halfSide / 2 && v < 0);
+  }
+  const cafe = floorPoint(office.cafe), radio = floorPoint(office.turntable);
+  assert.equal(cafe.v, radio.v);
+  assert.ok(cafe.u < radio.u && radio.u - cafe.u <= 80);
+  const gallery = floorPoint(office.gallery), arcade = floorPoint(office.arcade);
+  assert.ok(Math.abs(gallery.u) < halfSide / 2 && gallery.v < -halfSide / 2);
+  assert.ok(arcade.u > halfSide / 2 && centre('art').v < arcade.v && arcade.v < centre('copy').v);
+  for (const p of [office.lounge, office.cafe, office.turntable, office.gallery, office.arcade, office.aquarium, ...office.catRoute]) {
+    const { top, bottom } = section(p.x);
+    assert.ok(top <= p.y && p.y < bottom, 'outside floor at ' + p.x + ', ' + p.y);
   }
 });
 

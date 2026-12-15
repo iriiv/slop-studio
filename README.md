@@ -57,7 +57,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 ## Use the office
 
 1. Choose **New project**. Leave the engine on **Decide later** for a portable plan or select Roblox, Unity, Unreal Engine or Godot. The name, game idea and references are optional.
-2. The office opens immediately. Select **Reception** in the center. You direct the game. Your Studio Assistant asks one question at a time. Skip questions, go back or finish early. Your answers become seven local Markdown documents.
+2. The office opens immediately. Select **Reception** above the entrance on the left. You direct the game. Your Studio Assistant asks one question at a time. Skip questions, go back or finish early. Your answers become seven local Markdown documents.
 3. Choose **Export ZIP** to continue elsewhere. Open **START-HERE.md** for the handoff prompt. A developer, copywriter and code reviewer join your team when the interview ends. No Codex tasks start automatically.
 4. Use **Ask assistant** to discuss decisions with Codex. Choose **Build with Codex** to confirm your engine, check the connection and adjust Agent Power. Document approvals are optional. Gallery approvals still apply to artwork and 3D models.
 5. **Plan with Codex** generates a task proposal. Review it and choose **Start build with Codex** to queue the selected assignments. Each request uses tokens. Reopen the office from the hub to resume. The browser stores unfinished interview entries and task previews. Submitted answers, documents, team settings and task records live on the local server.

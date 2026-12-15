@@ -1,11 +1,17 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { roadmapIndex } from '@shared/stages';
 import type { Project } from '@shared/types';
 import { useApp } from '../lib/store';
 import { Icon } from '../ui/PixelArt';
 
 export function ProjectChecklist({ project, go }: { project: Project; go: (path: string) => void }) {
-  const [collapsed, setCollapsed] = useState(false);
+  const [compact] = useState(() => matchMedia('(max-width: 1100px), (max-aspect-ratio: 3/2)'));
+  const [collapsed, setCollapsed] = useState(compact.matches);
+  useEffect(() => {
+    const resize = () => setCollapsed(compact.matches);
+    compact.addEventListener('change', resize);
+    return () => compact.removeEventListener('change', resize);
+  }, [compact]);
   const state = useApp(s => s.state)!;
   const iv = state.interviews[project.id];
   const done = iv?.status === 'done';

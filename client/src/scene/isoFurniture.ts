@@ -19,7 +19,7 @@ const paper = '#fff9da';
 const shadow = (col('#362042') & 0xffffff) | 0x56000000;
 
 type Furnishing = RoomId | 'lounge' | 'cafe' | 'arcade' | 'garden' | 'aquarium' | 'turntable' | 'doormat'
-  | 'ficus' | 'jade' | 'front-counter' | 'front-chair' | 'workbench' | 'testbench' | 'printer' | 'parcel' | 'fern' | 'snacks'
+  | 'palm' | 'floor-lamp' | 'ficus' | 'jade' | 'front-counter' | 'front-chair' | 'workbench' | 'testbench' | 'printer' | 'parcel' | 'fern' | 'snacks'
   | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active' | 'turntable-active';
 function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   const layer = new PixelBuffer(floor.w, floor.h);
@@ -132,25 +132,30 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   function shelves(a: number, b: number, w: number, count: number) {
     const h = count * 10 + 3;
     box(a, b, 0, w, 10, h, darkWood);
-    face(a + 2, b + 10, 2, w - 3, h - 3, '#48263e');
+    face(a + 2, b + 10, 2, w - 3, h - 3, '#342138');
     const covers = [wine, teal, brass, ivory, blue, pink, darkWood];
     for (let row = 0; row < count; row++) {
       const bottom = 3 + row * 10;
-      face(a + 1, b + 10, bottom - 1, w - 1, 1, wood[1]);
+      // Short projecting lips, with the books set back from the edge.
+      box(a + 1, b + 8, bottom - 2, w - 2, 4, 2, wood, darkWood[3]);
       for (let i = 3; i < w - 3; i += 4) {
         const m = covers[(i + row + a) % covers.length];
         const size = 5 + ((i + row * 7) % 3);
-        if (i + 10 < w && (i + row) % 5 === 0) {
-          face(a + i, b + 10, bottom, 7, 5, wood[1]);
-          face(a + i, b + 10, bottom + 2, 4, 1, paper);
+        if (i + 10 < w && i === 11 + 8 * (row % 2)) {
+          box(a + i, b + 8, bottom, 7, 3, 5, wood, darkWood[3]);
+          face(a + i + 1, b + 11, bottom + 2, 4, 1, paper);
           i += 4;
         } else {
-          face(a + i, b + 10, bottom, 3, size, m[2]);
-          face(a + i, b + 10, bottom, 1, size, m[1]);
-          face(a + i, b + 10, bottom + size - 2, 3, 1, m[0]);
+          const spine = b + ((i + row) % 3 === 1 ? 11 : 10);
+          top(a + i, spine - 2, bottom + size - 1, 2, 2, m[0]);
+          face(a + i, spine, bottom, 3, size, m[2]);
+          face(a + i, spine, bottom, 1, size, m[1]);
+          face(a + i, spine, bottom + size - 2, 3, 1, m[0]);
         }
       }
     }
+    box(a, b + 9, 0, 2, 3, h, darkWood);
+    box(a + w - 2, b + 9, 0, 2, 3, h, darkWood);
     box(a - 1, b - 1, h - 1, w + 2, 12, 2, wood);
   }
 
@@ -261,28 +266,74 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   }
 
   function palm(a: number, b: number) {
-    top(a - 6, b - 6, 0, 13, 13, '', true);
-    motif(a, b, 0, [
-      '......#####......', '...###sssss###...', '.##sssssssssss##.', '#essssssssssssse#',
-      '#aeeeeeeeeeeeeed#', '#abbbbbbbbbbbccd#', '.#aaabbbbbbbccd#.', '.#ddddddddddddd#.',
-      '..#abbbbbbcccd#..', '..#abababacacd#..', '..#abbabbbcccd#..', '...#abbbbcccd#...',
-      '...#ddddddddd#...', '....#########....',
-    ], { a: '#fff6c8', b: '#ffb076', c: '#cb634a', d: '#823e4c', e: '#ec8850', s: '#472538' });
-    motif(a, b, 10, [
-      '.............####..............', '............#ahhh##............',
-      '...........#ahhgggg#...........', '.....###...#ahggggd#...####....',
-      '...##ahh##.#hggdggd#.##hhgh#...', '..#ahggghh##hggddgd##aggdggg#..',
-      '.#ahggggghh#gggddgd#ahgddggg#..', '.#hgdgggggg##ggddg#hggddggdg#..',
-      '.#gddggddggd##gddg#ggddgggdd#..', '.####ggdddgd#.#gd#ggddgggdd#...',
-      '.....##gddgd#.#gd#gdgggdd##....', '.......##gdd#.#gd##gdd###......',
-      '....######gg###gd#dg##..###....', '..##ahhhhhg#gd#gd#d#####hgg##..',
-      '.#ahhggggggh#d#gd#g#hhgggggg#..', '#ahgggggggggh##gd##hgggdggggg#.',
-      '#ggggdddgggdd#ggd#gggddddggggg#', '#ggdd##ddggdd##gd#ggdd###ddggg#',
-      '#gd##..##dd##.#gd##dd#...##dgg#', '.##......##.###gd#.##......#dg#',
-      '...........#ahggd##.........##.', '..........#hggdgddd#...........',
-      '..........#ggdd#dddg#..........', '..........#gdd#.#ddg#..........',
-      '...........###...###...........',
-    ], { a: '#e1f785', h: '#98d64a', g: '#409a4c', d: '#1d5d54' });
+    const cx = X(a, b), base = Y(a, b, 0);
+    for (let x = -12; x <= 12; x++) {
+      const d = Math.round(Math.sqrt(144 - x * x) * .44);
+      floor.rect(cx + x + 3, base + 2 - d, 1, 2 * d + 1, shadow);
+    }
+    // Stacked horizontal rings give the clay pot a tapered body and rolled lip.
+    const clay = ['#71354a', '#a6443e', '#ce5b3e', '#ef804e', '#ffab65', '#ffdc90', '#fff4bd'];
+    const pot = new PixelBuffer(19, 24);
+    for (let z = 0; z <= 12; z++) {
+      const r = z < 3 ? 5 : z < 7 ? 6 : z < 9 ? 7 : 8;
+      for (let x = -r; x <= r; x++) {
+        const d = Math.round(Math.sqrt(r * r - x * x) * .44);
+        const light = x < -r + 3 ? 4 : x < 0 ? 3 : x < 3 ? 2 : x < r - 1 ? 1 : 0;
+        const shade = z === 12 ? 2 : z === 0 || z === 7 ? -1 : 0;
+        pot.rect(9 + x, 18 - z - d, 1, d * 2 + 1, col(z === 8 ? '#733345' : clay[Math.max(0, light + shade)]));
+      }
+    }
+    pot.outline(col(ink));
+    layer.blit(pot, cx - 9, base - 18);
+    layer.rect(cx - 5, base - 4, 1, 2, col(clay[5]));
+    layer.rect(cx - 4, base - 3, 2, 1, col(clay[4]));
+    layer.rect(cx - 7, base - 8, 2, 1, col(clay[6]));
+    for (let x = -6; x <= 6; x++) {
+      const d = Math.round(Math.sqrt(36 - x * x) * .4);
+      layer.rect(cx + x, base - 12 - d, 1, d * 2 + 1, col('#3d2439'));
+      if (d >= 2) layer.rect(cx + x, base - 12, 1, d + 1, col('#653535'));
+    }
+    layer.rect(cx - 4, base - 11, 2, 1, col('#ce8356'));
+    layer.set(cx + 2, base - 10, col('#a65d42'));
+    layer.rect(cx - 2, base - 27, 5, 16, col(ink));
+    layer.rect(cx - 1, base - 27, 2, 15, col('#67ad4b'));
+    layer.rect(cx, base - 27, 2, 16, col('#235947'));
+
+    // Fan out from back to front. Each blade arches along the stem, then
+    // folds down on both sides of the raised central vein.
+    const greens = ['#174549', '#197055', '#2b9556', '#68ba42', '#a3d746', '#f5ff95'].map(col);
+    function leaf(da: number, db: number, z: number, tip: number, arch: number, width: number) {
+      const blade = new PixelBuffer(41, 40);
+      const length = Math.hypot(da, db);
+      for (let i = 0; i <= 36; i++) {
+        const t = i / 36;
+        const swell = Math.sin(t * Math.PI) ** .68;
+        const ridge = z + (tip - z) * t + 4 * arch * t * (1 - t);
+        for (let j = -16; j <= 16; j++) {
+          const s = j / 16;
+          const across = s * width * swell / length;
+          const u = da * t - db * across, v = db * t + da * across;
+          const h = ridge - Math.abs(s) * 3 * swell;
+          const x = Math.round(u - v), y = Math.round((u + v) / 2 - h);
+          const light = Math.abs(j) < 3 ? 5 : j * (da - db) < 0 ? 4 : 2;
+          const shade = t < .2 || t > .8 ? 2 : t < .4 || t > .65 ? 1 : 0;
+          blade.set(20 + x, 39 + y, greens[light - shade]);
+        }
+        if (i > 6 && i < 30) {
+          const x = Math.round((da - db) * t), y = Math.round((da + db) * t / 2 - ridge);
+          blade.set(20 + x, 39 + y, greens[i < 11 ? 2 : i > 24 ? 3 : 5]);
+        }
+      }
+      blade.outline(col(ink));
+      layer.blit(blade, cx - 20, base - 39);
+    }
+    leaf(-9, -6, 26, 28, 5, 3.5);
+    leaf(-11, 4, 24, 21, 5.5, 4);
+    leaf(4, -9, 25, 25, 6, 4);
+    leaf(8, -8, 18, 15, 6, 4);
+    leaf(-5, 10, 19, 19, 6, 4);
+    leaf(9, 3, 24, 21, 7, 3.5);
+    leaf(1, 7, 20, 20, 4, 2.5);
   }
   function arcade(m: Paint, mode: 'game' | 'music') {
     // A coin-op arcade cabinet with a lit marquee and control shelf.
@@ -315,6 +366,19 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   }
 
   switch (id) {
+    case 'palm':
+      palm(0, 0);
+      break;
+    case 'floor-lamp':
+      box(0, 0, 0, 10, 10, 2, coal);
+      box(2, 2, 2, 6, 6, 2, brass);
+      box(4, 4, 4, 2, 2, 29, darkWood);
+      motif(5, 5, 26, [
+        '.......###.......', '....###hha###....', '...#phhhgggaa#...', '...#phhhgggaa#...',
+        '..#pphhhgggaaa#..', '..#pphhhgggaaa#..', '.#ppphhhgggaaaa#.', '.#ppphhhgggaaaa#.',
+        '#gggggggggggaaaa#', '#aaaaaaaaaaaaaaa#', '.##ggpppppppgg##.', '...###########...',
+      ], { p: paper, h: '#fff3a6', g: '#ffce54', a: '#e48b39' });
+      break;
     case 'ficus':
     case 'jade': {
       const tall = id === 'ficus';
@@ -664,18 +728,33 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
     case 'front-counter': {
       // Walnut counter with a pale stone cap, open guest book and brass bell.
       // Return on the right, walnut slats and a continuous brass kickplate.
+      const marble: Paint = ['#fff8cd', '#ffdfa2', '#db975a', '#b46448'];
       box(56, 1, 0, 15, 38, 17, darkWood);
-      box(54, 0, 17, 19, 40, 3, ivory);
+      box(54, 0, 17, 19, 40, 3, marble);
       box(3, 21, 0, 68, 18, 16, darkWood);
       for (let a = 5; a < 70; a += 3) face(a, 39, 2, 1, 13, wood[2]);
       face(4, 39, 2, 67, 1, brass[1]);
       face(4, 39, 15, 67, 1, brass[0]);
-      face(29, 39, 5, 19, 8, ink);
-      face(30, 39, 6, 17, 6, brass[1]);
-      face(33, 39, 9, 11, 1, darkWood[3]);
-      box(1, 19, 16, 72, 22, 3, ivory);
-      lamp(10, 25, 19, wine);
-      blossom(62, 9, 20);
+      face(23, 39, 3, 30, 11, darkWood[3]);
+      face(24, 39, 4, 28, 9, brass[2]);
+      face(25, 39, 5, 26, 7, brass[1]);
+      face(26, 39, 7, 24, 4, brass[0]);
+      box(1, 19, 16, 72, 22, 3, marble);
+
+      // Turned toward the assistant. The visitor sees the back of the monitor.
+      box(15, 26, 19, 11, 6, 1, coal);
+      box(19, 28, 20, 3, 3, 5, steel);
+      box(11, 27, 24, 19, 3, 12, coal);
+      face(13, 30, 26, 16, 8, coal[2]);
+      face(19, 30, 29, 4, 2, steel[1]);
+      face(13, 30, 25, 2, 1, teal[0]);
+      cup(6, 25, 19, teal);
+      motif(62, 11, 20, [
+        '......###......', '...#.#hhh#...#.', '..#g#hpyp#..#g#', '..#dg#pph#.#gg#',
+        '..###g###d###d#', '.#hhp#ggd#hpp#.', '#hpyp#dg#ppyp#.', '.#hpp#g#ghppp#.',
+        '.g###gdgdg###g.', '#ggggdg#dgggg#.', '.#dddggggddd#..', '..##########...',
+        '..#abbcccdd#...', '...#abccdd#....', '...#abccdd#....', '....######.....',
+      ], { a: paper, b: ivory[1], c: ivory[2], d: '#265462', h: '#ffb8d2', g: '#6fbe54', p: pink[2], y: brass[0] });
       top(31, 22, 19, 17, 12, wine[3]);
       for (const a of [32, 40]) {
         top(a, 23, 19, 7, 10, paper);
