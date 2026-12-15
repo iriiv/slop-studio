@@ -49,8 +49,9 @@
 .review-meta button { margin-left: auto; }
 .review-stage { border: 2px solid var(--ink); }
 .review-caption { padding: 7px 12px; background: var(--ink); justify-content: space-between; font-size: 15px; }
-.review-caption span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.review-caption a { color: var(--sticky); }
+.review-caption > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.review-caption .btn { flex: none; color: var(--sticky); }
+.review-caption .btn:hover { color: white; }
 .review-strip { padding: 8px; background: #362e52; display: flex; justify-content: center; gap: 6px; }
 .review-strip button {
   width: 64px; min-width: 0;
@@ -90,8 +91,7 @@
 .asset-entry .review-tile { width: 100%; height: auto; }
 .asset-entry .review-cover img { object-fit: contain; }
 .asset-group h3 { font: 600 18px var(--font-display); color: var(--carpet-dark); }
-.asset-download { color: var(--carpet-dark); text-decoration: underline; overflow-wrap: anywhere; }
-.asset-download:hover { color: var(--ink); }
+.asset-entry > .btn { justify-self: start; }
 .model-picker { width: 100%; font: inherit; color: inherit; }
 .model-picker::file-selector-button { font: inherit; background: var(--paper); color: var(--ink); border: 2px solid currentColor; padding: 6px 12px; cursor: pointer; }
 .model-picker::file-selector-button:hover { color: var(--carpet-dark); }

@@ -6,7 +6,7 @@ import type { ImageOutput } from './codexBridge';
 import { z } from 'zod';
 import type { GalleryItem, Project, Task } from '../../../shared/types';
 import { ApiError } from '../lib/errors';
-import { isInside, safeJoin } from '../lib/fsx';
+import { isInside, safeJoin, slugify } from '../lib/fsx';
 import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { getProject, touch } from './projects';
@@ -115,9 +115,13 @@ export async function attachedImages(project: Project, task: Task) {
   return frames;
 }
 
-function storedName(media: GalleryItem['media'][number]) {
+function storedName(item: GalleryItem, media: GalleryItem['media'][number]) {
   const extension = path.extname(media.filename).toLowerCase();
   if (!/^[a-zA-Z0-9_-]+$/.test(media.id) || !formats[extension]) throw new ApiError(404, 'Preview not found.');
+  if (item.storage === 'art') {
+    const number = String(item.media.indexOf(media) + 1).padStart(2, '0');
+    return number + '-' + slugify(item.title).slice(0, 48) + extension;
+  }
   return media.id + extension;
 }
 
@@ -141,13 +145,11 @@ export async function saveGeneratedImage(project: Project, task: Task, output: I
   signal.throwIfAborted();
   if (!buffer.length || buffer.length > MAX_FILE_SIZE) throw new ApiError(413, 'Generated image must be under 25 MiB.');
   const ext = buffer[0] === 137 ? 'png' : buffer[0] === 255 ? 'jpg' : 'webp';
-  const filename = task.imageKind + '-' + newId() + '.' + ext;
+  const filename = (task.imageKind ?? 'image') + '.' + ext;
   mediaType({ filename, buffer });
-  const folder = await directory(project, ['artifacts', task.id], true);
-  await fs.writeFile(safeJoin(folder, filename), buffer, { flag: 'wx' });
   const item = await savePreviews(project, { kind: 'art', title: task.title, description: task.description },
     task, [{ filename, buffer }], () => signal.throwIfAborted());
-  return { item, files: ['artifacts/' + task.id + '/' + filename] };
+  return { item, files: [[...versionFolder(item), storedName(item, item.media[0])].join('/')] };
 }
 
 const modelExt = /\.(glb|blend|fbx|obj)$/i;
@@ -166,8 +168,21 @@ function validateModel(file: Preview) {
   }
 }
 
-function versionFolder(item: GalleryItem) {
+export function versionFolder(item: GalleryItem) {
+  if (item.storage === 'art') return ['art', item.assetTaskId || item.taskId || 'unassigned', item.id];
   return item.storage === 'assets' ? ['assets', 'studio-gallery', item.assetTaskId || item.taskId || 'unassigned', item.id] : [STORAGE, item.id];
+}
+
+export async function revealTarget(project: Project, itemId: string, mediaId?: string) {
+  const item = galleryItem(project, itemId);
+  const media = mediaId ? item.media.find(m => m.id === mediaId) : undefined;
+  const filename = media ? storedName(item, media) : !mediaId && item.modelFile?.filename;
+  if (!filename || path.basename(filename) !== filename || /[\\/:]/.test(filename)) throw new ApiError(404, 'Asset not found.');
+  const folder = await directory(project, versionFolder(item));
+  const file = safeJoin(folder, filename);
+  const info = await fs.lstat(file).catch(() => null);
+  if (!info?.isFile() || info.nlink !== 1) throw new ApiError(404, 'The asset is missing from this project folder.');
+  return file;
 }
 
 export async function getModel(project: Project, itemId: string) {
@@ -186,7 +201,7 @@ export async function getMedia(project: Project, itemId: string, mediaId: string
   if (!media) throw new ApiError(404, 'Preview not found.');
   try {
     const folder = await directory(project, versionFolder(item));
-    const buffer = await readMedia(safeJoin(folder, storedName(media)));
+    const buffer = await readMedia(safeJoin(folder, storedName(item, media)));
     if (media.sha256 && digest(buffer) !== media.sha256) {
       throw new ApiError(409, 'This file changed after submission. Submit the new version for review.');
     }
@@ -198,7 +213,7 @@ export async function getMedia(project: Project, itemId: string, mediaId: string
 }
 
 /** Keep a snapshot separate from writable task outputs, so later runs cannot change an approved preview. */
-export async function savePreviews(project: Project, input: Submission, task: Task | undefined, outputs: Preview[], check: () => void) {
+export async function savePreviews(project: Project, input: Submission, task: Task | undefined, outputs: Preview[], check: () => void, storage: 'art' | 'assets' = 'art') {
   const prior = task && store.state.gallery?.find(i => i.projectId === project.id && i.revisionTaskId === task.id);
   const conceptId = prior?.conceptId ?? input.conceptId;
   const assetTaskId = prior?.assetTaskId ?? prior?.taskId ?? input.taskId ?? task?.id;
@@ -223,7 +238,7 @@ export async function savePreviews(project: Project, input: Submission, task: Ta
     throw new ApiError(413, 'Keep the combined previews under 100 MiB.');
   }
   const item: GalleryItem = {
-    storage: 'assets', conceptId, assetTaskId,
+    storage, conceptId, assetTaskId,
     ...(model ? { modelFile: { filename: model.filename, size: model.buffer.length, sha256: digest(model.buffer) } } : {}),
     id: newId(), projectId: project.id, taskId: task?.id ?? null, assigneeId: task?.assigneeId ?? null,
     title: input.title, description: input.description, kind: input.kind, status: 'pending', createdAt: now(),
@@ -237,7 +252,7 @@ export async function savePreviews(project: Project, input: Submission, task: Ta
   await fs.mkdir(folder);
   try {
     for (const [index, media] of item.media.entries()) {
-      const file = safeJoin(folder, storedName(media));
+      const file = safeJoin(folder, storedName(item, media));
       await fs.writeFile(file, files[index].buffer, { flag: 'wx' });
     }
     if (model) await fs.writeFile(safeJoin(folder, model.filename), model.buffer, { flag: 'wx' });
@@ -245,7 +260,7 @@ export async function savePreviews(project: Project, input: Submission, task: Ta
     return item;
   } catch (error) {
     if (model) await fs.unlink(safeJoin(folder, model.filename)).catch(() => {});
-    await Promise.all(item.media.map(media => fs.unlink(safeJoin(folder, storedName(media))).catch(() => {})));
+    await Promise.all(item.media.map(media => fs.unlink(safeJoin(folder, storedName(item, media))).catch(() => {})));
     await fs.rmdir(folder).catch(() => {});
     throw error;
   }

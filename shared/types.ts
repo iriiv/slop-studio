@@ -57,7 +57,7 @@ export interface Reference {
 }
 
 export interface GalleryItem {
-  storage?: 'assets';
+  storage?: 'assets' | 'art';
   assetTaskId?: string;
   conceptId?: string;
   modelFile?: { filename: string; sha256: string; size: number };

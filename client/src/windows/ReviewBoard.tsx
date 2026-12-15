@@ -5,7 +5,7 @@ import { useNavigate } from 'react-router';
 import type { GalleryItem, Project, Task } from '@shared/types';
 import { API_BASE, api, P } from '../lib/api';
 import { fmtBytes, fmtWhen } from '../lib/format';
-import { tasksOf, useApp } from '../lib/store';
+import { act, tasksOf, useApp } from '../lib/store';
 import { Button, Field, Portrait } from '../ui/kit';
 import { Icon, PixelArt } from '../ui/PixelArt';
 import './review-board.css';
@@ -49,12 +49,14 @@ const pedestal = [
   '....bbbbbbbbbbbb.....',
 ];
 
-function ModelLink({ item }: { item: GalleryItem }) {
-  if (!item.modelFile) return null;
-  return <a className="asset-download" download={item.modelFile.filename}
-    href={API_BASE + P(item.projectId) + '/gallery/' + item.id + '/model'}>
-    Download {item.modelFile.filename} · {fmtBytes(item.modelFile.size)}
-  </a>;
+function ShowInFolder({ item, mediaId }: { item: GalleryItem; mediaId?: string }) {
+  const [busy, setBusy] = useState(false);
+  const show = async () => {
+    setBusy(true);
+    await act(() => api.post(P(item.projectId) + '/gallery/' + item.id + '/reveal', { mediaId }));
+    setBusy(false);
+  };
+  return <Button icon="folder" size="sm" variant="ghost" disabled={busy} onClick={show}>Show in folder</Button>;
 }
 
 export function AssetLibrary({ project, items, open }: Pick<BoardProps, 'project' | 'items' | 'open'>) {
@@ -91,8 +93,7 @@ export function AssetLibrary({ project, items, open }: Pick<BoardProps, 'project
             <strong>{item.title}</strong>
             <span className={'review-state ' + item.status}>{statuses[item.status]}</span>
           </button>
-          {item.modelFile ? <ModelLink item={item} /> :
-            <a className="asset-download" href={mediaUrl(item, 0) + '?download=1'} download title={item.media[0].filename}>Download {item.media[0].kind} · {item.media[0].filename.split('.').pop()?.toUpperCase()}</a>}
+          <ShowInFolder item={item} mediaId={item.modelFile ? undefined : item.media[Math.max(0, image)].id} />
         </div>;
       })}</div>
     </section>)}
@@ -178,11 +179,14 @@ function Preview({ project, item, items, tasks, open }: Pick<BoardProps, 'projec
       {linkedTask && tasks.some(t => t.id === linkedTask) &&
         <button type="button" onClick={() => showTask(linkedTask!)}>Open task</button>}
     </div>
-    <ModelLink item={item} />
+    {item.modelFile && <div className="review-heading">
+      <span>{item.modelFile.filename} · {fmtBytes(item.modelFile.size)}</span>
+      <ShowInFolder item={item} />
+    </div>}
     {item.conceptId && <Button variant="ghost" onClick={() => open({ itemId: item.conceptId! })}>View approved concept</Button>}
     <div className="review-stage">
       <div className="gallery-media">
-        {failed ? <p role="alert">Cannot display this file. Check the project folder or download it below.</p> :
+        {failed ? <p role="alert">Cannot display this file. Check the file in the project folder.</p> :
           media.kind === 'video' ? <video key={source} src={source} controls playsInline preload="metadata" onError={() => setFailed(true)} /> :
             <a href={source} target="_blank" rel="noreferrer" title="Open full-size image">
               <img key={source} src={source} onLoad={() => setViewed(ids => ids.includes(media.id) ? ids : [...ids, media.id])} alt={item.title + ' · ' + media.filename} onError={() => setFailed(true)} />
@@ -196,7 +200,7 @@ function Preview({ project, item, items, tasks, open }: Pick<BoardProps, 'projec
       </div>}
       <div className="review-caption">
         <span>{index + 1} / {item.media.length}{!item.playtest && ' · ' + media.filename}</span>
-        <a href={source + '?download=1'} download={media.filename}>Download</a>
+        <ShowInFolder item={item} mediaId={media.id} />
       </div>
     </div>
     {caption && <p className="review-description">{caption}</p>}

@@ -217,7 +217,7 @@ export async function studioRun(
       }
       emit('status', 'Gameplay review: ' + verdict + ' - ' + reason);
     }
-    const item = await savePreviews(project, { kind: 'art', title: task.title, description: reason || 'Gameplay screenshots.' }, task, shots, () => signal.throwIfAborted());
+    const item = await savePreviews(project, { kind: 'art', title: task.title, description: reason || 'Gameplay screenshots.' }, task, shots, () => signal.throwIfAborted(), 'assets');
     item.playtest = { build, kind: dev ? 'dev' : 'qa', place: studio.name, verdict, reason };
     return { status: 'review', summary: 'Play session captured. Review actual behavior in References before approving.', files, item };
   } finally {

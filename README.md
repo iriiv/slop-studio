@@ -125,13 +125,13 @@ Select the record player near the coffee bar to start **Studio radio**. Your bro
 
 In **Run team** choose **Yes, choose artwork** before a build, or open **Gallery → To review → Choose artwork** at any time. Choose concept art, a seamless texture or a sprite. Add your direction or use the game brief. **Generate image** starts one Codex art task and adds a 2D artist if necessary. The selected Codex model and account must support built-in image generation. This consumes usage and can take several minutes.
 
-The studio saves the generated file in `artifacts/<taskId>/` and a separate review copy in Gallery. Inspect tiling and transparency yourself. **Request changes** creates a task. Open it and choose **Generate image** to send the previous preview and revision notes to Codex. Both generation and approval remain manual, including when automatic approval is on. No images are imported into the game automatically.
+The studio saves the generated image locally in the project’s `art/` folder. Gallery uses that same file and checks its hash before approval. Inspect tiling and transparency yourself. **Request changes** creates a task. Open it and choose **Generate image** to send the previous preview and revision notes to Codex. Both generation and approval remain manual, including when automatic approval is on. No images are imported into the game automatically.
 
 ## Asset library
 
-**Gallery → Assets** groups project artwork, animations and 3D files by task. Additional submissions have their own approval and leave the original task decision intact. New files are stored under `assets/studio-gallery/<task-id>/<version-id>/`. Existing previews stay in place.
+**Gallery → Assets** groups project artwork, animations and 3D files by task. Additional submissions have their own approval and leave the original task decision intact. New files are stored under `art/<task-id>/<version-id>/`. Existing previews stay in place. Choose **Show in folder** to locate the file on the machine running Slop Studio.
 
-Approve a concept, choose **Add 3D model**, then attach a matching render and one GLB, BLEND, FBX or OBJ file (up to 25 MiB). For an existing model, use **Assets → Add asset**. Download the file from its card or include it in the project ZIP with assets. Each model needs manual review.
+Approve a concept, choose **Add 3D model**, then attach a matching render and one GLB, BLEND, FBX or OBJ file (up to 25 MiB). For an existing model, use **Assets → Add asset**. Use **Show in folder** on the card for the model or below a preview for its render. The project ZIP with assets includes both. Each model needs manual review.
 
 **Tools → Blender MCP** checks Codex registration and pings the local add-on on port 9876 or BLENDER_PORT. Start the add-on in Blender and choose **Check again**. This check does not create or export Blender scenes.
 
@@ -147,7 +147,7 @@ Pending submissions stay outside the game. Approval never starts a task or inser
 
 Select **References** above the gallery on the office floor to see reference files or pending previews. The number on the sign counts versions waiting for review. **History** keeps decisions and links to previous versions. The coffee machine opens the creator’s profile separately.
 
-Each submission takes up to eight PNG, JPEG, WebP, GIF, MP4 or WebM files, up to 25 MiB each and 100 MiB total. Link one version to an art or development task in the backlog, in review or completed. A revision gets its own task. Preview files are saved in `.studio-gallery` inside the game folder.
+Each submission takes up to eight PNG, JPEG, WebP, GIF, MP4 or WebM files, up to 25 MiB each and 100 MiB total. Link one version to an art or development task in the backlog, in review or completed. A revision gets its own task.
 
 When project context is enabled, Codex can see the titles, IDs, kinds, statuses and short feedback excerpts of up to eight Gallery submissions. A linked revision takes priority. The handoff lists up to 24 recent submissions. The office handoff excludes Gallery preview media. Check the current decision in Gallery before using an exported plan.
 

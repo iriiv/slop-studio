@@ -490,6 +490,20 @@ export function createApp(selectFolder = pickProjectsFolder) {
     res.status(201).json(item);
   });
 
+  app.post('/api/projects/:id/gallery/:itemId/reveal', async (req, res) => {
+    const { mediaId } = parse(z.strictObject({ mediaId: z.string().min(1).optional() }), req.body ?? {});
+    const file = await gallery.revealTarget(projects.getProject(req.params.id), req.params.itemId, mediaId);
+    const windows = process.platform === 'win32';
+    const mac = process.platform === 'darwin';
+    const child = execFile(windows ? 'explorer.exe' : mac ? 'open' : 'xdg-open',
+      windows ? ['/select,', file] : mac ? ['-R', file] : [path.dirname(file)]);
+    await new Promise<void>((resolve, reject) => {
+      child.once('error', () => reject(new ApiError(500, 'Could not open the file manager.')));
+      child.once('spawn', resolve);
+    });
+    res.json({ ok: true });
+  });
+
   app.get('/api/projects/:id/gallery/:itemId/model', async (req, res) => {
     const { filename, buffer } = await gallery.getModel(projects.getProject(req.params.id), req.params.itemId);
     res.attachment(filename).type('application/octet-stream').send(buffer);
