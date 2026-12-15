@@ -13,9 +13,11 @@ import './styles/office.css';
 import './styles/screens.css';
 import './styles/roadmap.css';
 import App from './App';
+import { FontLab } from './ui/FontLab';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <App />
+    <FontLab />
   </StrictMode>,
 );

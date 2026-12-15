@@ -99,6 +99,7 @@ export function SettingsPanel() {
           {busy ? 'Saving…' : 'Save settings'}
         </Button>
         <Link to={projectId ? '/p/' + projectId + '/server' : '/tools'}>Check tools</Link>
+        <Button type="button" onClick={() => window.dispatchEvent(new Event('studio:fonts'))}>Font lab · F8</Button>
         {projectId && <Link to={'/p/' + projectId + '/team?profiles=1'}>Agent profiles</Link>}
       </div>
     </form>
