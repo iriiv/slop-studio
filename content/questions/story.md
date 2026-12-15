@@ -1,8 +1,8 @@
 # Story and dialogue
 
-What role does the story play?
-hint: A story can set the mood, give players a goal, or drive the entire game.
-options: Set the mood | Give players a simple goal | Tell a full story with cutscenes | No story
+Why is the character doing this?
+hint: A single motivation is enough. An arcade game can skip the story.
+options: No story | A simple mission | An unfolding story
 
 Where and when does the game take place?
 hint: Describe the setting and one thing that makes this world unusual.

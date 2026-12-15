@@ -1,10 +1,10 @@
 # First release
 
-What has to work in the first playable version?
-hint: Start small. One map, one core mechanic, and one way to win can be enough to test the idea.
+What must work in the first playable version?
+hint: Name the smallest version you could play and judge. For example, one arena, fruit, scoring and restart.
 
-What can wait until a later update?
-hint: List the features you could cut while keeping the game fun.
+Which features can wait?
+hint: List anything you would leave out of the first build, like skins or extra maps.
 
 How much time do you have for the first version?
 hint: Think about the time you can spend building, testing, and fixing issues.

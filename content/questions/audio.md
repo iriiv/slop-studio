@@ -1,8 +1,8 @@
 # Audio
 
-What mood should the music create?
-hint: Imagine the first few seconds after a player joins. How should they feel?
-options: Upbeat and playful | Calm | Mysterious | Epic | Sound effects only
+What should the player hear during a round?
+hint: For example, calm music builds tension as the timer runs down.
+options: Playful music | Calm music | Tense music | Effects only | Silence
 
 Which sounds matter most?
 hint: Start with the actions players repeat most often.

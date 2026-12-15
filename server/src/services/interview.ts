@@ -5,18 +5,27 @@ import { writeFileAtomic } from '../lib/fsx';
 import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { AREAS, areaById, type Area } from '../../../shared/areas';
-import { computeCoverage, isComplete, questionMap } from '../../../shared/interview';
+import { INTERVIEW_ROUNDS as ROUNDS, upcomingQuestions, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
 import type { Answer, Interview, InterviewRound, Project, Question, Reference } from '../../../shared/types';
 import { touch } from './projects';
 
 // Question IDs are persisted with answers. Keep existing IDs stable when adding to the question bank.
-const ROUNDS = [
-  { title: 'Game idea and core loop', ids: ['core-0', 'core-1', 'core-2'] },
-  { title: 'Mechanics and controls', ids: ['mechanics-0', 'mechanics-1', 'controls-0', 'content-0'] },
-  { title: 'Art, sound and story', ids: ['art-5', 'art-0', 'art-1', 'audio-0', 'story-0'] },
-  { title: 'Scope and platforms', ids: ['scope-0', 'scope-1', 'tech-0', 'tech-2', 'tech-1'] },
-];
 const bank = new Map(Object.values(content.questions).flat().map((question) => [question.id, question]));
+
+// Refresh only unanswered prompts. Keep the order, IDs and wording of saved decisions.
+export function refreshActiveQuestions() {
+  for (const iv of Object.values(store.state.interviews)) {
+    if (iv.status !== 'active') continue;
+    const answered = new Set(iv.answers.filter(a => a.delegated || a.option || a.text.trim()).map(a => a.questionId));
+    for (const round of iv.rounds) {
+      round.questions = round.questions.map(q => answered.has(q.id) ? q : bank.get(q.id) ?? q);
+    }
+    const first = iv.rounds[0];
+    if (iv.rounds.length === 1 && first.questions.map(q => q.id).join() === 'core-0,core-1,core-2') {
+      first.questions.push(bank.get('core-6')!, bank.get('core-5')!);
+    }
+  }
+}
 
 export function interviewOf(projectId: string): Interview {
   return (
@@ -28,17 +37,7 @@ export function interviewOf(projectId: string): Interview {
 export { computeCoverage, isComplete };
 
 function pickQuestions(iv: Interview): Question[] {
-  const asked = questionMap(iv);
-  const index = iv.rounds.length;
-  const planned = ROUNDS[index].ids;
-  // Older interviews mixed topics in each round. Fill spare slots with missed questions
-  // without repeating any question or modifying the original rounds and answers.
-  const earlier = ROUNDS.slice(0, index).flatMap((r) => r.ids);
-  const remaining = [...planned, ...earlier].filter((id) => !asked.has(id));
-  if (!remaining.length) {
-    remaining.push(...ROUNDS.slice(index + 1).flatMap((r) => r.ids).filter((id) => !asked.has(id)));
-  }
-  return remaining.slice(0, 5).map((id) => bank.get(id)!);
+  return upcomingQuestions(iv.rounds.length, new Set(questionMap(iv).keys())).map(id => bank.get(id)!);
 }
 
 function createRound(iv: Interview): InterviewRound {

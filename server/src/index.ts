@@ -1,3 +1,4 @@
+import { refreshActiveQuestions } from './services/interview';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runCmd } from './lib/exec';
@@ -9,6 +10,7 @@ import { stopCodex } from './services/chat';
 import { primeCatalog } from './services/modelCatalog';
 
 async function main(): Promise<void> {
+  refreshActiveQuestions();
   store.recoverInterrupted();
   clearQueue();
   await primeCatalog();

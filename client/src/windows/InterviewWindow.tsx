@@ -6,7 +6,8 @@ import { P, api } from '../lib/api';
 import { act, interviewOf, useApp } from '../lib/store';
 import { Button } from '../ui/kit';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
-import { GalleryLink } from './References';
+import { ReferencesDrawer } from './References';
+import { remainingQuestions } from '@shared/interview';
 
 interface Draft {
   option: string;
@@ -41,13 +42,16 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const [cursor, setCursor] = useState<number>(() => recall<number>(positionKey, 0));
   const [draft, setDraft] = useState<Record<string, Draft>>(() => active ? recall(draftKey, {}) : {});
   const [busy, setBusy] = useState(false);
+  const [references, setReferences] = useState(false);
+  const attached = state.references.filter(r => r.projectId === project.id).length;
+  const total = questions.length + remainingQuestions(iv);
   const index = Math.max(0, Math.min(cursor, questions.length - 1));
   const q = questions[index];
   const saved = iv.answers.find(a => a.questionId === q?.id);
   const value = q && (draft[q.id] ?? saved ?? {
     text: q.id === 'core-0' ? project.globalPrompt.slice(0, 5000) : '', option: '', delegated: false,
   });
-  const last = index === questions.length - 1 && iv.rounds.length >= 4;
+  const last = index === total - 1;
   const move = (i: number) => { setCursor(i); remember(positionKey, i); };
   const start = async () => {
     setBusy(true);
@@ -99,18 +103,22 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       <Button size="sm" variant="carpet" icon="play" onClick={() => go('build')}>Build with Codex</Button>
     </> : <Button variant="carpet" icon="chat" disabled={busy} onClick={start}>Start interview</Button>}>
     <section className="assistant-desk">
-      <div className="assistant-id"><img src="/mascot.svg" alt="" width="46" height="38" />
-        <span><strong>Studio Assistant</strong><small>{project.name}</small></span>
-      </div>
       {!done && !active && <>
-        <h2>What game do you want to make?</h2>
-        <p>You’re the boss. I’ll ask one question at a time and turn your answers into a local game plan. You can skip any question.</p>
-        {project.globalPrompt && <blockquote>{project.globalPrompt}</blockquote>}
-        <p>This interview runs locally without AI. At the end, take the ZIP anywhere or connect Codex to start coding.</p>
-        <GalleryLink project={project} />
+        <h2>Welcome to {project.name}</h2>
+        <p>Let’s turn your idea into a game plan. Answer one question at a time or skip anything you haven’t decided.</p>
+        <small>Saved on this computer · No AI required</small>
       </>}
       {active && q && <>
-        <div className="assistant-step">Question {index + 1} · {areaById(q.area).title}</div>
+        <div className="interview-meter">
+          <div className="assistant-step">
+            <span>Question {index + 1} of {total}</span>
+            <span>{total - index - 1} left</span>
+          </div>
+          <div className="question-pixels" role="progressbar" aria-label="Interview position" aria-valuenow={index + 1} aria-valuemax={total}>
+            {Array.from({ length: total }, (_, i) => <i key={i} data-step={i < index ? 'past' : i === index ? 'current' : 'future'} />)}
+          </div>
+          <small>{areaById(q.area).title}</small>
+        </div>
         <fieldset key={q.id} disabled={busy}>
           <QuestionCard question={q} value={value} onChange={change => {
             const updated = { ...draft, [q.id]: change };
@@ -118,12 +126,16 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
             remember(draftKey, updated);
           }} />
         </fieldset>
-        <div className="row">
-          <Button size="sm" disabled={busy} onClick={() => proceed(() => go('references'))}>References</Button>
-          <Button size="sm" variant="ghost" disabled={busy}
+        <div className="interview-extras">
+          <Button className="attach-ref" disabled={busy} title="Attach references" aria-label={'Attach references, ' + attached + ' attached'} onClick={() => setReferences(true)}>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+              <path d="M20 11 11 20a6 6 0 0 1-8-8L13 2a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9"/>
+            </svg>{attached || null}
+          </Button>
+          <Button variant="ghost" disabled={busy} title="Sending a message uses Codex tokens"
             onClick={() => proceed(() => go('roadmap?chat=1&interview=1'))}>Ask assistant</Button>
         </div>
-        <small>Skip anything you haven’t decided. Optional chat uses Codex tokens when you send a message.</small>
+        {references && <ReferencesDrawer project={project} onClose={() => setReferences(false)} />}
       </>}
       {done && <>
         <h2>Your plan is ready</h2>
@@ -153,7 +165,7 @@ function QuestionCard({
   onChange: (value: Draft) => void;
 }) {
   return (
-    <article className={`qcard px px--paper ${value.delegated ? 'is-delegated' : ''}`}>
+    <article className="qcard px px--paper">
       <div className="qcard__text">{question.text}</div>
       {question.hint && (
         <div className="soft" style={{ fontSize: 16 }}>
@@ -167,9 +179,8 @@ function QuestionCard({
               key={option}
               type="button"
               className={`chip px ${value.option === option ? 'is-on' : ''}`}
-              disabled={value.delegated}
               aria-pressed={value.option === option}
-              onClick={() => onChange({ ...value, option: value.option === option ? '' : option })}
+              onClick={() => onChange({ ...value, delegated: false, option: value.option === option ? '' : option })}
             >
               {option}
             </button>
@@ -179,22 +190,15 @@ function QuestionCard({
       <span className="px px--sunken">
         <textarea
           className="input"
-          rows={5} maxLength={5000}
+          rows={3} maxLength={5000}
           aria-label={question.text}
           placeholder={question.options ? 'Add details or write your own answer' : 'Write your answer'}
           value={value.text}
-          disabled={value.delegated}
-          onChange={(event) => onChange({ ...value, text: event.target.value })}
+          onChange={(event) => onChange({ ...value, delegated: false, text: event.target.value })}
         />
       </span>
-      <div className="row">
-        <button className="later" type="button" aria-pressed={!value.delegated && !value.option && !value.text.trim()}
-          onClick={() => onChange({ text: '', option: '', delegated: false })}>Decide later</button>
-      <label className="row qcard__delegate">
-        <input type="checkbox" checked={value.delegated} onChange={(event) => onChange({ ...value, delegated: event.target.checked })} />
-        Ask the team to propose an answer
-      </label>
-      </div>
+      {(value.option || value.text.trim() || value.delegated) && <button className="later" type="button"
+        onClick={() => onChange({ text: '', option: '', delegated: false })}>Decide later</button>}
     </article>
   );
 }

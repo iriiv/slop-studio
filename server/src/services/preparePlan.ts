@@ -23,20 +23,20 @@ function planFiles(project: Project) {
   const engine = project.engine === 'none' ? 'Choose an engine after the prototype requirements are clear.' : engineNames[project.engine];
   const refs = store.state.references.filter(r => r.projectId === project.id)
     .map(r => '- ' + (r.caption || r.filename) + ' · references/' + r.filename);
-  const checks = ['core-1', 'mechanics-0', 'controls-0', 'tech-1'].flatMap(id => {
+  const checks = ['core-6', 'core-1', 'core-5', 'mechanics-0', 'controls-0', 'controls-1', 'tech-1'].flatMap(id => {
     const a = answers.get(id);
     const text = a && !a.delegated && [a.option, a.text?.trim()].filter(Boolean).join(' — ');
     return text ? ['- [ ] Verify ' + text] : [];
   });
   const files: Record<string, string[]> = {
-    'docs/00-vision.md': [...heading('Game vision'), ...section('core-0', 'core-1', 'core-2', 'scope-0', 'scope-1')],
-    'docs/01-gdd.md': [...heading('Game design'), ...section('core-1', 'mechanics-0', 'mechanics-1', 'mechanics-2', 'controls-0', 'content-0', 'tech-0', 'story-0', 'audio-0')],
-    'docs/02-mechanics.md': [...heading('Mechanics'), ...section('core-1', 'mechanics-0', 'mechanics-1', 'mechanics-2', 'controls-0', 'content-0'),
+    'docs/00-vision.md': [...heading('Game vision'), ...section('core-0', 'core-6', 'core-1', 'core-5', 'core-2', 'scope-0', 'scope-1')],
+    'docs/01-gdd.md': [...heading('Game design'), ...section('core-6', 'core-1', 'core-5', 'mechanics-0', 'mechanics-1', 'mechanics-2', 'controls-0', 'controls-1', 'content-0', 'tech-0', 'story-0', 'audio-0')],
+    'docs/02-mechanics.md': [...heading('Mechanics'), ...section('core-6', 'core-1', 'core-5', 'mechanics-0', 'mechanics-1', 'mechanics-2', 'controls-0', 'controls-1', 'content-0'),
       '## Playtest question', 'Can a new player discover the main action and understand the result?'],
     'docs/06-art-bible.md': [...heading('Art direction'), ...section('art-5', 'art-0', 'art-1', 'story-0', 'audio-0'),
       '## References', refs.join('\n') || 'No images selected yet.', '## Asset review', GALLERY_RULE],
     'docs/11-technical-spec.md': [...heading('Technical design'), '## Engine', engine,
-      ...section('tech-0', 'tech-2', 'tech-1', 'controls-0', 'art-5'), '## Asset review', GALLERY_RULE],
+      ...section('tech-0', 'tech-2', 'tech-1', 'controls-0', 'controls-1', 'art-5'), '## Asset review', GALLERY_RULE],
     'docs/12-qa-plan.md': [...heading('Test plan'), ...section('scope-0', 'tech-2'), '## First playtest',
       ['- [ ] Start a new game.', ...checks, '- [ ] Complete the main loop and try again.', '- [ ] Record unexpected behavior and steps to reproduce it.'].join('\n'),
       '## Asset review', GALLERY_RULE],

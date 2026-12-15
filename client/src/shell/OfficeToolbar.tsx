@@ -1,7 +1,7 @@
 import { nextStudioStep } from '../lib/nextStudioStep';
 import { useState } from 'react';
 import { modelRoute, type ModelGroup } from '@shared/models';
-import { OfficeTour } from './OfficeTour';
+import { OfficeTour, offerTour } from './OfficeTour';
 import type { Project } from '@shared/types';
 import { useApp } from '../lib/store';
 import { modelDescription } from '../ui/ModelBadge';
@@ -20,7 +20,8 @@ const buttons: { path: string; label: string; group?: ModelGroup }[] = [
 
 export function OfficeToolbar({ project, go }: { project: Project; go: (path: string) => void }) {
   const intake = useApp(s => project.workspace === 'plan' && !project.starterTeamAdded && s.state!.interviews[project.id]?.status !== 'done');
-  const [tour, setTour] = useState(false);
+  const [tour, setTour] = useState<'offer' | 'manual' | null>(() =>
+    offerTour(!intake) ? 'offer' : null);
   const state = useApp(s => s.state)!;
   const settings = state.settings;
   const step = nextStudioStep(project, state);
@@ -34,7 +35,7 @@ export function OfficeToolbar({ project, go }: { project: Project; go: (path: st
           const count = path === 'tasks' && running > 0 ? running : null;
           const hint = count ? count + ' tasks queued or running' : model;
           return (
-            <button type="button" key={path} onClick={() => path === 'tour' ? setTour(true) : go(path)}
+            <button type="button" key={path} onClick={() => path === 'tour' ? setTour('manual') : go(path)}
               aria-label={label} aria-description={hint} title={hint}
               aria-haspopup={path === 'tour' || path === 'references' ? 'dialog' : undefined}>
               {label}{count && <sup>{count}</sup>}
@@ -45,7 +46,7 @@ export function OfficeToolbar({ project, go }: { project: Project; go: (path: st
       {!intake && step && <button className="studio-next" type="button" onClick={() => go(step.path)}>
         <span aria-hidden="true">▶</span> {step.label}
       </button>}
-      {tour && <OfficeTour onClose={() => setTour(false)} />}
+      {tour && <OfficeTour team={!intake} offer={tour === 'offer'} start={() => go('interview')} onClose={() => setTour(null)} />}
     </>
   );
 }

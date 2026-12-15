@@ -56,3 +56,39 @@
   .office-tour__card footer { gap: 7px; padding: 0 10px 12px; }
   .office-tour__card .btn { min-width: 0; padding: 4px 8px; }
 }
+.office-tour__card { width: min(440px, 100% - 24px); background: #d3cede; }
+.office-tour__card .btn { min-height: var(--button-height); }
+.tour-demo {
+  margin: 0 16px 16px;
+  background: #edeaf2;
+  padding: 12px;
+  border-left: 4px solid #7653c0;
+  display: grid;
+  gap: 9px;
+  font: 16px/1.35 var(--font-ui);
+}
+.tour-demo small { color: #594382; text-transform: uppercase; letter-spacing: 1px; }
+.tour-demo label { display: grid; gap: 6px; }
+.tour-demo .input { color: var(--ink); background: #fffaf0; border: 1px solid var(--ink); }
+.tour-demo .row { gap: 7px; }
+.tour-demo .btn { padding-inline: 8px; }
+.tour-staff {
+  background: #2a2344;
+  color: #fff4d9;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  padding: 14px;
+  gap: 9px;
+  text-align: center;
+}
+.tour-staff .employee-signal {
+  position: relative; visibility: visible; display: grid; justify-items: center;
+  font: 600 16px/1 var(--font-ui); color: inherit; gap: 6px;
+}
+.tour-staff .employee-signal span { color: #271d33; }
+.tour-staff img { image-rendering: pixelated; filter: drop-shadow(0 2px var(--signal)) drop-shadow(0 -2px var(--signal)); }
+.tour-staff output { grid-column: 1 / -1; color: #ffda69; }
+@media (max-height: 640px) {
+  .office-tour__card p { font-size: 15px; padding: 10px 14px; }
+  .tour-demo { padding: 8px; gap: 6px; }
+}

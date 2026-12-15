@@ -134,7 +134,7 @@ export default function NewStudioScreen() {
           </div>
         </form>
         <aside className="newsteps">
-          <img src="/mascot.svg" width="48" height="40" alt="" />
+          <img src="/studio-arrow.svg" width="48" height="40" alt="" />
           <h2>What happens next?</h2>
           <ol>
             <li>Explore gameplay and art in a short interview. Skip any question.</li>

@@ -1,15 +1,14 @@
 # Core gameplay
 
-How would you describe your game in one sentence?
-hint: Include the genre, what players do, and where it happens. For example, four friends build a floating tower to survive a storm.
+Who do you play as, and where does the game take place?
+hint: For example, you guide a tiny snake through a garden of giant fruit.
 
-What do players do most often?
-hint: Picture a typical minute of play and pick the action players keep coming back to.
-options: Build | Fight | Explore | Gather resources | Solve puzzles | Trade | Race through levels
+What does the player do in the first 10 seconds?
+hint: Describe one action and its result. For example, steer toward a berry, eat it and grow.
 
-What brings players back the next day?
-hint: Think about what a player might want to finish, improve, or share with a friend.
-options: Leveling up | Competing with others | Daily events and rewards | Playing with friends | Completing a collection
+What would make someone want another round?
+hint: For example, try a faster route or beat a personal record.
+options: Beat a record | Discover secrets | Play with friends | Unlock rewards
 
 What sets your game apart from similar games?
 hint: Describe one or two things players can only do in your game.
@@ -18,6 +17,10 @@ How long should a satisfying session last?
 hint: Think about how much time players need to reach a goal, collect a reward, or finish a round.
 options: Under 5 minutes | 5–15 minutes | 15–30 minutes | Over 30 minutes
 
-How do players know they're doing well?
-hint: Think of the moment players see a new high score, hear a cheer, or earn a reward.
-options: Scores and records | Levels and ranks | New gear and outfits | Story scenes | Praise from other players
+How can the player tell an action worked?
+hint: For example, the snake grows one segment and the score goes up.
+options: Score change | Animation | Sound | Progress bar
+
+What is the player trying to achieve?
+hint: Give a clear goal, such as collecting ten berries, surviving a minute or beating a record.
+options: Reach a target | Survive | Beat a record | Create freely

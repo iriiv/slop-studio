@@ -1,14 +1,15 @@
 # Platforms and progress
 
-How do you want people to play?
-hint: Choose the main mode for the first version.
-options: Single player | Local multiplayer | Online co-op | Competitive multiplayer | Solo and multiplayer
+Who plays together in a round?
+hint: Choose the first mode you want to build.
+options: Single player | Local multiplayer | Online co-op | Competitive multiplayer
 
-What should the game save between sessions?
-hint: Think about what players expect to keep when they return, such as coins, gear, or settings.
-options: Progress and currency | Inventory and gear | Player settings | Nothing
+What should still be there when the player returns?
+hint: For example, keep the best score but start each round with a short snake.
+options: Best score | Progress | Inventory | Settings | Nothing
 
-Where should the first version run?
+Where will you play the first version?
+hint: Choose the device you want to test on first.
 options: PC | Mobile | Console | Web | Multiple platforms
 
 Who is the content suitable for?

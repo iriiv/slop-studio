@@ -1,11 +1,11 @@
 # Game mechanics
 
-What are the three to five main mechanics?
-hint: Describe the actions players can take and how they work. For example, players can double jump, craft tools, or stack blocks.
+What makes the goal challenging?
+hint: Give one rule that forces a choice. For example, growing longer makes it harder to avoid your tail.
 
-What happens when a player fails?
-hint: Describe what players lose and how they get back into the game.
-options: Restart the level | Lose some resources | Lose a life and wait | No failure state | Sit out the rest of the round
+What happens when the player makes a mistake?
+hint: For example, hitting a wall ends the run. One tap starts a new round.
+options: Restart | Try from a checkpoint | Lose a life | Keep playing
 
 How do players interact with each other?
 hint: Think about what changes when a friend joins a session.

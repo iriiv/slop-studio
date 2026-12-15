@@ -1,11 +1,11 @@
 # Art direction
 
-What should the game look like?
-hint: Pick a visual style or describe the shapes, textures, and colors you have in mind.
-options: Bright and cartoony | Low poly | Pixel art | Realistic | Another style
+What visual style fits this world?
+hint: Describe the shapes, colors or materials that define the look.
+options: Cartoon | Low poly | Pixel art | Realistic | Hand-drawn
 
-Which games or images capture the look you want?
-hint: Add reference images to your project and use the captions to point out details you like.
+Which visual detail should the artist borrow from your references?
+hint: Use the paperclip to attach a picture, or describe a detail like soft lighting or bold outlines.
 
 Which colors should we use or avoid?
 hint: Pick two to four main colors and list any that feel out of place.
@@ -17,6 +17,6 @@ How many custom models do you need?
 hint: Simple shapes and existing assets can speed up a prototype. Allow extra time for custom models.
 options: Only existing parts and assets | A few custom models | All custom models and meshes
 
-Should players see the world in 2D, 3D, or a mix of both?
-hint: A side-scroller can use 2D sprites, a 3D world, or a mix of flat characters and 3D scenery.
+Should the game look flat or have depth?
+hint: Choose 2D for a flat playfield, 3D for solid objects, or mix them.
 options: 2D | 3D | Mixed 2D and 3D

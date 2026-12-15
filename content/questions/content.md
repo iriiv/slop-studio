@@ -1,8 +1,8 @@
 # Progression and content
 
-How do players make progress?
-hint: Think about what grows or changes over time, such as a level, a base, or a collection.
-options: Levels and XP | Better gear | A bigger base | New areas to explore | A growing collection
+What changes as the player gets better?
+hint: For example, the snake speeds up after every five berries.
+options: Higher difficulty | New areas | New abilities | Higher score | Nothing
 
 How much content should the first release include?
 hint: Estimate how many maps, characters, and items you can finish and test.

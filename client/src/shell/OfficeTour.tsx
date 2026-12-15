@@ -1,3 +1,5 @@
+import { framesFor } from '../pixel/characters';
+import { Icon } from '../ui/PixelArt';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../ui/kit';
@@ -5,62 +7,84 @@ import './tour.css';
 
 const shortcut = (label: string) => `.office-dock button[aria-label="${label}"]`;
 const steps = [
-  {
-    targets: [shortcut('Reception')],
-    title: 'Start at Reception',
-    text: 'Select the gold Reception sign. Your assistant guides you through one question at a time.',
-  },
-  {
-    targets: [shortcut('Game idea')],
-    title: 'Shape the gameplay',
-    text: 'Describe your game in your own words. You can edit the idea or add references at any time.',
-  },
-  {
-    targets: [shortcut('References')],
-    title: 'Collect references',
-    text: 'Add images and files to References. Use this gallery to keep examples of the look and feel you want for your game.',
-  },
-  {
-    targets: ['.room-label--orchestrator', '.map-chat'],
-    title: 'Meet your assistant',
-    text: 'You direct the game. Your assistant collects decisions locally. Use Ask assistant for optional Codex feedback.',
-  },
-  {
-    targets: ['.room-label--dev', '.room-label--art', '.hud__team'],
-    title: 'Choose your team',
-    text: 'Finish the interview to meet your developer, writer and code reviewer. Select a department to hire more specialists. With Codex on, the bars show each team’s model tier.',
-  },
-  {
-    targets: ['.power--map', '.hud__team'],
-    title: 'Adjust agent power',
-    text: 'Preview team size and parallel tasks with the slider. Token Max uses Smart for every new Codex request and can spend tokens faster.',
-  },
-  {
-    targets: [shortcut('Documents')],
-    title: 'Review the game plan',
-    text: 'Open Documents to see what each file covers. Edit the drafts and approve the ones you want the team to use.',
-  },
-  {
-    targets: [shortcut('Tools')],
-    title: 'Check connections',
-    text: 'Tools shows whether Codex and Roblox Studio are ready. Check the MCP connection to see if the studio can reach your open game.',
-  },
-  {
-    targets: [shortcut('Tasks')],
-    title: 'Assign work',
-    text: 'Open Tasks to assign work and follow each agent’s progress. For Roblox development or QA, open the target place and choose “Run in Studio”.',
-  },
-  {
-    targets: ['.room-label--gallery', shortcut('References')],
-    title: 'Review new artwork',
-    text: 'Open the gallery by selecting the statuette in the office or the To review tab in References. Approve a preview, reject it or send notes back to the artist.',
-  },
-  {
-    targets: ['.hud__menu'],
-    title: 'Explore the studio menu',
-    text: 'Open Settings to choose models for each team. When you want to share the plan, choose “Export & handoff” to download the project ZIP.',
-  },
+  { targets: ['.room-label--orchestrator', shortcut('Reception')], title: 'Welcome to Reception',
+    text: 'Learn the studio with a sample 3D Snake game. Nothing here changes your game or uses tokens. Skip to work on your own project.' },
+  { targets: [shortcut('Reception'), '.map-chat'], title: 'Start the interview',
+    text: 'Choose Start interview in Reception. Describe what the player does over and over. Try editing this sample answer.' },
+  { targets: [shortcut('Game idea')], title: 'Decide the rules',
+    text: 'Choose a rule or leave it open. Next saves an answer. Previous lets you change it. Skip any question or use Finish early.' },
+  { targets: [shortcut('References')], title: 'Show the style you want',
+    text: 'Use the paperclip during the interview to add images. Try attaching a sample here. You can return to the interview afterwards.' },
+  { targets: [shortcut('Reception')], title: 'Save your plan',
+    text: 'Save plan keeps your answers locally. Export ZIP gives you the files without AI. Build with Codex opens setup for development.' },
+  { targets: ['.hud__team', '.room-label--dev'], title: 'Meet your team',
+    text: 'Click a department to hire specialists. Select a person to see their role and tasks. Ask assistant helps you plan.' },
+  { targets: ['.power--map', '.hud__team'], title: 'Set the pace',
+    text: 'Agent Power controls team size and parallel work. Token Max uses Smart models and spends tokens faster.' },
+  { targets: [shortcut('Documents')], title: 'Check the plan',
+    text: 'Documents explains each part of the plan. Open a draft, edit it and approve the rules your team should follow.' },
+  { targets: [shortcut('Tools')], title: 'Connect Studio',
+    text: 'For Roblox, open a copy of your game in Edit mode. Under Tools, check Codex and both Roblox checks, including MCP.' },
+  { targets: [shortcut('Tasks')], title: 'Start work',
+    text: 'In Tasks, choose Run in Studio and confirm your place. Auto-approve can send screenshots to Codex and assign QA. Real runs use tokens.' },
+  { targets: ['.employee-signal', '.room-label--dev', shortcut('Tasks')], title: 'Read the team signals',
+    text: 'Mint dots mean work is underway. A gold question mark needs your decision. Try clicking either bubble below. Click the person for their profile.' },
+  { targets: ['.room-label--gallery', shortcut('References')], title: 'Find models to review',
+    text: 'Click the gallery statuette or its References sign. To review holds new model previews and screenshots. References holds your own images.' },
+  { targets: ['.room-label--gallery'], title: 'Review a 3D model',
+    text: 'Try a decision on this sample cube. Approve accepts this version. Request changes sends notes to the artist. Reject sets it aside.' },
+  { targets: [shortcut('Tasks'), '.hud__menu'], title: 'Check the game',
+    text: 'Open every gameplay frame before approval. Tasks → History shows finished work. Replay this guide anytime from Tutorial.' },
 ];
+
+const teamStart = 5;
+const tourKey = (team: boolean) => 'slop-tour-v2-' + (team ? 'office' : 'reception');
+export function offerTour(team: boolean) {
+  try { return (!team || !!localStorage.getItem(tourKey(false))) && !localStorage.getItem(tourKey(team)); } catch { return false; }
+}
+
+function Example({ index }: { index: number }) {
+  const [answer, setAnswer] = useState('');
+  const [note, setNote] = useState('');
+  const [viewed, setViewed] = useState<number[]>([]);
+  const cube = <svg width="62" height="58" viewBox="0 0 32 30" shapeRendering="crispEdges" aria-label="Sample cube" role="img">
+    <path d="M2 9L16 2L30 9V22L16 29L2 22Z" fill="#17132d" />
+    <path d="M4 9L16 3L28 9L16 15Z" fill="#b6ffe3" />
+    <path d="M4 10L16 16V27L4 21Z" fill="#4dd8b1" />
+    <path d="M16 16L28 10V21L16 27Z" fill="#31888d" />
+    <path d="M7 14L12 17V20L7 17Z" fill="#9bffcb" />
+  </svg>;
+  let demo;
+  if (index === 1) demo = <label>What does the player do?
+    <textarea rows={2} className="input" defaultValue="Guide a snake through a 3D garden. Eat glowing fruit and grow longer." /></label>;
+  if (index === 2) demo = <>What happens at the edge?<div className="row">
+    {['Wrap around', 'End the run', 'Undecided'].map(option => <Button key={option} variant={answer === option ? 'teal' : 'default'} aria-pressed={answer === option} onClick={() => setAnswer(option)}>{option}</Button>)}
+  </div></>;
+  if (index === 3) demo = <div className="row">{cube}<Button onClick={() => setAnswer(answer ? '' : 'added')}>{answer ? 'Remove sample' : 'Add reference'}</Button>{answer ? '✓ 1 attached' : ''}</div>;
+  if (index === 4) demo = <div className="row"><Icon name="folder" /> Game plan · Mechanics · Art direction</div>;
+  if (index === 10) demo = <div className="tour-staff">
+    {(['working','review'] as const).map((kind,i) => <button key={kind} type="button" className="employee-signal" data-signal={kind}
+      onClick={() => setAnswer(i ? 'Review the fruit model in Gallery.' : 'Building movement controls.')} aria-label={i ? 'Review sample task' : 'View sample progress'}>
+      <span>{i ? '?' : <><i/><i/><i/></>}</span>
+      <img alt="" width="45" height="60" src={framesFor({ skin: i, hair: i ? 2 : 5, hairStyle: i, shirt: i ? '#ffb754' : '#59c8b3', prop: i ? 'beret' : 'headset', accent: '#a488ed' }).down[0].toDataURL()} />
+      {i ? 'Artist' : 'Developer'}
+    </button>)}
+    <output>{answer || 'Click a bubble'}</output>
+  </div>;
+  if (index === 11) demo = <Button onClick={() => setAnswer('Fruit cube · 3D model')}>To review · 1</Button>;
+  if (index === 12) demo = <>
+    <div className="row">{cube} Fruit cube · v1</div>
+    <div className="row">{['Approve','Request changes','Reject'].map(choice => <Button key={choice} onClick={() => setAnswer(choice)}>{choice}</Button>)}</div>
+    {answer === 'Request changes' && <><input className="input" aria-label="Revision note" placeholder="Make the cube orange" value={note} onChange={e => setNote(e.target.value)} />
+      <Button disabled={!note.trim()} onClick={() => setAnswer('Revision requested')}>Send for revision</Button></>}
+  </>;
+  if (index === 13) demo = <div className="row">{['Before input','After input'].map((label,i) => <Button key={label} onClick={() => setViewed(ids => ids.includes(i) ? ids : [...ids,i])}>{viewed.includes(i) ? '✓ ' : ''}{label}</Button>)}
+    <Button disabled={viewed.length < 2} onClick={() => setAnswer('Approved')}>Approve</Button></div>;
+  if (!demo) return null;
+  return <div className="tour-demo"><small>Practice · Sample only</small>{demo}
+    {index >= 11 && answer && answer !== 'Request changes' && <output>{answer === 'Approve' ? 'Approved' : answer === 'Reject' ? 'Rejected' : answer}</output>}
+  </div>;
+}
 
 // Prefer a room label, falling back to its shortcut when the map is zoomed in.
 function visibleTarget(targets: string[]) {
@@ -108,15 +132,29 @@ function positionTour(dialog: HTMLDialogElement, card: HTMLElement, ring: HTMLEl
   Object.assign(card.style, { left: `${Math.round(left)}px`, top: `${Math.round(top)}px`, maxHeight: `${maxHeight}px` });
 }
 
-export function OfficeTour({ onClose }: { onClose: () => void }) {
-  const [index, setIndex] = useState(0);
+export function OfficeTour({ onClose, team, offer, start }: {
+  onClose: () => void; team: boolean; offer: boolean; start: () => void;
+}) {
+  const short = offer && !team;
+  const [index, setIndex] = useState(team && offer ? teamStart : 0);
+  const close = () => {
+    try {
+      localStorage.setItem(tourKey(team), 'seen');
+      if (team || index === 0 || index >= teamStart) localStorage.setItem(tourKey(true), 'seen');
+    } catch { /* Tutorial is still available manually. */ }
+    onClose();
+  };
   const dialog = useRef<HTMLDialogElement>(null);
   const card = useRef<HTMLElement>(null);
   const ring = useRef<HTMLDivElement>(null);
   const step = steps[index];
   const last = index === steps.length - 1;
   const back = () => setIndex(Math.max(0, index - 1));
-  const next = () => last ? onClose() : setIndex(index + 1);
+  const next = () => {
+    if (!last && (!short || index !== teamStart - 1)) return setIndex(index + 1);
+    close();
+    if (!team) start();
+  };
 
   useLayoutEffect(() => {
     const modal = dialog.current!;
@@ -138,15 +176,16 @@ export function OfficeTour({ onClose }: { onClose: () => void }) {
       const target = document.querySelector(selector);
       if (!target) continue;
       sizes.observe(target);
-      if (target.matches('.room-label')) moved.observe(target, { attributes: true, attributeFilter: ['style'] });
+      if (target.matches('.room-label, .employee-signal')) moved.observe(target, { attributes: true, attributeFilter: ['style'] });
     }
     return () => { sizes.disconnect(); moved.disconnect(); };
   }, [step]);
 
   return createPortal(
     <dialog ref={dialog} className="office-tour" aria-labelledby="tour-title" aria-describedby="tour-text"
-      onCancel={e => { e.preventDefault(); onClose(); }}
+      onCancel={e => { e.preventDefault(); close(); }}
       onKeyDown={event => {
+        if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) return;
         if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
         event.stopPropagation();
@@ -157,16 +196,17 @@ export function OfficeTour({ onClose }: { onClose: () => void }) {
       <section ref={card} className="office-tour__card">
         <div aria-live="polite" aria-atomic="true">
           <header>
-            <img src="/mascot.svg" alt="" width="28" height="24" />
+            <img src="/studio-arrow.svg" alt="" width="28" height="24" />
             <h2 id="tour-title">{step.title}</h2>
-            <span>{index + 1} / {steps.length}</span>
+            <span>{index + 1} / {short ? teamStart : steps.length}</span>
           </header>
           <p id="tour-text">{step.text}</p>
         </div>
+        <Example key={index} index={index} />
         <footer>
-          {!last && <Button size="sm" variant="ghost" onClick={onClose}>Skip</Button>}
-          <Button size="sm" disabled={index === 0} onClick={back}>Back</Button>
-          <Button size="sm" className="office-tour__next" variant="carpet" onClick={next}>{last ? 'Finish' : 'Next'}</Button>
+          {!last && <Button size="sm" variant="ghost" onClick={close}>Skip</Button>}
+          {index > 0 && <Button onClick={back}>Back</Button>}
+          <Button size="sm" className="office-tour__next" variant="carpet" onClick={next}>{last ? 'Finish' : short && index === teamStart - 1 ? 'Open Reception' : index === 0 ? 'Start tutorial' : 'Next'}</Button>
         </footer>
       </section>
     </dialog>,

@@ -17,7 +17,7 @@ import './hub.css';
 export function PageHeader() {
   return <nav className="hub-return" aria-label="Main">
     <Link to="/" title="Back to projects">
-      <Icon name="arrowLeft" /><img src="/mascot.svg" alt="" width="38" height="32" /> Projects
+      <Icon name="arrowLeft" /><img src="/studio-arrow.svg" alt="" width="38" height="32" /> Projects
     </Link>
   </nav>;
 }
@@ -38,7 +38,7 @@ export default function HomeScreen() {
       <div className="hub-sky">
         <HeroBanner />
         <nav className="hub-nav hub-width" aria-label="Studio">
-          <img src="/mascot.svg" alt="" width="42" height="35" />
+          <img src="/studio-arrow.svg" alt="" width="42" height="35" />
           <span className="connection"><i className={online ? 'online' : ''} />{online ? 'Local server online' : 'Server offline'}</span>
           <span className="spacer" />
           <Link to="/tools"><Icon name="server" px={1.25} />Tools</Link>
