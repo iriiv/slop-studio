@@ -115,7 +115,7 @@ For the built version, stop development mode first. Open [http://localhost:8787/
 
 ## Use the office
 
-1. Choose **New project**. Leave the engine on **Decide later** for a portable plan or select Roblox, Unity, Unreal Engine or Godot. The name, game idea and references are optional.
+1. Choose **New project**. Keep **No AI** and **No engine** for a local plan. Roblox and Godot are available if you want to target an engine. The name, game idea and references are optional.
 2. The office opens immediately. Select **Reception** above the entrance on the left. You direct the game. Your Studio Assistant asks one question at a time. Skip questions, go back or finish early. Your answers become seven local Markdown documents.
 3. Choose **Export ZIP** to continue elsewhere. Open **START-HERE.md** for the handoff prompt. A developer, copywriter and code reviewer join your team when the interview ends. No Codex tasks start automatically.
 4. Use **Ask assistant** to discuss decisions with Codex. Choose **Build with Codex** to confirm your engine, check the connection and adjust Agent Power. Document approvals are optional. Gallery approvals still apply to artwork and 3D models.
@@ -214,3 +214,11 @@ npm run build
 ```
 
 The tests use local fixtures and simulated Codex responses. They include map geometry and staff placement across desktop, tablet and phone layouts.
+
+### Playtest the local planning flow
+
+Run `npm run playtest` from the checkout with Node 24 and the development dependencies installed. The test uses a Playwright Chromium installation or Google Chrome. If neither is available, run `npx playwright-core install chromium` once. Set `CHROME_PATH` to use a specific browser executable.
+
+The test builds the web client, serves it on a temporary local port and creates two projects in a temporary directory. It blocks external requests and intercepts integration and model discovery. It exercises the full interview and **Finish early**, then checks the downloaded ZIPs. See the [scenario and findings](docs/local-plan-playtest.md) for the expected results.
+
+Open `test-results/local-plan/report.md` for the questions, choices, answers and findings. The same directory contains screenshots, Markdown copies and both ZIPs. Set `PLAYTEST_DIR` to change the output directory. Broken navigation, missing answers and file mismatches fail the run. Use `npm run playtest -- --strict` to also fail on outstanding quality findings.

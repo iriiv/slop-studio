@@ -15,7 +15,8 @@
     "prestart": "npm run build",
     "start": "tsx server/src/index.ts",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
-    "test": "node --import tsx --test \"server/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"client/src/scene/*.test.ts\""
+    "test": "node --import tsx --test \"server/src/**/*.test.ts\" \"shared/**/*.test.ts\" \"client/src/scene/*.test.ts\"",
+    "playtest": "npm run build && node --import tsx tests/local-plan.mjs"
   },
   "dependencies": {
     "@fontsource-variable/pixelify-sans": "^5.3.1",
@@ -39,6 +40,8 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "concurrently": "^10.1.0",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.0",
     "typescript": "^7.0.2"
   },
   "bin": {
