@@ -121,6 +121,7 @@ export interface AvatarSpec {
 }
 
 export interface Employee {
+  powerManaged?: boolean;
   id: string;
   projectId: string;
   roleId: string;
@@ -228,6 +229,7 @@ export interface Settings {
   codexProjectContext: boolean;
   demoMode: boolean;
   maxConcurrentTasks: number;
+  autoHireQA?: boolean;
   onboardingDone: boolean;
 }
 

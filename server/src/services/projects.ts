@@ -45,6 +45,7 @@ export async function applySettings(patch: Partial<Settings>): Promise<Settings>
     }
     if (patch.teamTiers) settings.teamTiers = { ...patch.teamTiers };
     if (patch.codexProjectContext !== undefined) settings.codexProjectContext = patch.codexProjectContext;
+    if (patch.autoHireQA !== undefined) settings.autoHireQA = patch.autoHireQA;
     if (patch.maxConcurrentTasks) settings.maxConcurrentTasks = patch.maxConcurrentTasks;
     if (patch.onboardingDone !== undefined) settings.onboardingDone = patch.onboardingDone;
   });

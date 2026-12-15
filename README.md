@@ -161,7 +161,7 @@ After building, click **Show project.godot** on Windows. Inspect `godot/Main.gd`
 
 ## Agent power
 
-Drag the slider in the lower-left corner of the office or open **Team & hiring**. Preview who will join, adjust the hire count, and choose whether to include QA and review. Apply to save the preset to this project. Moving the slider alone does not hire people or run tasks.
+Drag the slider in the lower-left corner of the office or open **Team & hiring**. The team updates on the map as you drag. The selection saves automatically. Settings → Hire QA with Agent Power controls QA hiring across projects. Token Max always includes every QA role.
 
 | Preset | Suggested team size | Parallel tasks |
 | --- | ---: | ---: |
@@ -169,9 +169,9 @@ Drag the slider in the lower-left corner of the office or open **Team & hiring**
 | Small | 4 | 2 |
 | Balanced | 8 | 3 |
 | Turbo | 14 | 4 |
-| Token Max | All 22 specialties, plus 3 optional QA roles | 8 |
+| Token Max | All specialties including QA | 8 |
 
-Lowering power keeps your team and lets active tasks finish. Each agent handles one task at a time. The server runs up to eight tasks in total across all projects. **Use studio default** returns a project to the shared limit in Settings. The slider changes how many queued tasks can run at once. It does not set a token budget or submit new tasks.
+Lowering power removes only unused slider hires. Manual hires, renamed agents and agents with task assignments or history stay on the team. Each agent handles one task at a time. The server runs up to eight tasks in total across all projects. **Team & hiring → Use studio default** returns a project to the shared limit in Settings. The slider changes how many queued tasks can run at once. It does not set a token budget or submit new tasks.
 
 ## Connect a game to Codex Desktop
 

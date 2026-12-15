@@ -76,6 +76,7 @@ const S = {
     modelTiers: z.record(z.enum(MODEL_TIERS), modelId).optional(),
     teamTiers: z.record(z.enum(MODEL_GROUPS), z.enum(MODEL_TIERS)).optional(),
     codexProjectContext: z.boolean().optional(),
+    autoHireQA: z.boolean().optional(),
     maxConcurrentTasks: z.number().int().min(1).max(8).optional(),
     onboardingDone: z.boolean().optional(),
   }),

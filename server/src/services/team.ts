@@ -2,7 +2,7 @@ import { ApiError } from '../lib/errors';
 import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { HIRABLE_ROLES } from '../../../shared/roles';
-import { hash32, makeName } from '../../../shared/names';
+import { recruit } from '../../../shared/power';
 import type { Employee, Project } from '../../../shared/types';
 import { touch } from './projects';
 
@@ -20,22 +20,7 @@ export function hire(project: Project, roleId: string): Employee {
   if (!HIRABLE_ROLES.some((r) => r.id === roleId)) throw new ApiError(400, 'This role is unavailable for hire.');
   return store.mutate(() => {
     const team = employeesOf(project.id);
-    const taken = new Set(team.map((e) => e.name));
-    let counter = team.length + 1;
-    let name = makeName(`${project.id}:${roleId}:${counter}`);
-    while (taken.has(name)) name = makeName(`${project.id}:${roleId}:${++counter}`);
-    const h = hash32(name);
-    const employee: Employee = {
-      id: newId(),
-      projectId: project.id,
-      roleId,
-      name,
-      avatar: { skin: h % 4, hair: (h >>> 3) % 6, shirt: 0, hairStyle: (h >>> 6) % 4 },
-      hiredAt: now(),
-      status: 'idle',
-      taskId: null,
-      stats: { done: 0, failed: 0 },
-    };
+    const employee = recruit(project.id, roleId, team, newId(), now());
     store.state.employees.push(employee);
     touch(project);
     return employee;
@@ -63,6 +48,7 @@ export function renameEmployee(employee: Employee, name: string): void {
   const trimmed = name.trim();
   if (!trimmed) return;
   store.mutate(() => {
+    delete employee.powerManaged;
     employee.name = trimmed.slice(0, 40);
     if (project) touch(project);
   });

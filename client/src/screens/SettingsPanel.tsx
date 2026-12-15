@@ -102,6 +102,14 @@ export function SettingsPanel({ embedded = false }: { embedded?: boolean }) {
             </span>
           </Field>
         </div>
+        <div>
+          <label className="preference-switch">
+            <input type="checkbox" role="switch" checked={values.autoHireQA ?? false}
+              onChange={e => update({ autoHireQA: e.target.checked })} />
+            Hire QA with Agent Power
+          </label>
+          <p className="field__hint">Applies across projects the next time you move the slider. Token Max always includes the full QA team.</p>
+        </div>
       </fieldset>
       <div className="preference-actions">
         <Button variant="carpet" icon="check" type="submit" disabled={!canSave}>

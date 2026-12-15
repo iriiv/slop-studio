@@ -1,5 +1,4 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Button } from '../ui/kit';
 import { Icon, PixelArt } from '../ui/PixelArt';
 import { developmentUsage } from './developmentUsage';
 import './creator.css';
@@ -7,15 +6,15 @@ import './creator.css';
 const profile = 'https://github.com/iriiv';
 const repo = profile + '/slop-studio';
 const links = [
-  ['GitHub profile', profile],
-  ['Slop Studio source', repo],
-  ['Contact via GitHub Issues', repo + '/issues'],
+  ['GitHub profile', profile, 'user'],
+  ['Source code', repo, 'folder'],
+  ['GitHub Issues', repo + '/issues', 'chat'],
 ] as const;
 
 const mug = [
-  '.....a...a......',
-  '....a...a.......',
-  '.....a...a......',
+  '................',
+  '................',
+  '................',
   '................',
   '.###########....',
   '.#bbbbbbbbb####.',
@@ -53,23 +52,35 @@ export function CreatorDialog({ onClose }: { onClose: () => void }) {
       </header>
       <div className="creator__body">
         <div className="creator__byline">
-          <span className="creator__mug">
+          <span className="creator__mug" aria-hidden="true">
+            <i /><i /><i />
             <PixelArt rows={mug} px={3} colors={{ '#': '#30213c', a: '#fffbf3', b: '#9b5648', w: '#c3b7e3', p: '#e7596d' }} />
           </span>
           <div><strong>@iriiv</strong><p>Creator of Slop Studio</p></div>
+          <Icon name="crown" px={2} />
         </div>
         <nav aria-label="Creator links">
-          {links.map(([title, url]) => (
+          {links.map(([title, url, icon]) => (
             <a key={url} href={url} target="_blank" rel="noopener noreferrer">
-              {title}<Icon name="arrowRight" px={1.5} />
+              <Icon name={icon} px={1.5} />{title}<Icon name="arrowRight" px={1.5} />
             </a>
           ))}
         </nav>
-        <Button disabled icon="coffee" size="sm" title="Help cover AI token costs">Support the creator · Coming soon</Button>
+        <button type="button" className="creator__support" disabled>
+          <PixelArt rows={['.##..##.', '########', '########', '########', '.######.', '..####..', '...##...']} px={2} />
+          Support the creator <small>Coming soon</small>
+        </button>
       </div>
       <footer title={developmentUsage.total.toLocaleString('en-US') + ' tokens including cached input'}>
-        Built with approximately <strong>{millions(developmentUsage.total)} tokens</strong> so far
-        <small>Includes {millions(developmentUsage.cachedInput)} cached · Dec 15, 2026</small>
+        <div className="creator__stat">
+          <span>Development tokens</span><strong>≈ {millions(developmentUsage.total)}</strong>
+        </div>
+        <div className="creator__meter" aria-hidden="true"><i style={{width: 100 * developmentUsage.cachedInput / developmentUsage.total + '%'}} /></div>
+        <div className="creator__legend">
+          <span>{millions(developmentUsage.cachedInput)} cached</span>
+          <span>{millions(developmentUsage.total - developmentUsage.cachedInput)} uncached</span>
+        </div>
+        <small>Codex usage · Dec 14–15, 2026</small>
       </footer>
     </dialog>
   );

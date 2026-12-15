@@ -13,11 +13,11 @@
 }
 
 /* The map continues behind the controls. Only the controls capture input. */
-.office-dock::before, .office-dock::after {
+.office::before, .office::after {
   content: '';
   position: absolute;
   inset: 0 0 auto;
-  z-index: -1;
+  z-index: 5;
   height: calc(var(--studio-toolbar-height) + 106px);
   pointer-events: none;
   -webkit-backdrop-filter: blur(var(--softness));
@@ -25,18 +25,18 @@
   -webkit-mask-image: var(--fade);
   mask-image: var(--fade);
 }
-.office-dock::before {
+.office::before {
   --softness: 3px;
   --fade: linear-gradient(#000, #000e 24%, #0009 43%, #0004 62%, #0001 82%, transparent);
   background: #15112db8;
 }
-.office-dock::after {
+.office::after {
   --softness: 13px;
   --fade: linear-gradient(#000, #000e 15%, #0009 30%, #0004 45%, #0001 60%, transparent 80%);
   background: #14102780;
 }
 @media (max-width: 1280px) {
-  .office-dock::before, .office-dock::after { top: -60px; }
+  .office::before, .office::after { top: -60px; }
 }
 .hud {
   position: absolute;

@@ -1,5 +1,6 @@
 import { HIRABLE_ROLES } from './roles';
-import type { AdviceHire } from './types';
+import { makeName, hash32 } from './names';
+import type { AdviceHire, Employee, Task } from './types';
 
 /** Crew size is a hiring target. Parallelism limits tasks already submitted to the queue. */
 export const POWER_LEVELS = [
@@ -37,5 +38,23 @@ export function planCrew(
     selected: available.slice(0, requested ?? target),
     capacity: available.length,
     qaAvailable: Boolean(nextQA),
+  };
+}
+
+// Only the slider's unused hires can be scaled down. Preserve task ownership and history.
+export function adjustable(person: Employee, tasks: Task[]) {
+  return person.powerManaged && person.status === 'idle' && !person.taskId &&
+    !person.stats.done && !person.stats.failed && !tasks.some(t => t.assigneeId === person.id);
+}
+
+export function recruit(projectId: string, roleId: string, team: Employee[], id: string, hiredAt: string): Employee {
+  const taken = new Set(team.map(e => e.name));
+  let counter = team.length;
+  let name: string;
+  do { name = makeName(projectId + ':' + roleId + ':' + ++counter); } while (taken.has(name));
+  const h = hash32(name);
+  return {
+    id, projectId, name, roleId, hiredAt, status: 'idle', taskId: null, stats: { done: 0, failed: 0 },
+    avatar: { skin: h % 4, hair: (h >>> 3) % 6, shirt: 0, hairStyle: (h >>> 6) % 4 },
   };
 }

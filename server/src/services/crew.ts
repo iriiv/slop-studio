@@ -5,12 +5,12 @@ import { communityIds, recommendedSkill } from '../../../shared/skillLibrary';
 import { bundledGuide, communityFiles } from './skillFiles';
 import type { Express } from 'express';
 import { z } from 'zod';
-import { POWER_LEVELS } from '../../../shared/power';
+import { adjustable, recruit, POWER_LEVELS } from '../../../shared/power';
 import { HIRABLE_ROLES, profileSkills, roleById, type DepartmentId, type RoleDef } from '../../../shared/roles';
 import type { Project } from '../../../shared/types';
 import { ApiError } from '../lib/errors';
 import { safeJoin, writeFileAtomic } from '../lib/fsx';
-import { hashText } from '../lib/ids';
+import { hashText, now, newId } from '../lib/ids';
 import { store } from '../state/store';
 import { GALLERY_RULE } from './galleryInstructions';
 import { getProject, touch } from './projects';
@@ -184,6 +184,7 @@ export async function readRoleProfile(project: Project, roleId: string) {
 }
 
 const batch = z.object({
+  syncPower: z.boolean().optional(),
   roleIds: z.array(z.string()).max(HIRABLE_ROLES.length),
   includeQA: z.boolean().default(false),
   powerLevel: z.number().int().min(0).max(POWER_LEVELS.length - 1).nullable().optional(),
@@ -205,6 +206,28 @@ export function registerCrew(app: Express) {
     if (new Set(roleIds).size !== roleIds.length) throw new ApiError(400, 'Choose each role only once.');
     if (!includeQA && roles.some((role) => role.department === 'qa')) {
       throw new ApiError(400, 'Enable QA and review to include these roles.');
+    }
+    if (parsed.data.syncPower && powerLevel !== undefined) {
+      const missing = () => roleIds.filter(id => !employeesOf(project.id).some(e => e.roleId === id));
+      await Promise.all(missing().map(id => ensureRoleProfile(project, id)));
+      if (getProject(project.id) !== project) throw new ApiError(409, 'Project changed.');
+      store.mutate(s => {
+        if (powerLevel === null) {
+          delete project.powerLevel;
+        } else {
+          project.powerLevel = powerLevel;
+          s.employees = s.employees.filter(e => e.projectId !== project.id || roleIds.includes(e.roleId) || !adjustable(e, s.tasks));
+          for (const id of missing()) {
+            const employee = recruit(project.id, id, employeesOf(project.id), newId(), now());
+            s.employees.push({ ...employee, powerManaged: true });
+          }
+        }
+        touch(project);
+      });
+      if (powerLevel !== null) autoAssignOpenTasks(project);
+      pump();
+      res.json({ saved: true });
+      return;
     }
     const checkTeam = () => {
       const team = employeesOf(getProject(project.id).id);

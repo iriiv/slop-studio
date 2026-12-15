@@ -1,3 +1,4 @@
+import { previewTeam, usePowerDraft } from '../lib/powerDraft';
 import { WorkFeed } from './WorkFeed';
 import { employeeSignals, positionSignals, type EmployeeSignal } from './employeeSignals';
 import './employeeSignals.css';
@@ -124,8 +125,9 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
 
   const employees = useMemo(() => state ? employeesOf(state, projectId) : [], [state, projectId]);
 
+  const draft = usePowerDraft(projectId);
   const snapshot = useMemo(() => {
-    const list = employees.map((employee) => {
+    const list = previewTeam(projectId, employees, state?.tasks ?? [], draft).map((employee) => {
       const role = roleById(employee.roleId);
       return { id: employee.id, signal: signals.get(employee.id)?.kind, name: employee.name, status: employee.status, look: lookFor(employee, role), hiredAt: employee.hiredAt, room: role?.room ?? ('dev' as RoomId) };
     });
@@ -147,7 +149,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
       orchestrator: { look: orchestratorLook(roleById('orchestrator')), intake: reception, hasAdvice: intake || Boolean(assistant && advice && (advice.hires.length || advice.alerts.length)) },
       lines,
     };
-  }, [employees, state, projectId, advice, intake, reception, assistant, signals]);
+  }, [draft, employees, state, projectId, advice, intake, reception, assistant, signals]);
 
   useEffect(() => {
     sceneRef.current?.sync(snapshot);
@@ -176,10 +178,10 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
             const working = team.filter((p) => p.status === 'working').length;
             const group = roomModelGroup(id);
             const settings = state?.settings;
-            const route = !intake && settings?.codexEnabled && project && project.assistant !== 'local' ? modelRoute(settings, project, group) : undefined;
+            const route = !intake && settings?.codexEnabled && project && project.assistant !== 'local' ? modelRoute(settings, draft ? { powerLevel: draft.powerLevel ?? undefined } : project, group) : undefined;
             const model = route && 'Codex · ' + modelDescription(route);
             const note = model && settings && project && group === 'art'
-              ? model + '\n3D modeling · ' + modelDescription(modelRoute(settings, project, '3d')) : model;
+              ? model + '\n3D modeling · ' + modelDescription(modelRoute(settings, draft ? { powerLevel: draft.powerLevel ?? undefined } : project, '3d')) : model;
             return (
               <button type="button" key={id} className={'room-label room-label--' + id} aria-label={ROOMS[id].title}
                 title={note ? ROOMS[id].title + ' · ' + note : ROOMS[id].title} aria-description={note}

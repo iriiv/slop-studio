@@ -1,8 +1,8 @@
 // Development snapshot for the Slop Studio credits, 15 Dec 2026.
-// One cumulative Codex reading per thread (main + 6 specialists). Includes cache hits.
+// 65 workspace threads, Dec 14–15. Latest total less inherited counters at first reading.
 // No user projects, account details, chat logs or session IDs are bundled.
 export const developmentUsage = {
-  total: 209393520,
-  cachedInput: 205448711,
-  output: 594195,
+  total: 433236172,
+  cachedInput: 424154957,
+  output: 1120229,
 } as const;
