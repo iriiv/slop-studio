@@ -117,10 +117,15 @@ export async function createProject(input: CreateProjectInput): Promise<Project>
   await ensureDir(root);
 
   const base = slugify(input.name);
+  // Desktop uses the workspace folder as the project label. Keep the display title
+  // when possible, while retaining the portable slug for exports and existing games.
+  const title = input.name.normalize('NFC').replace(/[<>:"/\\|?*\p{Cc}]/gu, ' ').trim().replace(/[. ]+$/, '');
+  const folderName = input.assistant === 'codex' && title && !title.startsWith('.') && !/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(title)
+    ? title : base;
   let slug = base;
   let folder: string;
   for (let i = 2; ; i++) {
-    folder = path.join(root, slug);
+    folder = path.join(root, slug === base ? folderName : folderName + '-' + (i - 1));
     if (!store.state.projects.some((p) => p.slug === slug)) {
       try {
         // Reserve the folder before creating files so simultaneous requests cannot share it.

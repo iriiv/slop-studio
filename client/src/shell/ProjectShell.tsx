@@ -18,13 +18,14 @@ import { SettingsPanel } from '../screens/SettingsPanel';
 import { TasksWindow } from '../windows/TasksWindow';
 import { TeamWindow } from '../windows/TeamWindow';
 import { RoadmapWindow } from '../windows/RoadmapWindow';
+import { SessionsWindow } from '../windows/SessionsWindow';
 import { ArtworkWindow } from '../windows/ArtworkWindow';
 import { Window, WindowBack, ShortcutGuard, type BeforeShortcut } from '../ui/Window';
 import { ReferencesDrawer } from '../windows/References';
 import { OfficeToolbar } from './OfficeToolbar';
 import { CreatorDialog } from '../office/CreatorDialog';
 
-export const WINDOWS = ['plan', 'build', 'roadmap', 'references', 'gallery', 'files', 'export', 'artwork', 'reception', 'interview', 'team', 'docs', 'tasks', 'server', 'settings', 'creator'] as const;
+export const WINDOWS = ['plan', 'build', 'roadmap', 'sessions', 'references', 'gallery', 'files', 'export', 'artwork', 'reception', 'interview', 'team', 'docs', 'tasks', 'server', 'settings', 'creator'] as const;
 export type WindowId = (typeof WINDOWS)[number];
 
 const ROOMS: Record<RoomId, string> = {
@@ -50,6 +51,7 @@ const MENU: { group: string; items: [string, IconName, string][] }[] = [
     ['', 'office', 'Office'],
     ['build', 'play', 'Build setup'],
     ['roadmap?chat=1', 'chat', 'Ask assistant'],
+    ['sessions', 'resume', 'Codex sessions'],
     ['roadmap', 'checklist', 'Game roadmap'],
     ['interview', 'bulb', 'Reception'],
     ['references', 'image', 'References'],
@@ -154,6 +156,8 @@ export default function ProjectShell() {
             {valid === 'creator' && <CreatorDialog onClose={back} />}
             {valid && valid !== 'plan' && valid !== 'references' && valid !== 'gallery' && valid !== 'creator' && <div className="panel-stack">
               {(valid === 'roadmap' || valid === 'export') && <RoadmapWindow {...windowProps} />}
+              {valid === 'sessions' && (project.assistant === 'local' ? <Navigate to={`/p/${project.id}`} replace /> :
+                <SessionsWindow key={String(state.settings.codexProjectContext) + state.settings.codexEnabled} {...windowProps} />)}
               {valid === 'build' && <BuildSetup {...windowProps} />}
               {valid === 'files' && <DocsWindow library {...windowProps} />}
               {valid === 'artwork' && <ArtworkWindow {...windowProps} />}
@@ -264,6 +268,7 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
               <h3>{group}</h3>
               {items.filter(([path]) => {
                 if (path === 'roadmap?chat=1') return assistant;
+                if (path === 'sessions') return project.assistant !== 'local';
                 return !intake || !['team', 'team?profiles=1', 'tasks', 'artwork', 'docs', 'build'].includes(path);
               }).map(([path, icon, label]) => (
                 <button key={path} type="button" aria-current={active === path ? 'page' : undefined}

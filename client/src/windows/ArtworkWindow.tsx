@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { create } from 'zustand';
 import type { Project, Reference } from '@shared/types';
 import { P, api, referenceFileUrl } from '../lib/api';
+import { sessionPath } from '../lib/codexLinks';
 import { act, referencesOf, toast, useApp } from '../lib/store';
 import { Button } from '../ui/kit';
 import { modelRoute } from '@shared/models';
@@ -56,7 +57,7 @@ export function ArtworkWindow({ project, onClose }: { project: Project; onClose:
       format.composition + '. Target ' + format.size + '. No watermark, UI, logos or typography.',
       direction.trim() && 'My art direction: ' + direction.trim(),
     ].filter(Boolean).join('\n');
-    const answer = await act(() => api.post<{reply: string}>(base + '/chat', { purpose: 'art', message, history: [] }));
+    const answer = await act(() => api.post<{reply: string}>(base + '/chat', { purpose: 'art', message }));
     update({ drafting: false, prompts: answer ? { ...prompts, [format.id]: answer.reply } : prompts });
   };
 
@@ -117,9 +118,10 @@ export function ArtworkWindow({ project, onClose }: { project: Project; onClose:
             <Button size="sm" variant="carpet" disabled={!canAsk || busy} onClick={draft}>{drafting ? 'Drafting…' : 'Draft with Codex'}</Button>
             <ModelBadge route={modelRoute(state.settings, project, 'art')} />
             <span className="fine soft">Uses tokens</span>
+            <Link to={sessionPath(project, 'art')}>View session</Link>
           </div>
           <p className="fine soft">{!codexProjectContext
-            ? 'Only your art direction and format will be sent. Include the game idea above.'
+            ? 'Your direction and format go to a separate artwork session without the project brief.'
             : hasBrief ? 'Uses your brief, interview, team and reference notes. Images stay local.'
               : <>Write your own direction above or <Link to={url + 'interview'}>start the interview</Link> first.</>}</p>
           </>}

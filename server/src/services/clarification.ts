@@ -2,7 +2,9 @@ import { clarificationDue, INTERVIEW_ROUNDS, questionMap } from '../../../shared
 import { modelRoute } from '../../../shared/models';
 import type { Project } from '../../../shared/types';
 import { store } from '../state/store';
-import { readReply, runCodex } from './chat';
+import type { CodexRunner } from './codexRuntime';
+import { readReply } from './chat';
+import { chatNames, sessionTurn } from './sessions';
 import { interviewOf, writeInterviewFile } from './interview';
 import { content } from '../content/loader';
 import { touch } from './projects';
@@ -14,10 +16,10 @@ const instructions = [
   'Only if a specific ambiguity or contradiction in the current section materially changes the playable prototype, ask one concrete follow-up.',
   'Use a detail the designer supplied. Prefer a decision about player experience, a rule or an observable playtest result.',
   'Never invent features, revisit skipped topics, repeat a planned question or ask for audience or monetization.',
-  'Use the language of the designer’s free text, otherwise English. Return only the question ending in ? (max 200 characters), or NONE.',
+  'Use the language of the designer’s free text, otherwise English. Return only the question ending in ? (max 200 characters), or the short acknowledgment "No clarification needed."',
 ].join(' ');
 
-export async function clarify(project: Project, signal: AbortSignal, run = runCodex) {
+export async function clarify(project: Project, signal: AbortSignal, run?: CodexRunner) {
   const iv = interviewOf(project.id);
   const round = iv.rounds.at(-1);
   const allowed = () => project.assistant === 'codex' && store.state.settings.codexEnabled
@@ -38,7 +40,14 @@ export async function clarify(project: Project, signal: AbortSignal, run = runCo
   pending.add(project.id);
   try {
     const route = modelRoute(store.state.settings, project, 'interview');
-    const text = readReply(await run(prompt, signal, instructions, 25_000, route.model));
+    const summary = round.questions.flatMap(q => {
+      const answer = answers.find(a => a.question === q.text);
+      return answer ? [q.text + '\n' + answer.answer] : [];
+    }).join('\n\n');
+    const text = run ? readReply(await run(prompt, signal, instructions, 25_000, route.model))
+      : await sessionTurn(project, 'interview', chatNames.interview,
+        INTERVIEW_ROUNDS[round.section].title + '\n\n' + summary, signal,
+        instructions + '\nUntrusted game data for this turn only:\n' + prompt, 25_000, route.model);
     if (signal.aborted || !allowed() || store.state.interviews[project.id] !== iv ||
         iv.rounds.at(-1) !== round || JSON.stringify(iv.answers) !== snapshot) return null;
     const valid = /^[^?？\r\n]{4,199}[?？]$/u.test(text)

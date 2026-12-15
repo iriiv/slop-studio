@@ -6,7 +6,8 @@ import { DIST_CLIENT_DIR, HOST, PORT } from './config';
 import { createApp } from './http/app';
 import { store } from './state/store';
 import { clearQueue } from './services/tasks';
-import { stopCodex } from './services/chat';
+import { stopCodex } from './services/codexRuntime';
+import { cancelSessions } from './services/sessions';
 import { primeCatalog } from './services/modelCatalog';
 
 async function main(): Promise<void> {
@@ -33,6 +34,7 @@ async function main(): Promise<void> {
     closing = true;
     server.close();
     clearQueue();
+    cancelSessions();
     stopCodex();
     void store.flush().then(() => process.exit(0));
   };

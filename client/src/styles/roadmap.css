@@ -37,8 +37,25 @@
 }
 .fine { font-size: 16px; line-height: 1.35; }
 .chat-meta, .chat-model { display: flex; gap: 8px; align-items: center; font: 500 15px/1.25 var(--font-ui); }
-.chat-meta { justify-content: space-between; padding: 9px 15px; border-bottom: 1px solid var(--putty-3); }
-.chat-meta > .text-link { flex: none; font-size: 15px; }
+.chat-meta { justify-content: space-between; padding: 4px 10px 4px 15px; border-bottom: 1px solid var(--putty-3); }
+.chat-meta > .text-link { flex: none; margin: 0; display: flex; align-items: center; min-height: var(--button-height); font-size: 16px; }
+.chat-meta > .btn--ghost { margin-left: auto; }
+.chat-meta > .soft { flex: 1; }
+.session-index { display: grid; gap: 12px; overflow-wrap: anywhere; }
+.session-index h2 { min-width: 0; flex: 1 1 180px; }
+.session-index summary { cursor: pointer; color: var(--carpet-dark); }
+.session-index details[open] > summary { margin-bottom: 8px; }
+.session-index code { user-select: all; }
+.session-index ul { list-style: none; margin: 0; padding: 0; }
+.session-index li { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 12px 0; border-top: 1px solid var(--putty-3); }
+.session-info { flex: 1 1 230px; min-width: 0; }
+.session-info > a { display: flex; align-items: center; min-height: var(--button-height); font-weight: 700; color: var(--carpet-dark); }
+.session-info > a:hover { color: var(--ink); }
+.session-info .row { margin-top: 4px; }
+.session-info details, .session-error { color: var(--red-dark); }
+.session-archive p, .session-live { white-space: pre-wrap; margin-top: 12px; }
+.session-live { overflow-wrap: anywhere; }
+.thread > [role="status"] { margin-top: 12px; }
 .chat-model { color: var(--ink-soft); min-width: 0; text-decoration: none; }
 .chat-model:hover { color: var(--carpet); }
 .chat-model > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -102,6 +119,9 @@
 }
 @media (max-width: 400px) {
   .chat-actions .btn svg { display: none; }
+  .chat-meta { gap: 4px; padding-inline: 6px; }
+  .chat-meta:has(.btn--ghost) .chat-model > span:last-child { display: none; }
+  .chat-meta > .btn--ghost { padding-inline: 2px; }
 }
 @media (max-height: 510px) {
   .chat-meta { padding-block: 4px; }

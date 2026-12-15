@@ -4,8 +4,9 @@ import { roleById } from '../../../shared/roles';
 import type { Project, SuggestedTask } from '../../../shared/types';
 import { ApiError } from '../lib/errors';
 import { store } from '../state/store';
-import { chatPrompt, readReply, runCodex } from './chat';
+import { chatPrompt, readReply } from './chat';
 import { TEXT_ONLY_REVIEW } from './galleryInstructions';
+import { sessionRunner } from './sessions';
 import { requireCodex } from './tasks';
 import { employeesOf } from './team';
 
@@ -31,8 +32,12 @@ const guidance = [
   'This is a preview. Do not run commands, use tools, delegate, access files or claim work has been done.',
 ].join(' ');
 
-export async function planTeam(project: Project, goal: string, signal: AbortSignal, run = runCodex):
-  Promise<{ route: ModelRoute; suggestions: SuggestedTask[] }> {
+export async function planTeam(
+  project: Project,
+  goal: string,
+  signal: AbortSignal,
+  run = sessionRunner(project, 'team-plan', 'Orchestrator · Team plan'),
+): Promise<{ route: ModelRoute; suggestions: SuggestedTask[] }> {
   requireCodex(project);
   signal.throwIfAborted();
   const hires = new Map<string, Set<string>>();

@@ -190,7 +190,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         <div className="row">
           <Button size="sm" disabled={busy} onClick={start}>Edit answers</Button>
           <Button size="sm" onClick={() => go('files')}>View files</Button>
-          {assistant && <Button size="sm" onClick={() => go('roadmap?chat=1')}>Ask assistant</Button>}
+          {assistant && <Button size="sm" onClick={() => go('roadmap?chat=1&interview=1')}>Ask assistant</Button>}
         </div>
         {assistant && <>
           <h3>Ready to build?</h3>

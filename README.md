@@ -100,12 +100,21 @@ Drag the slider in the lower-left corner of the office or open **Team & hiring**
 
 Lowering power keeps your team and lets active tasks finish. Each agent handles one task at a time. The server runs up to six tasks in total across all projects. **Use studio default** returns a project to the shared limit in Settings. The slider changes how many queued tasks can run at once. It does not set a token budget or submit new tasks.
 
+## Connect a game to Codex Desktop
+
+1. Sign in to Codex CLI (tested with 0.170.0). Run the studio and Desktop under the same local account and Codex home.
+2. Select **Codex** when creating the game. Keep the workspace option checked and allow the browser to open Codex. Desktop opens the game folder, including its docs, references and prompts. If necessary, add that folder to Desktop manually.
+3. Open **Codex sessions** in the office menu. For an older game, enable Codex and set up any missing sessions. Use **Open in Codex** on a conversation to continue it in Desktop. Empty Reception and Studio Assistant threads may only appear in the Desktop list after their first message.
+4. Send messages from one app at a time. If the thread is busy, finish the turn and close it in the other app before retrying. Open conversations refresh automatically. The sessions list looks for other chats in this exact folder every 30 seconds when project context is enabled. Use **Refresh** to check sooner. Chats started in Desktop are read-only in the studio.
+
+Codex stores the conversation history locally. The studio saves thread IDs in its project index. Older browser-only messages remain local to the original browser. Changing the project context setting switches between separate conversation histories. The interview form saves answers locally. Assistant questions and enabled interview follow-ups use Reception. Team planning, task work and screenshot reviews have separate threads.
+
 ## Data and capabilities
 
 - Project folders default to the sibling directory `slop-studio-projects`. To change the folder for new projects, enter a path in **Settings** or use **Browse** on Windows. Settings and the project index are in `data/db.json`. Set `SLOP_DATA_DIR` for a separate index. Back up both the index and the game folders.
 - New Roblox projects receive the eight Markdown workflows in `agent-skills/` under `.agents/skills/`. **Agent profiles** edits project-specific `.agents/roles/<role-id>.md` files and skill assignments. Employees with the same role share that profile.
-- Hiring and demo runs are local. **Ask Codex**, **Draft with Codex** and Codex document drafts and reviews use the signed-in Codex CLI and can consume tokens. Chat history lives in this browser. A chat request includes recent messages. In Settings, choose the model and whether to include the game idea, interview answers, team and reference names and captions. Images stay local. Turning off Codex cancels queued Codex tasks and lets active requests finish. Document tasks also use the selected document, template, role and assigned skills.
-- **Tools & connections** checks Codex, Roblox Studio and its Windows MCP server. The MCP check lists open Studio sessions. The current version does not modify a Roblox place, publish games or run autonomous playtests. For tasks outside document editing, Codex writes Markdown work notes. In configured offices, development tasks also save recognized code blocks as versioned source files in `docs/worknotes/`. The app does not execute generated source, automatically import it into an engine, or compile a playable build. Review the files before use. Demo runs use a local simulation.
+- Hiring, demo runs and creating empty threads are local. Sending requests to Codex can consume tokens. Chat context can include the game idea, interview, team and reference notes. Task requests can include documents, skills and role instructions. Visual QA can send gameplay screenshots to Codex.
+- **Tools & connections** checks Codex, Roblox Studio and its Windows MCP server. For live Roblox work, open your place in Studio and connect MCP. Review the gameplay screenshots before approving the result. Demo tasks are simulations.
 - The handoff includes `HANDOFF.md`, project guidance, the interview, Markdown documents, eligible reference files, artwork and agent configuration. Review the archive before sharing it. Export limits are 1,500 files, 32 MiB per file and 500 MiB total.
 - Background reading for the role library includes [Roblox development skills](https://github.com/emiliancristea/roblox-dev-skills) and [Game development agent skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills). Bundled workflows are local Markdown.
 

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { type ProjectAssistant, type Engine, type DocLanguage, type Project, type Reference } from '@shared/types';
 import { P, api } from '../lib/api';
+import { openCodex } from '../lib/codexLinks';
 import { act, toast, useApp } from '../lib/store';
 import { Button, Field } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
@@ -30,6 +31,7 @@ export default function NewStudioScreen() {
   const [name, setName] = useState('');
   const [prompt, setPrompt] = useState('');
   const [assistant, select] = useState<ProjectAssistant>('local');
+  const [openWorkspace, setOpenWorkspace] = useState(true);
   const [engine, setEngine] = useState<Engine>('none');
   const [language, setLanguage] = useState<DocLanguage>(settings.docLanguage);
   const [folder, setFolder] = useState<string>();
@@ -65,6 +67,7 @@ export default function NewStudioScreen() {
       const ready = uploaded?.length === files.length;
       if (!ready) toast('Project created. Add any missing files in References.', 'error');
       navigate(`/p/${project.id}${ready ? '' : '/references'}`);
+      if (project.assistant === 'codex' && settings.codexEnabled && openWorkspace) openCodex(project);
     }
     setBusy(false);
   };
@@ -119,6 +122,10 @@ export default function NewStudioScreen() {
               <LanguageField value={language} change={setLanguage} />
             </div>
           </details>
+          {assistant === 'codex' && settings.codexEnabled && <label className="open-workspace">
+            <input type="checkbox" checked={openWorkspace} disabled={busy} onChange={event => setOpenWorkspace(event.target.checked)} />
+            Open workspace in Codex
+          </label>}
           <div>
             <Button variant="carpet" icon="plus" type="submit" disabled={busy || !target.trim()}>
               {busy ? 'Creating…' : 'Create project'}

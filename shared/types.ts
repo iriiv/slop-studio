@@ -11,6 +11,13 @@ export type DocLanguage = 'ru' | 'en';
 export type ProjectAssistant = 'local' | 'codex';
 
 export interface Project {
+  /** Local Codex identifiers only. Transcripts stay in Codex's session store. */
+  codexSessions?: Record<string, {
+    threadId?: string;
+    name: string;
+    updatedAt: string;
+    error?: string;
+  }>;
   assistant?: ProjectAssistant;
   id: string;
   slug: string;

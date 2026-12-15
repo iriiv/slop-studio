@@ -19,6 +19,7 @@ import { dispatchSchema, dispatchTasks } from '../services/dispatch';
 import { advise } from '../services/advice';
 import { askOrchestrator, chatSchema } from '../services/chat';
 import { clarify } from '../services/clarification';
+import { cancelSessions, discoverSessions, listSessions, setupSessions, transcript } from '../services/sessions';
 import { planTeam } from '../services/teamPlan';
 import { getModelCatalog } from '../services/modelCatalog';
 import { MODEL_TIERS, MODEL_GROUPS, MODEL_ID } from '../../../shared/models';
@@ -241,9 +242,11 @@ export function createApp(selectFolder = pickProjectsFolder) {
 
   app.put('/api/settings', (req, res, next) => {
     const patch = parse(S.settings, req.body ?? {});
+    const previousContext = store.state.settings.codexProjectContext;
     projects
       .applySettings(patch)
       .then((settings) => {
+        if (!settings.codexEnabled || previousContext !== settings.codexProjectContext) cancelSessions();
         if (patch.codexEnabled === false) tasks.cancelQueuedCodex();
         if (patch.maxConcurrentTasks !== undefined) tasks.pump();
         res.json(settings);
@@ -264,7 +267,10 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const input = parse(S.createProject, req.body);
     projects
       .createProject({ ...input, docLanguage: input.docLanguage ?? store.state.settings.docLanguage })
-      .then((project) => res.status(201).json(project))
+      .then((project) => {
+        if (project.assistant === 'codex') setupSessions(project);
+        res.status(201).json(project);
+      })
       .catch(next);
   });
 
@@ -276,13 +282,17 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const project = projects.getProject(req.params.id);
     const changes = parse(S.patchProject, req.body);
     await projects.updateProject(project, changes);
+    if (changes.assistant === 'local') cancelSessions(project);
+    if (changes.assistant === 'codex') setupSessions(project);
     if (changes.assistant === 'local') tasks.cancelQueuedCodex(project.id);
     if (changes.globalPrompt !== undefined || changes.name !== undefined) await writeInterviewFile(project);
     res.json(project);
   });
 
   app.delete('/api/projects/:id', (req, res) => {
-    projects.removeProject(projects.getProject(req.params.id));
+    const project = projects.getProject(req.params.id);
+    projects.removeProject(project);
+    cancelSessions(project);
     res.json({ ok: true });
   });
 
@@ -319,6 +329,29 @@ export function createApp(selectFolder = pickProjectsFolder) {
 
   app.get('/api/projects/:id/advice', async (req, res) => {
     res.json(await advise(projects.getProject(req.params.id)));
+  });
+
+  app.get('/api/projects/:id/sessions', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(listSessions(projects.getProject(req.params.id)));
+  });
+
+  app.post('/api/projects/:id/sessions/setup', (req, res) => {
+    const project = projects.getProject(req.params.id);
+    tasks.requireCodex(project);
+    setupSessions(project);
+    res.json(listSessions(project));
+  });
+
+  app.post('/api/projects/:id/sessions/discover', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    tasks.requireCodex(project);
+    res.json(await discoverSessions(project));
+  });
+
+  app.get('/api/projects/:id/sessions/:key', async (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json(await transcript(projects.getProject(req.params.id), req.params.key));
   });
 
   app.post('/api/projects/:id/chat', async (req, res) => {

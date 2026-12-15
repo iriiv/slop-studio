@@ -3,7 +3,8 @@ import test from 'node:test';
 import type { Project } from '../../../shared/types';
 import { studioCount } from '../integrations/checks';
 import { defaultState, store } from '../state/store';
-import { askOrchestrator, codexArgs, chatPrompt, chatSchema, readReply } from './chat';
+import { codexConfigArgs } from './codexRuntime';
+import { askOrchestrator, chatPrompt, chatSchema, readReply } from './chat';
 
 const game: Project = {
   id: 'chat-game', name: 'Cloud Tower', slug: 'cloud-tower', engine: 'roblox', stage: 'interview',
@@ -53,9 +54,8 @@ test('opt-out omits the brief and reference notes, while retaining conversation 
 });
 
 test('chat sends its prompt over stdin and only returns the last completed Codex message', async () => {
-  const chatArgs = codexArgs('Test');
-  assert.equal(chatArgs.at(-1), '-');
-  for (const flag of ['--ignore-user-config', '--ephemeral', 'read-only', 'features.shell_tool=false', 'mcp_servers={}', 'web_search="disabled"']) {
+  const chatArgs = codexConfigArgs;
+  for (const flag of ['features.shell_tool=false', 'mcp_servers={}', 'web_search="disabled"']) {
     assert.ok(chatArgs.includes(flag), flag);
   }
   const signal = new AbortController().signal;
@@ -83,8 +83,7 @@ test('the selected tier is passed to Codex for each chat purpose, including Toke
       const input = chatSchema.parse({ message, purpose });
       const result = await askOrchestrator({ ...game, powerLevel }, input, signal, async (_, __, guidance, ___, model) => {
         assert.equal(model, expected);
-        const args = codexArgs(guidance!, model);
-        assert.equal(args[args.indexOf('--model') + 1], expected);
+        assert.ok(guidance);
         return response;
       });
       assert.equal(result.route.model, expected);

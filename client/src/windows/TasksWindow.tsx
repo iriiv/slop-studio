@@ -1,6 +1,7 @@
 import { reviewNote } from '@shared/reviewNote';
 import { nextStudioStep } from '../lib/nextStudioStep';
 import { confirmStudio } from '../lib/studioRun';
+import { sessionPath } from '../lib/codexLinks';
 import { useId, useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { taskRoute } from '@shared/models';
@@ -422,6 +423,8 @@ function TaskModal({ project, task, onClose, onHistory }: { project: Project; ta
             : task.status === 'failed' ? <p>Check the activity below before trying again.</p> : null}
         </section>
         {problem && <div role="alert" className="sticky px px--sticky">{problem}</div>}
+        {project.assistant !== 'local' && state.settings.codexEnabled && task.mode === 'codex' &&
+          <div><Button icon="chat" variant="ghost" onClick={() => navigate(sessionPath(project, 'task-' + task.id))}>View Codex session</Button></div>}
         {running && task.log.findLast(e => e.kind === 'handoff')?.text}
         {preview?.playtest?.verdict === 'fail' && <p>{reviewNote(preview.playtest.reason)}</p>}
         <AutoApprove project={project} />

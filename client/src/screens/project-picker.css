@@ -1,4 +1,6 @@
 .setup-picker { display: grid; gap: 9px; }
+.open-workspace { display: flex; align-items: center; gap: 8px; min-height: var(--button-height); cursor: pointer; }
+.open-workspace input { width: 18px; height: 18px; accent-color: var(--carpet); }
 .setup-picker h2 { font: 600 17px/1.1 var(--font-ui); color: var(--ink-soft); }
 .setup-picker p { color: var(--ink-soft); font: 15px/1.35 var(--font-ui); margin: 0; }
 .setup-picker > .btn { justify-self: start; }

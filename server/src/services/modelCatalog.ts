@@ -6,7 +6,7 @@ import { createInterface } from 'node:readline';
 import { z } from 'zod';
 import { MODEL_ID, MODEL_TIERS, autoTiers, type ModelCatalog, type TierModels } from '../../../shared/models';
 import { bus, store } from '../state/store';
-import { codexExecutable } from './chat';
+import { codexExecutable } from './codexRuntime';
 
 type Model = ModelCatalog['models'][number];
 const modelItem = z.object({
