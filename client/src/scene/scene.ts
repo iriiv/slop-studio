@@ -155,7 +155,7 @@ export class OfficeScene {
     this.initialX = initialX;
     this.center = center;
     this.fit = fit;
-    this.floor ??= foundation();
+    this.floor ??= foundation(this.art);
     this.bound();
     this.invalidate();
   }

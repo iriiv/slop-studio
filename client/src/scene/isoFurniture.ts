@@ -20,7 +20,7 @@ const shadow = (col('#362042') & 0xffffff) | 0x56000000;
 
 type Furnishing = RoomId | 'lounge' | 'cafe' | 'arcade' | 'garden' | 'aquarium' | 'turntable' | 'doormat'
   | 'palm' | 'floor-lamp' | 'ficus' | 'jade' | 'front-counter' | 'front-chair' | 'workbench' | 'testbench' | 'printer' | 'parcel' | 'fern' | 'snacks'
-  | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active' | 'turntable-active';
+  | 'games-table' | 'paint-cart' | 'bench' | 'bench-inward' | 'cooler' | 'book-trolley' | 'cafe-active' | 'turntable-active';
 function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   const layer = new PixelBuffer(floor.w, floor.h);
   // a and b run along the two walls. One vertical unit is one screen pixel.
@@ -509,14 +509,22 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       }
       break;
     }
-    case 'bench': {
-      // A padded window seat and an abandoned comic.
+    case 'bench':
+    case 'bench-inward': {
+      // On the near walls the seat faces away from the viewer, with the backrest in front.
+      const inward = id === 'bench-inward';
+      const seat = inward ? 1 : 3;
       for (const a of [1, 30]) box(a, 1, 0, 4, 11, 5, darkWood);
       box(0, 0, 4, 35, 14, 3, wood);
-      box(1, 0, 7, 33, 3, 8, teal);
-      for (const a of [1, 18]) box(a, 3, 7, 16, 10, 3, teal);
-      stack(23, 3, 10, '#f5a2b5', 1);
-      motif(7, 6, 10, ['.######.', '#aabba#.', '#abbaab#', '#bbaabb#', '#baabbb#', '.######.'], { a: paper, b: brass[1] });
+      if (!inward) box(1, 0, 7, 33, 3, 8, teal);
+      for (const a of [1, 18]) box(a, seat, 7, 16, 10, 3, teal);
+      stack(23, seat, 10, '#f5a2b5', 1);
+      motif(7, seat + 3, 10, ['.######.', '#aabba#.', '#abbaab#', '#bbaabb#', '#baabbb#', '.######.'], { a: paper, b: brass[1] });
+      if (inward) {
+        box(1, 11, 7, 33, 3, 8, teal);
+        face(2, 14, 13, 32, 1, teal[1]);
+        face(17, 14, 8, 1, 6, teal[3]);
+      }
       break;
     }
     case 'cooler': {
@@ -628,14 +636,18 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
     case 'turntable': {
       // Record player over a small crate of vinyl with a pair of speakers.
       shelves(3, 2, 37, 1);
-      for (const a of [2, 33]) {
+      function cabinetSpeaker(a: number) {
         box(a, 1, 14, 8, 9, 13, darkWood);
         face(a + 1, 10, 15, 7, 11, ink);
-        face(a + 2, 10, 16, 5, 5, steel[2]);
+        face(a + 2, 10, 17, 5, 3, steel[2]);
+        face(a + 3, 10, 16, 3, 5, steel[2]);
+        face(a + 3, 10, 20, 3, 1, steel[1]);
         face(a + 3, 10, 17, 3, 3, coal[3]);
+        face(a + 4, 10, 18, 1, 1, steel[1]);
         face(a + 3, 10, 22, 3, 2, brass[1]);
         face(a + 2, 10, 25, 5, 1, teal[1]);
       }
+      cabinetSpeaker(2);
       box(12, 1, 14, 19, 11, 3, ivory);
       for (let i = -5; i <= 5; i++) {
         const d = Math.round(Math.sqrt(25 - i * i));
@@ -648,6 +660,8 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       top(23, 8, 17, 3, 1, brass[2]);
       face(14, 12, 15, 8, 1, teal[2]);
       face(26, 12, 15, 3, 1, wine[1]);
+      // The near speaker hides the corner of the deck and the end of the tonearm.
+      cabinetSpeaker(33);
       break;
     }
     case 'garden': {
@@ -676,18 +690,53 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
         face(31, 7, 19 + 3 * j, 5 + j, 1, paper);
         face(40, 7, 19 + 3 * j, 2, 1, brass[1]);
       }
-      box(6, 6, 16, 18, 11, 16, wine);
-      box(5, 5, 31, 20, 13, 2, steel);
-      face(8, 17, 18, 15, 10, ink);
-      for (const a of [10, 18]) {
-        face(a, 17, 29, 3, 2, a === 10 ? teal[0] : brass[0]);
-        face(a, 17, 25, 3, 3, steel[1]);
+      // Enamel espresso machine. Recess the brew bay between two upright rails.
+      box(6, 6, 16, 20, 10, 14, wine);
+      face(8, 16, 18, 17, 11, ink);
+      face(9, 16, 19, 15, 8, coal[2]);
+      for (const a of [6, 24]) box(a, 15, 16, 2, 3, 13, wine);
+      for (let b = 8; b <= 13; b += 2) face(26, b, 20, 1, 6, ink);
+
+      // Chrome drip grate, group head, brass steam wand and porcelain cup.
+      box(6, 15, 16, 20, 6, 2, steel);
+      for (let a = 9; a < 25; a += 3) top(a, 17, 18, 0, 2, steel[3]);
+      face(21, 17, 22, 1, 6, brass[1]);
+      face(22, 17, 21, 1, 2, brass[0]);
+      function latte(a: number, b: number, z: number, m: Paint) {
+        motif(a, b, z, [
+          '..#####....', '.#boooo#...', '#aowwroo##.', '#baaaaabbc#',
+          '.#aaabb#.#.', '.#bbbcc##..', '..#####....',
+        ], { a: m[0], b: m[1], c: m[2], o: '#973e25', w: wood[0], r: wood[2] });
       }
-      box(6, 15, 16, 18, 6, 2, steel);
-      cup(14, 18, 18);
-      cup(30, 14, 16, teal);
-      box(35, 10, 16, 10, 9, 1, brass);
-      for (const a of [37, 41]) box(a, 12, 17, 2, 5, 3, wood);
+      latte(14, 20, 18, ivory);
+
+      // Projecting control panel with a pressure gauge and backlit switches.
+      box(5, 5, 29, 22, 14, 5, wine);
+      face(7, 19, 30, 19, 1, brass[1]);
+      for (const a of [8, 20]) {
+        face(a, 19, 31, 4, 3, ink);
+        face(a + 1, 19, 32, 2, 1, a === 8 ? teal[0] : brass[0]);
+      }
+      motif(16, 19, 29, [
+        '.###.', '#aab#', '#awa#', '#baa#', '.###.',
+      ], { a: ivory[0], b: ivory[2], w: wine[1] });
+      face(11, 19, 26, 6, 2, steel[1]);
+      face(11, 19, 27, 3, 1, steel[0]);
+      face(12, 19, 25, 2, 1, brass[1]);
+      face(16, 19, 26, 4, 2, ink);
+      face(16, 19, 27, 3, 1, darkWood[1]);
+      top(6, 6, 34, 20, 12, steel[1]);
+      for (let b = 8; b <= 16; b += 3) top(8, b, 34, 16, 0, steel[0]);
+      for (const a of [14, 21]) {
+        motif(a, 13, 34, ['..###..', '.#aba#.', '##abb#.', '#cbbc#.', '.#####.'],
+          { a: ivory[0], b: ivory[1], c: ivory[2] });
+      }
+      latte(31, 15, 16, teal);
+      box(35, 10, 16, 11, 9, 1, brass);
+      for (const a of [39, 45]) {
+        motif(a, 16, 17, ['..###..', '.#hbb#.', '#bb#hb#', '#ybbby#', '.#yyy#.', '..###..'],
+          { h: paper, b: a === 39 ? darkWood[2] : pink[1], y: wood[1] });
+      }
       for (const a of [10, 29]) {
         box(a + 1, 30, 0, 8, 8, 2, coal);
         box(a + 4, 33, 2, 2, 2, 5, steel);

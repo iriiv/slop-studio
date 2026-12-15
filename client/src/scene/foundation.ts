@@ -1,9 +1,9 @@
 import { col, mix, PixelBuffer } from '../pixel/pixel';
-import { layRug, plant } from './art';
+import { layRug, plant, receptionCarpet, type Interior } from './art';
 import { drawFurniture } from './isoFurniture';
 import { drawExterior, wallDisplay } from './isoWalls';
-import { slab, wallPlane } from './wallPlane';
-import { halfSide, office, project, section } from './map';
+import { slab, wallPlane, type Plane } from './wallPlane';
+import { halfSide, office, project, section, type OfficeId } from './map';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -11,16 +11,8 @@ const oak = ['#eab77e', '#f4c38b', '#efbe83', '#e6ae78'];
 const walnut = ['#c48767', '#ce926b', '#d39970', '#bf7c61'];
 
 function flooring(u: number, v: number) {
-  // A bordered runner continues over the treads to the reception desk.
-  const across = Math.abs(u + 210);
-  if (v >= 184 && across <= 29) {
-    if (across === 29) return '#683147';
-    if (across === 27) return '#ffdf86';
-    if (across === 25) return (u + v) & 2 ? '#fbb979' : '#9a4c55';
-    const diamond = Math.abs((v % 24) - 12) + across;
-    if (diamond === 5 || diamond === 0) return '#ffc680';
-    return (u + v) & 2 ? '#ba4653' : '#c94c55';
-  }
+  const carpet = receptionCarpet(u - (office.entrance.x + halfSide), v);
+  if (carpet) return carpet;
   if (u < -134 && v < -10) {
     // Mint and ivory ceramic tiles in the coffee bar.
     if (!(u % 16) || !(v % 16)) return '#699491';
@@ -66,6 +58,47 @@ function light(c: Ctx, x: number, y: number, radius: number, intensity: number) 
   c.restore();
 }
 
+function entranceStairs(c: Ctx) {
+  const halfWidth = 44, depth = 6, rise = 4, count = 5;
+  const { x, y } = office.entrance;
+  for (let step = 0; step < count; step++) {
+    const distance = step * depth;
+    for (let i = -halfWidth - depth; i < halfWidth; i++) {
+      // Scan a column of the tread until it reaches the nose or the exposed side.
+      const offset = Math.floor(i / 2);
+      const u = 2 * offset;
+      const end = Math.min(depth, halfWidth - u);
+      const strip = (d: number, h: number, color: string) => {
+        c.fillStyle = color;
+        c.fillRect(x - distance + i, y + offset + step * rise + distance / 2 + d, 1, h);
+      };
+      for (let d = Math.max(0, -halfWidth - u); d < end; d++) {
+        const carpet = receptionCarpet(u + d, halfSide + distance + d);
+        const edge = Math.abs(u + d);
+        const wood = edge >= halfWidth - 1 ? '#572e45' : edge >= halfWidth - 3 ? '#ffdc9b' : '#e9ae6f';
+        const color = carpet ?? wood;
+        strip(d, 1, d === depth - 1 ? mix(color, '#fff1aa', .36) : color);
+      }
+      if (u + depth >= halfWidth) {
+        // All five walnut cheeks finish on the same baseline as the floor.
+        const height = (count - step) * rise;
+        strip(end, height + 5, '#120f275c');
+        strip(end, height, '#292238');
+        strip(end, height - 2, '#79404a');
+        strip(end, 2, '#542d43');
+        strip(end, 1, '#a35b50');
+        if (height >= 8 && i === halfWidth - 3) strip(end + 3, 1, '#eab77e');
+      } else {
+        const carpet = receptionCarpet(u + depth, halfSide + distance + depth, true);
+        const color = carpet ?? '#c78052';
+        if (step === count - 1) strip(end + rise, 5, '#120f275c');
+        strip(end, rise, mix(color, '#3f1935', .72));
+        strip(end + 1, rise - 2, mix(color, '#3f1935', .29));
+      }
+    }
+  }
+}
+
 function shell(c: Ctx) {
   const ground = new PixelBuffer(office.width, office.height);
   const edge = halfSide * 2;
@@ -106,29 +139,26 @@ function shell(c: Ctx) {
   }
   light(c, -407, section(-407).top - 39, 38, .23);
 
-  for (let step = 0; step < 5; step++) {
-    for (let i = -40; i <= 40; i++) {
-      const x = office.entrance.x + i - step * 4;
-      const y = office.entrance.y + Math.floor(i / 2) + step * 5;
-      c.fillStyle = '#392437';
-      c.fillRect(x, y, 1, 9);
-      c.fillStyle = Math.abs(i) < 30 ? '#9a4054' : '#a66651';
-      c.fillRect(x, y, 1, 7);
-      c.fillStyle = Math.abs(i) < 28 ? '#c3565c' : '#ffda8b';
-      c.fillRect(x, y, 1, 4);
-      c.fillStyle = Math.abs(i) < 28 ? '#df7765' : '#fff3ba';
-      c.fillRect(x, y, 1, 1);
-    }
+  entranceStairs(c);
+}
+
+const aluminum = ['#89bccf', '#566481', '#3c3b60', '#d2faff'] as const;
+
+function glassPost(p: Plane, x: number, height: number, width: 3 | 5) {
+  slab(p, x, 1 - height, width, height, width - 1, aluminum);
+  p(x + 1, 2 - height, 1, height - 3, '#98c5d6');
+  if (width === 5) {
+    p(x + 1, 2 - height, 3, 2, '#ffe193');
+    p(x + 1, -4, 3, 2, '#efac63');
   }
 }
 
 // Recessed glass in dark frames, with continuous reflections across the panes.
 // Short runs leave doorways open on the same grid as the floor.
-function partition(c: Ctx, u: number, v: number, length: number, axis: 1 | -1, height = 32) {
+function partition(c: Ctx, u: number, v: number, length: number, axis: 1 | -1, height = 32, joined = false) {
   const panes = Math.ceil(length / 36);
   const { x, y } = project(u, axis === 1 ? v : v + length);
   const p = wallPlane(c, x, y, axis);
-  const aluminum = ['#89bccf', '#566481', '#3c3b60', '#d2faff'] as const;
   p(0, 0, length, 5, '#35244742');
   p(0, -height, length, height, '#55bedb8c');
   p(0, 2 - height, length, 4, '#45779545');
@@ -143,27 +173,38 @@ function partition(c: Ctx, u: number, v: number, length: number, axis: 1 | -1, h
   slab(p, 0, -4, length + 1, 5, 3, aluminum);
   slab(p, 0, 1 - height, length + 1, 3, 3, aluminum);
   for (let i = 0; i <= panes; i++) {
-    const end = !i || i === panes;
-    const w = end ? 5 : 3;
+    if (joined && i === (axis === 1 ? 0 : panes)) continue;
+    const w = i === 0 || i === panes ? 5 : 3;
     const x = Math.round(i * (length + 1 - w) / panes);
-    slab(p, x, 1 - height, w, height, end ? 4 : 2, aluminum);
-    p(x + 1, 2 - height, 1, height - 3, '#98c5d6');
-    if (end) {
-      p(x + 1, 2 - height, 3, 2, '#ffe193');
-      p(x + 1, -4, 3, 2, '#efac63');
-    }
+    glassPost(p, x, height, w);
   }
 }
 
-export function foundation() {
+function frontRoomCorner(c: Ctx, u: number, v: number) {
+  partition(c, u, v, 142, -1, 26, true);
+  partition(c, u, v, 86, 1, 32, true);
+  // The two rails meet behind a single square post, one pixel proud of the glass.
+  const { x, y } = project(u, v);
+  glassPost(wallPlane(c, x, y + 1, 1), -4, 32, 5);
+}
+
+function floorLayer() {
   const canvas = document.createElement('canvas');
   canvas.width = office.width;
   canvas.height = office.height;
   const c = canvas.getContext('2d')!;
   c.translate(canvas.width / 2, canvas.height / 2);
-  shell(c);
-  for (const room of office.rooms) layRug(c, room);
+  return c;
+}
 
+export function foundation(interiors?: ReadonlyMap<OfficeId, Interior>) {
+  const floor = floorLayer();
+  shell(floor);
+  for (const room of office.rooms) layRug(floor, room);
+
+  // Keep the glass and furniture separate just long enough to mask the hover
+  // outlines. Non-interactive previews can paint straight onto the floor.
+  const c = interiors ? floorLayer() : floor;
   const display = (kind: Parameters<typeof wallDisplay>[3], u: number, v: number) => {
     const { x, y } = project(u, v);
     wallDisplay(c, x, y - 28, kind);
@@ -217,11 +258,11 @@ export function foundation() {
   place('archive', -115, -264);
   place('meeting', 40, -256);
   place('book-trolley', -114, -176);
-  place('bench', 45, -169);
+  place('bench-inward', 70, -178);
   place('floor-lamp', -80, -203);
   pot(-38, -262, false);
   pot(111, -262);
-  pot(104, -166, false);
+  pot(113, -182, false);
   partition(c, -106, -136, 88, 1);
   partition(c, 18, -136, 88, 1);
   display('gauges', 37, -136);
@@ -230,7 +271,7 @@ export function foundation() {
   place('fern', 62, 108);
   pot(-103, -47, false);
   pot(111, -40, false);
-  pot(-106, 90);
+  pot(-98, 98);
 
   // Art supplies and the games corner on the right.
   partition(c, 134, -274, 102, -1);
@@ -249,7 +290,7 @@ export function foundation() {
   partition(c, 182, 0, 96, 1, 24);
   display('quill', 195, 0);
   place('book-trolley', 231, 18);
-  place('bench', 256, 62, true);
+  place('bench-inward', 264, 62, true);
   place('fern', 151, 110);
   pot(148, 55, false);
   pot(254, 117, false);
@@ -261,25 +302,27 @@ export function foundation() {
   place('fern', -105, 259);
   place('palm', -117, 253);
   place('floor-lamp', -24, 174);
-  partition(c, 4, 136, 142, -1, 26);
-  partition(c, 4, 136, 86, 1);
+  frontRoomCorner(c, 4, 136);
   display('interview', 14, 136);
   place('paint-cart', 85, 151);
   place('book-trolley', 24, 243);
   place('palm', 19, 252);
   place('floor-lamp', 121, 218);
-  partition(c, 140, 136, 142, -1, 26);
-  partition(c, 140, 136, 86, 1);
+  frontRoomCorner(c, 140, 136);
   display('equalizer', 153, 136);
-  place('bench', 250, 161, true);
+  place('bench-inward', 264, 172, true);
   place('fern', 224, 257);
   place('palm', 157, 253);
   place('floor-lamp', 256, 228);
-  for (const { x, y } of lamps) {
-    light(c, x, y, 24, .6);
-    light(c, x, y + 24, 39, .24);
+  if (interiors) {
+    for (const room of office.rooms) interiors.get(room.id)?.maskHighlight(c.canvas, room);
+    floor.drawImage(c.canvas, -office.width / 2, -office.height / 2);
   }
-  return canvas;
+  for (const { x, y } of lamps) {
+    light(floor, x, y, 24, .6);
+    light(floor, x, y + 24, 39, .24);
+  }
+  return floor.canvas;
 }
 
 function drawAt(c: Ctx, id: Parameters<typeof drawFurniture>[1], at: { x: number; y: number }, t: number) {
@@ -323,7 +366,8 @@ export function drawRadio(c: CanvasRenderingContext2D, t: number, active: boolea
     for (let i = 0; i < 3; i++) {
       const progress = (t * .48 + i / 3) % 1;
       const x = Math.round([0, 17, 31][i] + 4 * Math.sin(progress * 6 + i));
-      const y = Math.round(-22 + i * 7 - progress * 29);
+      // Leave space for the tail and shadow of each note above the speakers.
+      const y = Math.round(-36 + i * 8 - progress * 24);
       c.globalAlpha = Math.min(1, progress * 8, (1 - progress) * 5);
       for (const offset of [1, 0]) {
         c.fillStyle = offset ? '#241a3d' : ['#ffdf79', '#ffb1dc', '#8fffe6'][i];
@@ -344,12 +388,13 @@ export function drawAmenities(c: CanvasRenderingContext2D, t: number, coffeeActi
   c.scale(-1, 1);
   drawFurniture(c, coffeeActive ? 'cafe-active' : 'cafe', 0);
   c.restore();
-  // A pair of steam trails above the espresso machine.
-  c.fillStyle = coffeeActive ? '#fff2a3' : '#fffdf3bd';
-  for (const x of [-7, 0]) {
-    for (let i = 0; i < 4; i++) {
-      const y = (i * 3 + Math.floor(t * 8) + x + 12) % 12;
-      c.fillRect(x + Math.round(Math.sin(y * .6)), -27 - y, 2, 2);
+  // Wisps rise from the fresh coffee and the machine's warming rack.
+  c.fillStyle = coffeeActive ? '#fff2a3' : '#fffdf3';
+  for (const [x, y] of [[-16, -1], [6, -23]]) {
+    for (let i = 0; i < 6; i++) {
+      const rise = (Math.floor(t * 8) + i * 2 + x + 24) % 12;
+      c.globalAlpha = (1 - rise / 12) * .9;
+      c.fillRect(x + Math.round(1.5 * Math.sin(rise * .57 + t * 2)), y - rise, 2, 2);
     }
   }
   c.restore();
