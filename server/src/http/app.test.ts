@@ -72,10 +72,26 @@ test('a new Roblox project starts with English documents, agent skills and inter
     assert.equal(project.docLanguage, 'en');
     assert.equal(path.dirname(project.folder), projectsFolder);
     assert.match(await readFile(path.join(project.folder, 'AGENTS.md'), 'utf8'), /English/);
-    const bundled = await readdir(path.join(ROOT, 'agent-skills'), { recursive: true });
-    const skills = await readdir(path.join(project.folder, '.agents', 'skills'), { recursive: true });
-    assert.ok(skills.some((file) => path.basename(file) === 'SKILL.md'));
-    assert.deepEqual(skills.sort(), bundled.sort());
+    // Installed skills are flat by ID, with only the applicable engine guides.
+    const source = path.join(ROOT, 'agent-skills');
+    const installed = path.join(project.folder, '.agents', 'skills');
+    const files = async (dir: string) => (await readdir(dir, { recursive: true, withFileTypes: true }))
+      .filter(entry => entry.isFile())
+      .map(entry => path.relative(dir, path.join(entry.parentPath, entry.name)).split(path.sep).join('/'));
+    const expected = new Map<string, string>();
+    for (const file of await files(source)) {
+      if (file.startsWith('community/skills/godot/')) continue;
+      const target = file.replace(/^community\/skills\/(disciplines|workflows|other-engines)\//, '')
+        .replace(/^community\//, 'awesome-gamedev-credits/');
+      expected.set(target, file);
+    }
+    const skills = await files(installed);
+    assert.ok(skills.includes('roblox-luau/SKILL.md'));
+    assert.ok(skills.includes('slop-luau/SKILL.md'));
+    assert.deepEqual(skills.sort(), [...expected.keys()].sort());
+    for (const [file, original] of expected) {
+      assert.deepEqual(await readFile(path.join(installed, file)), await readFile(path.join(source, original)), file);
+    }
 
     const base = `/projects/${project.id}`;
     const invalidModel = await fetch(api + '/settings', {
@@ -101,8 +117,9 @@ test('a new Roblox project starts with English documents, agent skills and inter
     assert.deepEqual(store.state.settings.modelTiers, routing.modelTiers);
     assert.deepEqual(store.state.settings.teamTiers, routing.teamTiers);
     assert.equal(store.state.settings.codexModel, '');
-    // Nonexistent ID also guarantees this test can never launch real inference.
-    assert.equal((await post('/projects/no-such-project/chat', { message: 'Test' })).status, 403);
+    assert.equal((await post('/projects/no-such-project/chat', { message: 'Test' })).status, 404);
+    // Authorization must precede validation. An empty message cannot start a real model run.
+    assert.equal((await post(base + '/chat', { message: '' })).status, 403);
     assert.equal((await post(base + '/tasks/plan', { goal: 'Test' })).status, 403);
     assert.equal((await post(base + '/docs/review', { path: meta.templates[0].path, useCodex: true })).status, 403);
     assert.equal(store.state.tasks.length, 0);
@@ -128,8 +145,16 @@ test('a new Roblox project starts with English documents, agent skills and inter
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ skipQA: true }),
     });
     assert.equal(blocked.status, 409);
-    assert.equal((await request<Project>(base + '/stage', 'POST', { force: true })).stage, 'development');
-    assert.equal((await request<Project>(base + '/stage', 'POST', { skipQA: true })).stage, 'release');
+    // A portable project can skip QA. Roblox requires a reviewed Studio playtest.
+    const portable = await request<Project>('/projects', 'POST', {
+      name: 'Portable Tower', engine: 'none', assistant: 'local', globalPrompt: meta.samplePrompt,
+    });
+    const portableBase = '/projects/' + portable.id;
+    await request(portableBase + '/interview/start', 'POST');
+    await request(portableBase + '/interview/finish', 'POST');
+    assert.equal((await post(portableBase + '/stage', {})).status, 409);
+    assert.equal((await request<Project>(portableBase + '/stage', 'POST', { force: true })).stage, 'development');
+    assert.equal((await request<Project>(portableBase + '/stage', 'POST', { skipQA: true })).stage, 'release');
     const foreign = await fetch(api + base + '/interview/start', { method: 'POST', headers: { Origin: 'https://example.com' } });
     assert.equal(foreign.status, 403);
 
@@ -145,7 +170,7 @@ test('a new Roblox project starts with English documents, agent skills and inter
     assert.deepEqual(await setIcon(cover.id), { icon: cover.id });
     assert.ok((await request<{text: string}>(base + '/handoff')).text.includes('icon — docs/references/' + cover.filename));
     await request(base + '/references/' + cover.id, 'DELETE');
-    assert.deepEqual((await request<AppState>('/state')).projects[0].artwork, {});
+    assert.deepEqual((await request<AppState>('/state')).projects.find(p => p.id === project.id)?.artwork, {});
   } finally {
     await store.flush();
   }

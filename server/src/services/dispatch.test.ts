@@ -24,10 +24,10 @@ test('Codex task dispatch', async t => {
   assert.equal((await import('../config')).DATA_DIR, root);
   t.mock.method(store, 'mutate', (change: Parameters<typeof store.mutate>[0]) => change(store.state));
   const project: Project = {
-    id: 'clouds', name: 'Clouds', slug: 'clouds', docLanguage: 'en', folder: root, engine: 'roblox',
+    id: 'clouds', name: 'Clouds', slug: 'clouds', docLanguage: 'en', folder: root, engine: 'none',
     stage: 'development', stageForced: false, globalPrompt: '', createdAt: '', updatedAt: '', powerLevel: 0,
   };
-  const other = { ...project, id: 'rain' };
+  const other: Project = { ...project, id: 'rain', engine: 'roblox' };
   const db = store.state = { ...defaultState(), projects: [project, other] };
   db.settings.modelTiers = { light: 'small', balanced: 'medium', smart: 'large' };
   const qa = hire(project, 'qa-tester');
@@ -56,8 +56,8 @@ test('Codex task dispatch', async t => {
   await once(server, 'listening');
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
-  const post = async (body: object, status: number, route = 'dispatch') => {
-    const response = await fetch(`http://127.0.0.1:${address.port}/api/projects/clouds/tasks/${route}`, {
+  const post = async (body: object, status: number, route = 'dispatch', id = project.id) => {
+    const response = await fetch(`http://127.0.0.1:${address.port}/api/projects/${id}/tasks/${route}`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
     });
     const result = await response.json();
@@ -66,6 +66,18 @@ test('Codex task dispatch', async t => {
   };
   const dispatch = (items: object[], status = 409) => post({ useCodex: true, items }, status);
   const run = (body: object, status: number) => post(body, status, existing.id + '/run');
+
+  await t.test('Roblox requires an explicit Studio session before either dispatch path can start QA', async () => {
+    const unchanged = structuredClone(db);
+    const item = { ...backlog, taskId: elsewhere.id, assigneeId: outsider.id };
+    const batch = await post({ useCodex: true, items: [item] }, 409, 'dispatch', other.id);
+    const single = await post({ useCodex: true }, 409, elsewhere.id + '/run', other.id);
+    for (const result of [batch, single]) {
+      assert.deepEqual(result, { error: 'Confirm the open Roblox Studio place before starting.' });
+    }
+    assert.deepEqual(db, unchanged);
+    assert.deepEqual(calls, []);
+  });
 
   await t.test('requires explicit opt-in, valid specialist payloads and an available runner', async () => {
     const unchanged = structuredClone(db);

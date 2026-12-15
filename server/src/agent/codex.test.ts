@@ -53,8 +53,8 @@ test('Codex runs require explicit consent, use scoped context and never overwrit
     store.state.settings.modelTiers = { light: 'small-v1', balanced: 'medium-v1', smart: 'large-v1' };
     const project = await createProject({ name: 'Cloud Tower', engine: 'roblox', globalPrompt: 'Race to the sky', docLanguage: 'en' });
     const employee = hire(project, 'game-designer');
-    const base = `http://127.0.0.1:${address.port}/api/projects/${project.id}`;
-    const post = (route: string, body: object, origin = `http://127.0.0.1:${address.port}`) => fetch(base + route, {
+    const url = (id: string) => `http://127.0.0.1:${address.port}/api/projects/${id}`;
+    const post = (route: string, body: object, origin = `http://127.0.0.1:${address.port}`, id = project.id) => fetch(url(id) + route, {
       method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(body),
     });
     const docPath = 'docs/01-gdd.md';
@@ -107,26 +107,47 @@ test('Codex runs require explicit consent, use scoped context and never overwrit
     assert.equal((await post(run, { useCodex: true })).status, 409);
     assert.equal(await fs.readFile(file, 'utf8'), '# Director edit');
 
+    await t.test('Roblox development and QA cannot run as text drafts without a confirmed Studio session', async () => {
+      const { roleSkillIds } = await import('../services/crew');
+      const before = prompts.length;
+      for (const [kind, roleId, skill] of [
+        ['dev', 'gameplay-developer', 'slop-luau'],
+        ['qa', 'qa-tester', 'slop-playtest'],
+      ] as const) {
+        assert.equal(roleSkillIds(roleId, undefined, project.engine)[0], skill);
+        const work = createTask(project, {
+          title: 'Studio session required', kind, createdBy: 'user', assigneeId: hire(project, roleId).id, description: '',
+        });
+        const result = await post('/tasks/' + work.id + '/run', { useCodex: true });
+        assert.equal(result.status, 409);
+        assert.deepEqual(await result.json(), { error: 'Confirm the open Roblox Studio place before starting.' });
+        assert.equal(work.status, 'backlog');
+      }
+      assert.equal(prompts.length, before);
+    });
+
+    const portable = await createProject({ name: 'Portable', engine: 'none', globalPrompt: 'Race to the sky', docLanguage: 'en' });
     await t.test('specialists run on their assigned tier with skills and produce separate Markdown drafts', async () => {
       const image = { projectId: project.id, id: 'pick', kind: 'image' as const, filename: '12345678-sketch.png',
         caption: 'Match the sky', size: 123, uploadedAt: '' };
       store.state.references.push(image, { ...image, id: 'other', projectId: 'other', caption: 'Excluded' },
         { ...image, id: 'missing', filename: '87654321-other.png', caption: 'Excluded' });
       for (const [kind, roleId, model, skill] of [
-        ['dev', 'gameplay-developer', 'large-v1', 'slop-luau'],
+        ['dev', 'gameplay-developer', 'large-v1', 'game-loop'],
         ['art', 'builder-3d', 'large-v1', 'slop-art'],
         ['art', 'artist-2d', 'medium-v1', 'slop-art'],
-        ['qa', 'qa-tester', 'small-v1', 'slop-playtest'],
+        ['qa', 'qa-tester', 'small-v1', 'performance-optimization'],
         ['audio', 'sound-designer', 'medium-v1', 'slop-audio'],
         ['copy', 'copywriter', 'small-v1', 'slop-writing'],
         ['copy', 'market-researcher', 'small-v1', 'slop-production'],
       ] as const) {
-        const assigned = hire(project, roleId);
-        const work = createTask(project, {
+        const game = kind === 'dev' || kind === 'qa' ? portable : project;
+        const assigned = hire(game, roleId);
+        const work = createTask(game, {
           title: '../Cloud tower', kind, createdBy: 'user', assigneeId: assigned.id,
           description: kind === 'art' ? 'Design a tower.\n\n**Image references**\n\n    docs/references/' + image.filename : 'Prepare a draft.',
         });
-        assert.equal((await post('/tasks/' + work.id + '/run', { useCodex: true })).status, 200);
+        assert.equal((await post('/tasks/' + work.id + '/run', { useCodex: true }, undefined, game.id)).status, 200);
         await t.waitFor(() => assert.equal(work.status, 'review'));
         assert.equal(models.at(-1), model);
         const payload = JSON.parse(prompts.at(-1)!);
@@ -135,17 +156,21 @@ test('Codex runs require explicit consent, use scoped context and never overwrit
         assert.equal(payload.document, undefined);
         assert.deepEqual(payload.references, kind === 'art' ? [{ name: image.filename, note: image.caption }] : []);
         assert.match(work.files[0], /^docs\/worknotes\/cloud-tower-[a-f0-9]+\.md$/);
-        const result = await fetch(base + '/docs/file?path=' + encodeURIComponent(work.files[0]));
+        const result = await fetch(url(game.id) + '/docs/file?path=' + encodeURIComponent(work.files[0]));
         assert.deepEqual(await result.json(), { path: work.files[0], content: '# Specialist draft\n' });
-        assert.equal(store.state.docs[project.id][work.files[0]].status, 'draft');
+        assert.equal(store.state.docs[game.id][work.files[0]].status, 'draft');
       }
       assert.equal(await fs.readFile(file, 'utf8'), '# Director edit');
     });
 
     await t.test('canceled or invalid specialist replies cannot create a file', async () => {
-      const folder = path.join(project.folder, 'docs', 'worknotes');
+      const folder = path.join(portable.folder, 'docs', 'worknotes');
+      await fs.mkdir(folder, { recursive: true });
       const before = await fs.readdir(folder);
-      const work = { ...ctx, task: { ...task, kind: 'dev' as const, docPath: '../outside.md' } };
+      const developer = hire(portable, 'gameplay-developer');
+      const work = { project: portable, employee: developer, roleName: 'Gameplay developer', task: createTask(portable, {
+        title: 'Draft gameplay', kind: 'dev', createdBy: 'user', assigneeId: developer.id, description: '', docPath: '../outside.md',
+      }) };
       const abort = new AbortController();
       await assert.rejects(runCodexTask(work, () => {}, abort.signal, async () => reply('Unfinished')), /incomplete/);
       await assert.rejects(runCodexTask(work, () => {}, abort.signal, async () => {
@@ -156,7 +181,7 @@ test('Codex runs require explicit consent, use scoped context and never overwrit
     });
 
     await t.test('the output path must be a real directory before calling Codex', async (subtest) => {
-      const game = await createProject({ name: 'Second', engine: 'roblox', globalPrompt: '', docLanguage: 'en' });
+      const game = await createProject({ name: 'Second', engine: 'none', globalPrompt: '', docLanguage: 'en' });
       const other = path.join(root, 'other');
       const output = path.join(game.folder, 'docs', 'worknotes');
       await fs.mkdir(other);

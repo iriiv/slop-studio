@@ -137,7 +137,7 @@ test('agent profiles and batch hiring stay within the chosen project', async (t)
     });
     const jobs = store.state.employees.slice(0, 4).map((employee) =>
       runTask(project, createTask(project, {
-        title: 'Demo', description: '', kind: 'dev', createdBy: 'user', assigneeId: employee.id,
+        title: 'Demo', description: '', kind: 'research', createdBy: 'user', assigneeId: employee.id,
       })));
     const active = () => jobs.filter((job) => job.status === 'running').length;
     assert.equal(active(), 1);

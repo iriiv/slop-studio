@@ -10,7 +10,8 @@ const project: Project = {
   id: 'test',
   name: 'Test',
   slug: 'test',
-  engine: 'roblox',
+  // Scheduling these in-memory jobs must not require a live Studio session.
+  engine: 'none',
   folder: 'test',
   docLanguage: 'ru',
   globalPrompt: 'A game about clouds',
@@ -78,7 +79,7 @@ test('the queue serializes work per person while allowing different team members
   assert.equal(producer.status, 'idle');
 });
 
-test('unconfigured games share one default limit and all games together can run at most six tasks', async (t) => {
+test('unconfigured games share one default limit and all games together can run at most eight tasks', async (t) => {
   const original = store.state;
   const a = { ...project, id: 'a' };
   const b = { ...project, id: 'b' };
@@ -99,9 +100,9 @@ test('unconfigured games share one default limit and all games together can run 
   const start = (game: Project) => runTask(game, createTask(game, {
     title: 'Example', kind: 'dev', createdBy: 'user', description: '', assigneeId: hire(game, 'producer').id,
   }));
-  const jobs = [a, b, b, eco, eco, max, max, max, max].map(start);
+  const jobs = [a, b, b, eco, eco, max, max, max, max, max, max].map(start);
   assert.deepEqual(jobs.map((job) => job.status), [
-    'running', 'running', 'queued', 'running', 'queued', 'running', 'running', 'running', 'queued',
+    'running', 'running', 'queued', 'running', 'queued', 'running', 'running', 'running', 'running', 'running', 'queued',
   ]);
   release();
   await t.waitFor(() => assert.ok(jobs.every((job) => job.status === 'done')));
@@ -146,7 +147,8 @@ test('queued Codex runs keep the chosen model, Token Max only affects new runs a
   release();
   await t.waitFor(() => assert.equal(max.status, 'review'));
   assert.deepEqual(models, ['small-v1', 'small-v1', 'large-v1']);
-  assert.match(max.log[0].text, /Smart.*large-v1.*Token Max/);
+  assert.equal(max.log[0].kind, 'handoff');
+  assert.match(max.log.find(entry => entry.kind === 'status')!.text, /Smart.*large-v1.*Token Max/);
   runTask(game, running);
   assert.equal(running.modelRoute, undefined);
   await t.waitFor(() => assert.equal(running.status, 'done'));
