@@ -1,7 +1,7 @@
 import { createPortal } from 'react-dom';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import type { Engine, ProjectAssistant } from '@shared/types';
-import { refreshIntegrations, useApp } from '../lib/store';
+import { useToolChecks, useApp } from '../lib/store';
 import { BrandIcon, type Brand } from '../ui/BrandIcon';
 import { Button } from '../ui/kit';
 import { SettingsPanel } from './SettingsPanel';
@@ -29,20 +29,14 @@ export function ProjectPicker({ assistant, select, engine, choose }: {
 }) {
   const checks = useApp(s => s.integrations);
   const allow = useApp(s => s.state!.settings.codexEnabled);
-  const [busy, setBusy] = useState(false);
+  const { checking: busy, recheck: refresh } = useToolChecks(assistant === 'codex' || engine !== 'none');
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const ai = checks?.find(i => i.id === 'codex');
   const studio = checks?.find(i => i.id === 'studio');
   const mcp = checks?.find(i => i.id === 'robloxMcp');
   const godot = checks?.find(i => i.id === 'godot');
   const godotMcp = checks?.find(i => i.id === 'godotMcp');
-  const refresh = async () => {
-    setBusy(true);
-    try { await refreshIntegrations(true); } finally { setBusy(false); }
-  };
-  useEffect(() => {
-    if (assistant === 'codex' || engine !== 'none') void refresh();
-  }, [assistant, engine]);
   const check = (label: string, ready: boolean, message: string) =>
     <span className="setup-check" data-ready={ready && !busy}>{label} · {busy || !checks ? 'Checking…' : message}</span>;
   return <>
@@ -57,13 +51,13 @@ export function ProjectPicker({ assistant, select, engine, choose }: {
         <p>Reception can share interview answers with Codex for up to four follow-ups. You can turn this off before answering.</p>
         <div className="row">
           {check('Codex', allow && ai?.state === 'ok', !allow ? 'Disabled' : ai?.state === 'ok' ? 'Signed in' : ai?.state === 'missing' ? 'Install CLI' : 'Sign in required')}
-          <Button variant="ghost" onClick={() => dialog.current?.showModal()}>Codex settings</Button>
+          <Button variant="ghost" onClick={() => { setSettingsOpen(true); dialog.current?.showModal(); }}>Codex settings</Button>
         </div></>}
     </section>
     <section className="setup-picker">
       <h2>Game engine</h2>
       <EnginePicker engine={engine} choose={choose} />
-      {engine === 'none' ? <p>No engine or MCP connection. Export a ZIP with your plan, prompts and agent profiles for any coding assistant.</p> : engine === 'godot' ? <>
+      {engine === 'none' ? <p>Choose an engine later. You can export your plan and references without connecting any tools.</p> : engine === 'godot' ? <>
           <div className="row" aria-live="polite">
             {check('Godot 4', godot?.state === 'ok', godot?.state === 'ok' ? 'Installed' : 'Not detected')}
             {check('Godot MCP', godotMcp?.state === 'ok', godotMcp?.state === 'ok' ? 'Connected' : godotMcp?.state === 'missing' ? 'Not configured (optional)' : 'Check setup (optional)')}
@@ -79,9 +73,9 @@ export function ProjectPicker({ assistant, select, engine, choose }: {
         </>}
       {(engine !== 'none' || assistant === 'codex') && <Button variant="ghost" disabled={busy} onClick={refresh}>Refresh status</Button>}
     </section>
-    {createPortal(<dialog ref={dialog} className="setup-dialog newpage" aria-label="Codex settings" onSubmit={event => event.stopPropagation()} onClose={() => void refresh()}>
+    {createPortal(<dialog ref={dialog} className="setup-dialog newpage" aria-label="Codex settings" onSubmit={event => event.stopPropagation()} onClose={() => { setSettingsOpen(false); void refresh(); }}>
       <header className="row"><h2>Studio settings</h2><span className="spacer" /><Button onClick={() => dialog.current?.close()}>Back to project</Button></header>
-      <SettingsPanel embedded />
+      {settingsOpen && <SettingsPanel embedded />}
     </dialog>, document.body)}
   </>;
 }

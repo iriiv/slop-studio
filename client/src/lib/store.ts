@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { create } from 'zustand';
 import type {
   Advice,
@@ -122,21 +122,11 @@ export function startSync(): void {
   });
   events.onerror = () => useApp.setState({ connected: false, connectionFailed: true });
   events.onopen = () => {
-    if (useApp.getState().connectionFailed) {
-      loadMeta();
-      void refreshIntegrations(true);
-    }
+    if (useApp.getState().connectionFailed) loadMeta();
   };
   loadMeta();
-  void refreshIntegrations();
-  // A director often switches back after opening Studio. The server caches checks for 20 seconds.
-  const onFocus = () => { void refreshIntegrations(); };
-  window.addEventListener('focus', onFocus);
   // Release the previous store's connection when Vite replaces this module.
-  import.meta.hot?.dispose(() => {
-    events.close();
-    window.removeEventListener('focus', onFocus);
-  });
+  import.meta.hot?.dispose(() => events.close());
 }
 
 function loadMeta() {
@@ -146,12 +136,36 @@ function loadMeta() {
   );
 }
 
-export async function refreshIntegrations(force = false): Promise<void> {
+async function refreshIntegrations(force = false): Promise<void> {
   try {
     useApp.setState({ integrations: await api.get<IntegrationStatus[]>(`/api/integrations${force ? '?refresh=1' : ''}`) });
   } catch {
     /* статус интеграций покажем при следующем открытии серверной */
   }
+}
+
+// Checking installed tools starts CLI processes. Only check while a consumer is
+// visible, including when a director comes back from Studio or reconnects.
+export function useToolChecks(enabled: boolean) {
+  const connected = useApp(s => s.connected);
+  const [checking, setChecking] = useState(enabled);
+  useEffect(() => {
+    if (!enabled || !connected) return;
+    let active = true;
+    setChecking(true);
+    void refreshIntegrations().finally(() => { if (active) setChecking(false); });
+    const onFocus = () => { void refreshIntegrations(); };
+    window.addEventListener('focus', onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', onFocus);
+    };
+  }, [enabled, connected]);
+  const recheck = async () => {
+    setChecking(true);
+    try { await refreshIntegrations(true); } finally { setChecking(false); }
+  };
+  return { checking, recheck };
 }
 
 // ── Селекторы ────────────────────────────────────────────────────────────────

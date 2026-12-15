@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { IntegrationId, IntegrationStatus } from '@shared/types';
-import { act, refreshIntegrations, useApp } from '../lib/store';
+import { act, useToolChecks, useApp } from '../lib/store';
 import { api } from '../lib/api';
 import { Button, MarkdownView } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
@@ -60,7 +60,7 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
   const guides = useApp((s) => s.meta?.skills);
   const enabled = useApp((s) => s.state?.settings.codexEnabled && s.state.projects.find(p => p.id === projectId)?.assistant !== 'local');
   const [open, setOpen] = useState<IntegrationId>();
-  const [checking, setChecking] = useState(true);
+  const { checking, recheck } = useToolChecks(true);
   const canBrowse = useApp(s => s.meta?.canPickFolder);
   const [choosing, setChoosing] = useState(false);
   async function chooseEditor() {
@@ -71,16 +71,6 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
     } finally { setChoosing(false); }
   }
   const prefix = useId();
-
-  useEffect(() => {
-    void refreshIntegrations().finally(() => setChecking(false));
-  }, []);
-
-  async function recheck() {
-    setChecking(true);
-    await refreshIntegrations(true);
-    setChecking(false);
-  }
 
   function check(id: IntegrationId, label: string) {
     const item = integrations?.find(i => i.id === id);

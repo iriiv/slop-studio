@@ -1,9 +1,9 @@
 import { EnginePicker } from '../screens/ProjectPicker';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 import { engineNames, type Engine, type Project } from '@shared/types';
 import { P, api } from '../lib/api';
-import { act, employeesOf, refreshIntegrations, useApp } from '../lib/store';
+import { act, employeesOf, useToolChecks, useApp } from '../lib/store';
 import { Button } from '../ui/kit';
 import { AgentPower } from '../ui/AgentPower';
 import { Window } from '../ui/Window';
@@ -21,8 +21,9 @@ export function BuildSetup({ project, onClose }: { project: Project; onClose: ()
   const ready = state.interviews[project.id]?.status === 'done';
   const mcp = integrations?.find(i => i.id === 'robloxMcp');
   const codex = integrations?.find(i => i.id === 'codex');
-  const connected = project.assistant !== 'local' && state.settings.codexEnabled && codex?.state === 'ok';
-  useEffect(() => { void refreshIntegrations(); }, []);
+  const assistant = project.assistant !== 'local' && state.settings.codexEnabled;
+  const connected = assistant && codex?.state === 'ok';
+  useToolChecks(assistant || engine !== 'none');
   const configure = async (review: boolean) => {
     setBusy(true);
     const updated = await act(() => api.post<Project>(P(project.id) + '/office', { engine }));

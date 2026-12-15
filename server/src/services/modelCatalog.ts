@@ -134,9 +134,10 @@ function publish(models: TierModels) {
 
 export async function primeCatalog() {
   if (!store.state.settings.codexEnabled) return;
+  // A fresh install can be used entirely offline. Only an enabled Codex project
+  // or its settings should launch the CLI to discover models.
   const cached = await readPickerCache();
   if (cached.length) publish(recommend(cached));
-  else await getModelCatalog();
 }
 
 export function getModelCatalog(refresh = false): Promise<ModelCatalog> {

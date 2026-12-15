@@ -5,7 +5,7 @@ import { ProjectChecklist } from './ProjectChecklist';
 import type { Project } from '@shared/types';
 import { api, P } from '../lib/api';
 import type { IconName } from '../pixel/icons';
-import { act, pendingReviews, useApp, useAssistantEnabled } from '../lib/store';
+import { act, pendingReviews, useApp, useAssistantEnabled, useToolChecks } from '../lib/store';
 import { BuildSetup } from './PlanningDesk';
 import { OfficeView } from '../office/OfficeView';
 import { Icon, StudioLogo } from '../ui/PixelArt';
@@ -114,6 +114,13 @@ export default function ProjectShell() {
   }, [navigate, projectId]);
 
   const project = state && projectId ? state.projects.find((p) => p.id === projectId) : undefined;
+  const assistant = useAssistantEnabled(project);
+  // Tools and Build setup have their own checks, even for a local project.
+  useToolChecks(assistant && win !== 'server' && win !== 'build');
+  const needsModels = assistant && !state?.settings.autoModels;
+  useEffect(() => {
+    if (needsModels) void api.get('/api/codex/models').catch(() => { /* Keep the Codex default offline. */ });
+  }, [needsModels]);
 
   const needsTeam = project && !project.starterTeamAdded && state?.interviews[project.id]?.status === 'done';
   useEffect(() => {
