@@ -1,7 +1,8 @@
 import { useEffect, useId, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import type { IntegrationId, IntegrationStatus } from '@shared/types';
-import { refreshIntegrations, useApp } from '../lib/store';
+import { act, refreshIntegrations, useApp } from '../lib/store';
+import { api } from '../lib/api';
 import { Button, MarkdownView } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
 import { BrandIcon, type Brand } from '../ui/BrandIcon';
@@ -60,6 +61,15 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
   const enabled = useApp((s) => s.state?.settings.codexEnabled && s.state.projects.find(p => p.id === projectId)?.assistant !== 'local');
   const [open, setOpen] = useState<IntegrationId>();
   const [checking, setChecking] = useState(true);
+  const canBrowse = useApp(s => s.meta?.canPickFolder);
+  const [choosing, setChoosing] = useState(false);
+  async function chooseEditor() {
+    setChoosing(true);
+    try {
+      const result = await act(() => api.post<{ selected: boolean }>('/api/settings/godot-picker', {}));
+      if (result?.selected) await recheck();
+    } finally { setChoosing(false); }
+  }
   const prefix = useId();
 
   useEffect(() => {
@@ -143,8 +153,13 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
               <details>
                 <EngineSummary engine="godot" integrations={integrations} checking={checking} />
                 <div className="tool-components">
-                  <p className="soft tool-hint">You can create game files with the editor closed. Install Godot 4 to run the game.</p>
+                  <p className="soft tool-hint">{canBrowse
+                    ? 'Open Godot and click Check again. For a renamed or portable editor, select its .exe below. This computer remembers the location.'
+                    : 'Add godot4 to PATH or set GODOT_PATH to the editor executable, then restart Slop Studio.'}</p>
                   {check('godot', 'Godot 4')}
+                  {canBrowse && <div><Button icon="folder" size="sm" disabled={checking || choosing} onClick={chooseEditor}>
+                    {choosing ? 'Choosing…' : 'Choose Godot .exe'}
+                  </Button></div>}
                   {check('godotMcp', 'Godot MCP · optional')}
                 </div>
               </details>

@@ -5,10 +5,57 @@ import path from 'node:path';
 import { z } from 'zod';
 import type { IntegrationStatus } from '../../../shared/types';
 import type { CmdResult } from '../lib/exec';
+import { DATA_DIR } from '../config';
+import { readFileText, writeFileAtomic } from '../lib/fsx';
 
 const execute = promisify(execFile);
 
+// Portable Windows builds have versioned filenames and no PATH entry.
+// Inspect their version resources without launching a discovered executable.
+const editorPath = path.join(DATA_DIR, 'godot-editor-path.txt');
+
+export async function selectEditor(file: string) {
+  const editor = await windowsEditor(file);
+  if (!editor || editor.exe !== file) return false;
+  await writeFileAtomic(editorPath, file);
+  return true;
+}
+
+async function windowsEditor(selected?: string) {
+  const previous = selected ?? (await readFileText(editorPath))?.trim() ?? '';
+  const script = String.raw`
+    [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    $name = [IO.Path]::GetFileNameWithoutExtension($env:SLOP_PREVIOUS_EDITOR)
+    $paths = @(Get-Process -ErrorAction SilentlyContinue |
+      Where-Object { ($_.ProcessName -eq $name -or $_.ProcessName -like 'Godot*') -and $_.Path -and $_.Path -notlike '*_console.exe' } |
+      ForEach-Object { $_.Path })
+    foreach ($file in (@($env:SLOP_PREVIOUS_EDITOR) + $paths)) {
+      if (!$file -or $file -notmatch '^[A-Za-z]:\\.+\.exe$') { continue }
+      try {
+        $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($file)
+        if ($info.ProductName -eq 'Godot Engine' -and $info.FileMajorPart -eq 4) {
+          @{ exe = $file; version = $info.FileVersion; running = ($paths -contains $file) } | ConvertTo-Json -Compress
+          break
+        }
+      } catch { continue }
+    }`;
+  try {
+    const { stdout } = await execute('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], {
+      windowsHide: true, timeout: 5000, maxBuffer: 65536,
+      env: { ...process.env, SLOP_PREVIOUS_EDITOR: previous },
+    });
+    if (!stdout.trim()) return null;
+    const editor = z.object({ exe: z.string(), version: z.string(), running: z.boolean() }).parse(JSON.parse(stdout));
+    if (!selected && editor.exe !== previous) await writeFileAtomic(editorPath, editor.exe).catch(() => {});
+    return editor;
+  } catch { return null; }
+}
+
 async function installation() {
+  if (process.platform === 'win32') {
+    const editor = await windowsEditor();
+    if (editor) return editor;
+  }
   const override = process.env.GODOT_PATH?.trim();
   const candidates = override ? [override] : ['godot4', 'godot', 'godot_console'];
   if (!override && process.platform === 'darwin') candidates.push('/Applications/Godot.app/Contents/MacOS/Godot');
@@ -32,8 +79,8 @@ export async function checkGodot(): Promise<IntegrationStatus> {
   const installed = await installation();
   return {
     id: 'godot', title: 'Godot 4', state: installed ? 'ok' : 'missing',
-    detail: installed ? 'Headless CLI ready · ' + installed.version
-      : 'You can create files now. Install Godot 4 or set GODOT_PATH to run the game.',
+    detail: installed ? ('running' in installed ? installed.running ? 'Editor running' : 'Editor installed' : 'Headless CLI ready') + ' · ' + installed.version
+      : 'On Windows, open Godot 4 and check again. You can also set GODOT_PATH. Creating files works offline.',
     skillId: installed ? null : 'godot-setup', checkedAt: new Date().toISOString(),
   };
 }

@@ -67,21 +67,49 @@ try {
   $owner.Dispose()
 }`;
 
+const godotPicker = `
+$ErrorActionPreference = 'Stop'
+[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+Add-Type -AssemblyName System.Windows.Forms
+[System.Windows.Forms.Application]::EnableVisualStyles()
+$owner = [System.Windows.Forms.Form]::new()
+$dialog = [System.Windows.Forms.OpenFileDialog]::new()
+try {
+  $owner.ShowInTaskbar = $false
+  $owner.Opacity = 0
+  $owner.TopMost = $true
+  $owner.Show()
+  $dialog.Title = 'Choose your Godot 4 editor'
+  $dialog.Filter = 'Godot editor (*.exe)|*.exe'
+  if ($dialog.ShowDialog($owner) -eq 'OK') { [Console]::Write($dialog.FileName) }
+} finally {
+  $dialog.Dispose()
+  $owner.Dispose()
+}`;
+
 let open = false;
 export async function pickProjectsFolder(signal: AbortSignal): Promise<string | null> {
+  return pickPath(signal, picker);
+}
+
+export async function pickGodotEditor(signal: AbortSignal) {
+  return pickPath(signal, godotPicker);
+}
+
+async function pickPath(signal: AbortSignal, script: string): Promise<string | null> {
   if (process.platform !== 'win32') throw new ApiError(501, 'Enter the full folder path on this computer.');
-  if (open) throw new ApiError(409, 'A folder picker is already open. Check your desktop.');
+  if (open) throw new ApiError(409, 'A picker is already open. Check your desktop.');
   const binary = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
   open = true;
   try {
     return await new Promise((resolve, reject) => {
-      execFile(binary, ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-Command', picker], {
+      execFile(binary, ['-NoLogo', '-NoProfile', '-NonInteractive', '-STA', '-Command', script], {
         encoding: 'utf8', shell: false, windowsHide: true, signal, timeout: 180_000, maxBuffer: 16_384,
       }, (error, output) => {
         if (error || (output && !path.isAbsolute(output))) {
-          reject(new ApiError(503, 'Could not open the folder picker. Type or paste the full folder path.'));
+          reject(new ApiError(503, 'Could not open the Windows picker. Try again.'));
         } else if (output.length > 500) {
-          reject(new ApiError(400, 'Choose a folder with a path under 500 characters.'));
+          reject(new ApiError(400, 'Choose a path under 500 characters.'));
         } else resolve(output || null);
       });
     });

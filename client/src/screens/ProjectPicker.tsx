@@ -66,7 +66,7 @@ export function ProjectPicker({ assistant, select, engine, choose }: {
       {engine === 'none' ? <p>No engine or MCP connection. Export a ZIP with your plan, prompts and agent profiles for any coding assistant.</p> : engine === 'godot' ? <>
           <div className="row" aria-live="polite">
             {check('Godot 4', godot?.state === 'ok', godot?.state === 'ok' ? 'Installed' : 'Not detected')}
-            {check('Godot MCP', godotMcp?.state === 'ok', godotMcp?.state === 'ok' ? 'Connected' : 'Optional, offline')}
+            {check('Godot MCP', godotMcp?.state === 'ok', godotMcp?.state === 'ok' ? 'Connected' : godotMcp?.state === 'missing' ? 'Not configured (optional)' : 'Check setup (optional)')}
           </div>
           <p>Codex can create game files with the editor closed. Install Godot 4 to play. MCP is optional.</p>
         </> :

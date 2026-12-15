@@ -25,7 +25,8 @@ import { getModelCatalog } from '../services/modelCatalog';
 import { MODEL_TIERS, MODEL_GROUPS, MODEL_ID } from '../../../shared/models';
 import { registerCrew, ensureRoleProfile, ensureStarterTeam } from '../services/crew';
 import { registerExport } from '../services/export';
-import { pickProjectsFolder } from '../services/folderPicker';
+import { pickGodotEditor, pickProjectsFolder } from '../services/folderPicker';
+import { selectEditor } from '../integrations/godot';
 import { preparePlan } from '../services/preparePlan';
 import { finishInterview, interviewOf, nextInterviewRound, saveAnswers, startInterview, writeInterviewFile, type AnswerInput } from '../services/interview';
 import * as projects from '../services/projects';
@@ -229,6 +230,18 @@ export function createApp(selectFolder = pickProjectsFolder) {
     tasks.requireCodex();
     res.setHeader('Cache-Control', 'no-store');
     res.json(await getModelCatalog(req.query.refresh === '1'));
+  });
+
+  app.post('/api/settings/godot-picker', async (req, res) => {
+    if (!req.is('application/json')) throw new ApiError(415, 'Send a JSON request.');
+    parse(z.strictObject({}), req.body);
+    const controller = new AbortController();
+    res.once('close', () => controller.abort());
+    const editor = await pickGodotEditor(controller.signal);
+    if (editor && !await selectEditor(editor)) {
+      throw new ApiError(400, 'Choose the Godot 4 editor executable. For custom builds without version details, use GODOT_PATH.');
+    }
+    res.json({ selected: !!editor });
   });
 
   app.post('/api/settings/folder-picker', async (req, res) => {
