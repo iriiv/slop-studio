@@ -14,3 +14,7 @@ Locate the source of truth. For a synced project, inspect the project mapping an
 Keep rules in small testable functions. Let the client request an action and render feedback. Have the server validate the request against player state, compute the result, and apply each reward once. Keep private state on the server. Disconnect listeners and cancel pending work when the owning round or character ends.
 
 Run the project’s available checks. Exercise a valid action, a repeated input, and a reset during the action. Hand off the changed paths, any network contract changes, what ran locally or in Studio, and the remaining checks.
+
+## Studio screenshot previews
+
+Let the screenshots speak. For a live run, give only the required fields. Keep the expected result to 10 words. For review, return the verdict and "OK" on success or one visible issue in 10 words or fewer. Omit logs, ASCII art, filenames, code, steps and explanations. Reserve detailed reports for explicit requests.

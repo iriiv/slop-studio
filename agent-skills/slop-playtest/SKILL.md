@@ -14,3 +14,7 @@ Choose a short path through the changed behavior. State the starting save, input
 For a live check, verify the intended test place and use isolated test data. Record the build and environment. Compare client feedback with server state when relevant. Stop any session you started and leave existing sessions alone. If the build or Studio connection is unavailable, provide reproducible steps and mark the case **Not run**.
 
 Report each case as **Pass**, **Fail**, **Blocked**, or **Not run** with evidence. For a failure, include the shortest reproduction, expected and observed results, frequency, player impact, and a retest condition. Name any untested devices or multiplayer scenarios before recommending release.
+
+## Studio screenshot previews
+
+Let the screenshots speak. For a live run, give only the required fields. Keep the expected result to 10 words. For review, return the verdict and "OK" on success or one visible issue in 10 words or fewer. Omit logs, ASCII art, filenames, code, steps and explanations. Reserve detailed reports for explicit requests.

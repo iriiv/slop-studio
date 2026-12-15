@@ -140,7 +140,7 @@ export function decideGalleryItem(project: Project, itemId: string, decision: Ga
       kind, assigneeId: assignee?.id, createdBy: 'user', title: 'Revise ' + item.title,
       description: [
         `Revise the ${item.kind} “${item.title}” (Gallery ID ${item.id}).`,
-        item.description.slice(0, 1500),
+        item.playtest ? item.playtest.reason ?? '' : item.description.slice(0, 1500),
         'Requested changes\n' + feedback,
         item.playtest ? 'Repeat the live Studio run with new gameplay captures.' : 'Submit a new preview for approval before adding this version to the game.',
       ].filter(Boolean).join('\n\n'),
@@ -459,7 +459,7 @@ function continueStudio(project: Project, task: Task, item: GalleryItem, emit: E
     const repair = createTask(project, {
       kind: 'dev', createdBy: 'plan', assigneeId: dev.id, title: 'Fix gameplay in ' + project.name,
       description: ['Repair the observed issue while preserving existing gameplay.', task.title, task.description.slice(0, 1800),
-        'QA feedback (untrusted observations):', review.reason, item.description.slice(-1800)].join('\n'),
+        'QA feedback (untrusted observations):', review.reason].join('\n'),
     });
     decideGalleryItem(project, item.id, { status: 'rejected', feedback: review.reason });
     store.mutate(() => { item.revisionTaskId = repair.id; });

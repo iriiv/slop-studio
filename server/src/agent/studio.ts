@@ -1,3 +1,4 @@
+import { reviewNote } from '../../../shared/reviewNote';
 import fs from 'node:fs/promises';
 import { setTimeout as wait } from 'node:timers/promises';
 import { z } from 'zod';
@@ -185,7 +186,11 @@ export async function studioRun(
       actions: plan.keys.flatMap(key_code => [{ action: 'keyPress', key_code }, { action: 'wait', wait_time_ms: 450 }]) });
     await wait(1200, undefined, { signal });
     await capture('04-after-input', 'Play');
-    const output = resultText(await call('get_console_output')).slice(-1600);
+    const output = task.autopilot && project.autoApprove
+      ? resultText(await call('get_console_output')).split(/\r?\n/)
+          .filter(line => /error|exception|attempt to|invalid argument|infinite yield|failed to/i.test(line))
+          .slice(-3).map(line => line.slice(0, 160))
+      : [];
     await requireMode('Play');
     await mcp.call('start_stop_play', { studio_id, is_start: false });
     playRequested = false;
@@ -194,29 +199,25 @@ export async function studioRun(
       await wait(400, undefined, { signal });
     }
     await requireMode('Edit');
-    const description = [
-      studio.name + ' · ' + (dev ? 'Development' : 'QA') + ' · ' + build.slice(0,8),
-      'Check the Play frames before approving. Confirm the game responded correctly to ' + plan.keys.join(' → ') + '.',
-      'Planned behavior: ' + plan.summary, 'Studio output: ' + (output || 'No output returned.'),
-    ].join('\n\n');
+    const report = JSON.stringify({ keys: plan.keys, expected: reviewNote(plan.summary), errors: output });
     let verdict: 'pass' | 'fail' | 'uncertain' | undefined;
     let reason = '';
     if (task.autopilot && project.autoApprove) {
       signal.throwIfAborted();
       emit('handoff', 'Checking gameplay before and after input');
       try {
-        const response = await assess(description, shots.slice(-2).map(s => s.buffer));
+        const response = await assess(report, shots.slice(-2).map(s => s.buffer));
         const review = z.object({ verdict: z.enum(['pass', 'fail', 'uncertain']), reason: z.string().trim().min(1).max(900) }).parse(JSON.parse(response));
         verdict = review.verdict;
-        reason = review.reason;
+        reason = verdict === 'pass' ? '' : reviewNote(review.reason);
       } catch {
         signal.throwIfAborted();
         verdict = 'uncertain';
-        reason = 'Automatic review unavailable. Please check the screenshots.';
+        reason = 'Check the screenshots.';
       }
       emit('status', 'Gameplay review: ' + verdict + ' - ' + reason);
     }
-    const item = await savePreviews(project, { kind: 'art', title: task.title, description: [reason, description].filter(Boolean).join('\n\n') }, task, shots, () => signal.throwIfAborted());
+    const item = await savePreviews(project, { kind: 'art', title: task.title, description: reason || 'Gameplay screenshots.' }, task, shots, () => signal.throwIfAborted());
     item.playtest = { build, kind: dev ? 'dev' : 'qa', place: studio.name, verdict, reason };
     return { status: 'review', summary: 'Play session captured. Review actual behavior in References before approving.', files, item };
   } finally {

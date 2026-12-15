@@ -1,3 +1,4 @@
+import { reviewNote } from '@shared/reviewNote';
 import { nextStudioStep } from '../lib/nextStudioStep';
 import { confirmStudio } from '../lib/studioRun';
 import { useState } from 'react';
@@ -394,7 +395,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
         </section>
         {problem && <div role="alert" className="sticky px px--sticky">{problem}</div>}
         {running && task.log.findLast(e => e.kind === 'handoff')?.text}
-        {preview?.playtest?.reason && <p>{preview.playtest.reason}</p>}
+        {preview?.playtest?.verdict === 'fail' && <p>{reviewNote(preview.playtest.reason)}</p>}
         <AutoApprove project={project} />
         {!running && !preview && !approved && !reviewing && !live && state.settings.codexEnabled &&
           <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}

@@ -14,3 +14,7 @@ Plan a Gallery review before integrating any new visual object or 3D model. Assi
 For analytics, connect each proposed event in `docs/13-analytics.md` to a product decision. Specify when it fires, how to avoid double counting and which players belong in the denominator. Separate measured outcomes from targets.
 
 For release planning, compare actual evidence with `docs/12-qa-plan.md` and check that `docs/14-store-listing.md` describes features in the build. Report blockers, deferred work, and who owns the next decision. Keep publication separate from planning.
+
+## Studio screenshot previews
+
+Let the screenshots speak. For a live run, give only the required fields. Keep the expected result to 10 words. For review, return the verdict and "OK" on success or one visible issue in 10 words or fewer. Omit logs, ASCII art, filenames, code, steps and explanations. Reserve detailed reports for explicit requests.

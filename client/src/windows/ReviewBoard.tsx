@@ -1,3 +1,4 @@
+import { reviewNote } from '@shared/reviewNote';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import type { GalleryItem, Project, Task } from '@shared/types';
@@ -101,6 +102,9 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
   const [index, setIndex] = useState(0);
   const [viewed, setViewed] = useState<string[]>([]);
   const media = item.media[index];
+  const caption = item.playtest
+    ? item.playtest.verdict === 'fail' ? reviewNote(item.playtest.reason) : ''
+    : item.description;
   const remaining = item.playtest ? item.media.filter(m => !viewed.includes(m.id)).length : 0;
   const source = mediaUrl(item, index);
   const [failed, setFailed] = useState(false);
@@ -134,21 +138,21 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
         </button>)}
       </div>}
       <div className="review-caption">
-        <span>{index + 1} / {item.media.length} · {media.filename}</span>
+        <span>{index + 1} / {item.media.length}{!item.playtest && ' · ' + media.filename}</span>
         <a href={source + '?download=1'} download={media.filename}>Download</a>
       </div>
     </div>
-    <p className="review-description">{item.description}</p>
-    <small className="review-id">Gallery ID · {item.id}</small>
+    {caption && <p className="review-description">{caption}</p>}
+    {!item.playtest && <small className="review-id">Gallery ID · {item.id}</small>}
     {previous && <div className="review-feedback">
       <button type="button" onClick={() => open({ itemId: previous.id })}>Previous version</button>
       <p>{previous.feedback}</p>
     </div>}
-    {item.status === 'pending' && remaining > 0 && <p role="status">Open each screenshot before approving · {remaining} left</p>}
+    {item.status === 'pending' && remaining > 0 && <p role="status">{remaining} left to review</p>}
     {item.status === 'pending' ? <DecisionForm item={item} remaining={remaining} /> : <>
       <div className="review-feedback">
         <strong>{statuses[item.status]} · {fmtWhen(item.reviewedAt)}</strong>
-        {item.feedback && <p>{item.feedback}</p>}
+        {item.feedback && <p>{item.playtest && item.feedback === item.playtest.reason ? reviewNote(item.feedback) : item.feedback}</p>}
         {item.status === 'approved' && <p>{item.playtest ? 'Studio run approved. Return to Tasks for the next step.' : 'This version is cleared for use in the game.'}</p>}
         {item.status === 'rejected' && <p>Keep this version out of the game.</p>}
       </div>
