@@ -75,7 +75,7 @@ export async function connectStudio({ probe = false } = {}) {
     return sessions;
   }
   try {
-    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Slop Studio', version: '1' } });
+    await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Slop Studio', version: '0.1.2' } });
     send({ method: 'notifications/initialized' });
     return { close, call, list };
   } catch (e) { close(); throw e; }

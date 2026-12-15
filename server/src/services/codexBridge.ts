@@ -146,7 +146,7 @@ async function withServer<T>(folder: string, signal: AbortSignal, timeout: numbe
     receive: async () => early.shift() ?? next(),
   };
   try {
-    await rpc.request('initialize', { clientInfo: { name: 'slop_studio', title: 'Slop Studio', version: '0.1.1' },
+    await rpc.request('initialize', { clientInfo: { name: 'slop_studio', title: 'Slop Studio', version: '0.1.2' },
       capabilities: { experimentalApi: true } });
     send({ method: 'initialized', params: {} });
     return await operation(rpc, cwd);
