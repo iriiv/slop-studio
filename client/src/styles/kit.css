@@ -386,13 +386,13 @@ select.input, .team-tiers select {
 }
 
 .doc h1 {
-  font-family: var(--font-ui);
+  font-family: var(--font-display);
   font-size: 28px;
   margin: 0 0 16px;
 }
 
 .doc h2 {
-  font-family: var(--font-ui);
+  font-family: var(--font-display);
   font-size: 22px;
   margin: 26px 0 10px;
   padding-bottom: 6px;
@@ -400,7 +400,7 @@ select.input, .team-tiers select {
 }
 
 .doc h3 {
-  font-family: var(--font-ui);
+  font-family: var(--font-display);
   font-size: 19px;
   margin: 20px 0 8px;
 }

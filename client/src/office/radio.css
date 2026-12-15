@@ -45,7 +45,7 @@
 .radio-dial button { order: 2; height: 28px; }
 .radio-info { flex: 1; margin-left: 4px; }
 .radio-info [role=status] { display: flex; gap: 9px; align-items: center; font-size: 15px; }
-.radio-info a { font: 650 20px/1.45 var(--font-ui); color: #fff7e8; text-decoration: none; }
+.radio-info a { font: 650 20px/1.45 var(--font-display); color: #fff7e8; text-decoration: none; }
 .radio-info a:hover { color: inherit; }
 .radio-presets { margin-top: 12px; gap: 5px; }
 .radio-presets button { flex: 1 0 auto; }

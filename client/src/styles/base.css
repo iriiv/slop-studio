@@ -19,7 +19,6 @@ body {
   line-height: 1.5;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: none;
 }
 
 h1,
@@ -28,6 +27,10 @@ h3,
 h4,
 p {
   margin: 0;
+}
+
+h1, h2, h3, h4, h5, h6 {
+  font-family: var(--font-display);
 }
 
 h1,
@@ -55,6 +58,10 @@ a {
   text-underline-offset: 3px;
 }
 
+input, textarea, select {
+  font-family: var(--font-ui);
+}
+
 button {
   font: inherit;
   color: inherit;
@@ -62,7 +69,7 @@ button {
 
 code,
 pre {
-  font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace;
+  font-family: var(--font-ui);
   font-size: 15px;
 }
 

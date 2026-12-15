@@ -40,9 +40,9 @@
   --sticky-dark: #dcaf52;
   --paper: #fffef9;
 
-  --font-display: 'Press Start 2P', 'Courier New', monospace;
-  --font-ui: 'Studio Digits', 'Pixelify Sans Variable', 'Pixelify Sans', system-ui, sans-serif;
-  --font-doc: 'Segoe UI', system-ui, -apple-system, Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Studio Digits', 'Pixelify Sans Variable', 'Pixelify Sans', system-ui, sans-serif;
+  --font-ui: Consolas, 'Cascadia Mono', 'Liberation Mono', monospace;
+  --font-doc: var(--font-ui);
 
   --hud-h: 52px;
   --panel-motion: 185ms cubic-bezier(.2, .75, .25, 1);

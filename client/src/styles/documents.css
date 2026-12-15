@@ -107,7 +107,7 @@
   resize: none;
   border: 2px solid var(--ink);
   background: #fff;
-  font: 15px/1.6 'Cascadia Mono', Consolas, monospace;
+  font: 15px/1.6 var(--font-doc);
 }
 .document-editor textarea:focus { outline: 2px solid var(--carpet-light); }
 .document-progress { font-size: 16px; }

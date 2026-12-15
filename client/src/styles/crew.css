@@ -145,7 +145,7 @@
   display: block;
   height: 100%;
   padding: 15px 18px;
-  font: 16px/1.6 Consolas, monospace;
+  font: 16px/1.6 var(--font-doc);
   resize: none;
 }
 .win--full .win__foot .btn { min-height: 36px; min-width: 118px; }
