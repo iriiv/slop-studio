@@ -1,3 +1,5 @@
+import { activeStudio } from '../integrations/liveStudio';
+import { preflight } from '../services/playtest';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -86,6 +88,7 @@ const S = {
   stage: z.object({ force: z.boolean().optional(), skipQA: z.boolean().optional() }),
   review: z.object({ path: z.string().min(1), useCodex: z.boolean().optional() }),
   run: z.object({
+    studioId: z.string().min(1).max(128).optional(),
     useCodex: z.boolean().optional(),
     model: modelId.optional(),
     tier: z.enum(MODEL_TIERS).optional(),
@@ -297,7 +300,17 @@ export function createApp(selectFolder = pickProjectsFolder) {
   app.post('/api/projects/:id/stage', async (req, res) => {
     const project = projects.getProject(req.params.id);
     const { force, skipQA } = parse(S.stage, req.body ?? {});
-    res.json(await projects.advanceStage(project, Boolean(force), skipQA));
+    await projects.advanceStage(project, Boolean(force), skipQA);
+    if (project.engine === 'roblox' && project.stage === 'qa' &&
+        !tasks.tasksOf(project.id).some(t => t.kind === 'qa' && t.status === 'backlog')) {
+      const tester = tasks.pickAssignee(project, ['qa-tester','release-engineer']);
+      tasks.createTask(project, {
+        kind: 'qa', createdBy: 'plan', assigneeId: tester?.id,
+        title: 'Playtest ' + project.name,
+        description: 'Exercise the main gameplay loop and verify the visible response to keyboard input. Compare against the approved design.',
+      });
+    }
+    res.json(project);
   });
 
   app.get('/api/projects/:id/advice', async (req, res) => {
@@ -552,9 +565,15 @@ export function createApp(selectFolder = pickProjectsFolder) {
   });
 
   // Tasks
-  app.post('/api/projects/:id/tasks/dispatch', (req, res) => {
+  app.get('/api/studio/active', async (_req, res) => {
+    res.json(await activeStudio());
+  });
+
+  app.post('/api/projects/:id/tasks/dispatch', async (req, res) => {
     const project = projects.getProject(req.params.id);
-    const result = dispatchTasks(project, parse(dispatchSchema, req.body));
+    const request = parse(dispatchSchema, req.body);
+    await preflight(project, request.items, request.studioId);
+    const result = dispatchTasks(project, request);
     if (project.workspace === 'office' && project.stage === 'preproduction' && result.tasks.some(t => t.kind === 'dev')) {
       store.mutate(() => {
         project.stage = 'development';
@@ -579,10 +598,13 @@ export function createApp(selectFolder = pickProjectsFolder) {
     res.json(task);
   });
 
-  app.post('/api/projects/:id/tasks/:taskId/run', (req, res) => {
-    const { useCodex, model, tier } = parse(S.run, req.body ?? {});
+  app.post('/api/projects/:id/tasks/:taskId/run', async (req, res) => {
+    const { useCodex, model, tier, studioId } = parse(S.run, req.body ?? {});
     const preview = model !== undefined && tier ? { model, tier } : undefined;
-    res.json(tasks.runTask(projects.getProject(req.params.id), tasks.getTask(req.params.id, req.params.taskId), useCodex, preview));
+    const project = projects.getProject(req.params.id);
+    const task = tasks.getTask(project.id, req.params.taskId);
+    await preflight(project, [task], studioId);
+    res.json(tasks.runTask(project, task, useCodex, preview, studioId));
   });
 
   app.post('/api/projects/:id/tasks/:taskId/cancel', (req, res) => {

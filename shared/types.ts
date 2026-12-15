@@ -17,6 +17,9 @@ export interface Project {
   starterTeamAdded?: boolean;
   folder: string;
   stage: Stage;
+  studioBuild?: string;
+  studioQaTask?: string;
+  studioSources?: Partial<Record<'client' | 'server', { file: string; hash: string }>>;
   /** The director skipped required approvals to start development. */
   stageForced: boolean;
   /** Index into POWER_LEVELS. Omit to share the studio's default task limit. */
@@ -43,6 +46,7 @@ export interface Reference {
 }
 
 export interface GalleryItem {
+  playtest?: { build: string; kind: 'dev' | 'qa'; place: string };
   id: string;
   projectId: string;
   taskId: string | null;
@@ -129,6 +133,7 @@ export interface ActivityItem {
 }
 
 export interface Task {
+  studioId?: string;
   id: string;
   projectId: string;
   title: string;

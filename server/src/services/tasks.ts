@@ -1,3 +1,4 @@
+import { checkLive, needsStudio } from './playtest';
 import { content, templateByPath } from '../content/loader';
 import { ApiError } from '../lib/errors';
 import { newId, now } from '../lib/ids';
@@ -123,11 +124,14 @@ export function decideGalleryItem(project: Project, itemId: string, decision: Ga
   const item = galleryItem(project, itemId);
   if (item.status !== 'pending') throw new ApiError(409, 'This version has already been reviewed.');
   const source = item.taskId ? getTask(project.id, item.taskId) : undefined;
+  if (source && needsStudio(project, source.kind) && decision.status === 'approved' && !item.playtest) {
+    throw new ApiError(409, 'This legacy preview has no live playtest. Request a new Studio run.');
+  }
   const feedback = decision.feedback?.trim();
   let revision: Task | undefined;
   if (decision.status === 'changes') {
     if (!feedback) throw new ApiError(400, 'Describe the changes you want.');
-    const kind = source?.kind === 'dev' ? 'dev' : 'art';
+    const kind = item.playtest?.kind ?? (source?.kind === 'dev' ? 'dev' : 'art');
     const assignee = findEmployee(project.id, item.assigneeId ?? source?.assigneeId)
       ?? pickAssignee(project, rolesTaking(kind).filter(r => r.department === kind).map(r => r.id));
     revision = createTask(project, {
@@ -136,7 +140,7 @@ export function decideGalleryItem(project: Project, itemId: string, decision: Ga
         `Revise the ${item.kind} “${item.title}” (Gallery ID ${item.id}).`,
         item.description.slice(0, 1500),
         'Requested changes\n' + feedback,
-        'Submit a new preview for approval before adding this version to the game.',
+        item.playtest ? 'Repeat the live Studio run with new gameplay captures.' : 'Submit a new preview for approval before adding this version to the game.',
       ].filter(Boolean).join('\n\n'),
     });
   }
@@ -146,6 +150,10 @@ export function decideGalleryItem(project: Project, itemId: string, decision: Ga
     item.revisionTaskId = revision?.id ?? null;
     item.reviewedAt = now();
     if (source) {
+      if (item.playtest && decision.status === 'approved') {
+        const owner = findEmployee(project.id, source.assigneeId);
+        if (owner) owner.stats.done++;
+      }
       source.status = decision.status === 'approved' ? 'done' : 'cancelled';
       source.finishedAt = item.reviewedAt;
       const text = revision ? 'Changes requested. A revision is in the backlog.' :
@@ -235,6 +243,7 @@ export function requestReview(project: Project, docPath: string, useCodex = fals
 // Task queue
 
 export interface TaskResult {
+  item?: GalleryItem;
   status: 'review' | 'done' | 'failed';
   summary: string;
   files: string[];
@@ -290,6 +299,10 @@ export function checkTaskRun(
   project: Project, task: Pick<TaskInput, 'kind' | 'docPath' | 'assigneeId'>, useCodex: boolean, preview?: RunPreview,
 ) {
   if (useCodex) requireCodex();
+  if (needsStudio(project, task.kind)) {
+    if (!useCodex) throw new ApiError(409, 'Use Codex and open Roblox Studio for development or QA.');
+    checkLive(project, task.kind);
+  }
   validateDocument(project, task);
   const employee = findEmployee(project.id, task.assigneeId);
   if (!employee) throw new ApiError(409, 'Assign this task to a team member first.');
@@ -302,8 +315,10 @@ export function checkTaskRun(
   return { employee, route };
 }
 
-export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview): Task {
+export function runTask(project: Project, task: Task, useCodex = false, preview?: RunPreview, studioId?: string): Task {
   if (reviewForTask(task)) throw new ApiError(409, 'This task has a gallery submission. Start a new task for a new version.');
+  const live = needsStudio(project, task.kind);
+  if (live && !studioId) throw new ApiError(409, 'Confirm the Studio session first.');
   const mode = useCodex ? 'codex' : 'demo';
   if (task.status === 'running' || task.status === 'queued') {
     if (useCodex) requireCodex();
@@ -313,13 +328,14 @@ export function runTask(project: Project, task: Task, useCodex = false, preview?
   // Keep the selection the director saw when starting the run, even if the task has to wait.
   const { route } = checkTaskRun(project, task, useCodex, preview);
   store.mutate(() => {
+    task.studioId = live ? studioId : undefined;
     task.mode = mode;
     task.modelRoute = route;
     task.status = 'queued';
     task.startedAt = null;
     task.finishedAt = null;
     task.summary = null;
-    task.files = [];
+    if (!live) task.files = [];
     task.log = [];
     touch(project);
   });
@@ -386,16 +402,17 @@ async function execute(task: Task, signal: AbortSignal): Promise<void> {
   const finish = (status: Task['status'], summary: string, files: string[] = [], item?: GalleryItem) => {
     store.mutate(() => {
       if (item) (store.state.gallery ??= []).push(item);
+      if (item?.playtest?.kind === 'dev') project.studioBuild = item.playtest.build;
       task.status = item ? 'review' : status;
       task.finishedAt = now();
       task.summary = summary;
-      task.files = files;
+      if (!task.studioId || files.length) task.files = files;
       employee.taskId = null;
       employee.status = status === 'failed' ? 'error' : 'idle';
       if (status === 'failed') {
         employee.stats.failed += 1;
         scheduleIdle(employee);
-      } else if (status !== 'cancelled') {
+      } else if (status !== 'cancelled' && !task.studioId) {
         employee.stats.done += 1;
       }
       touch(project);
@@ -408,13 +425,27 @@ async function execute(task: Task, signal: AbortSignal): Promise<void> {
       const { tier, model, tokenMax } = task.modelRoute;
       emit('status', `Codex · ${TIER_LABELS[tier]} · ${model || 'CLI default'}${tokenMax ? ' · Token Max' : ''}`);
     }
+    if (task.studioId) {
+      requireCodex();
+      store.mutate(() => {
+        if (task.kind === 'dev') {
+          delete project.studioBuild;
+          delete project.studioQaTask;
+          project.stage = 'development';
+        } else {
+          project.studioQaTask = task.id;
+          project.stage = 'qa';
+        }
+      });
+    }
     const result = await agent.run(
       { project, task, employee, roleName: roleById(employee.roleId)?.title ?? employee.roleId },
       emit,
       signal,
     );
-    const item = (task.kind === 'art' || task.kind === 'dev') && result.status !== 'failed'
-      ? await prepareTaskReview(project, task, employee.roleId, result.files, signal) : undefined;
+    if (needsStudio(project, task.kind) && !result.item?.playtest) throw new ApiError(409, 'Missing Studio playtest evidence.');
+    const item = result.item ?? ((task.kind === 'art' || task.kind === 'dev') && result.status !== 'failed'
+      ? await prepareTaskReview(project, task, employee.roleId, result.files, signal) : undefined);
     signal.throwIfAborted();
     if (item) emit('status', 'Waiting for gallery review.');
     finish(result.status, result.summary, result.files, item);

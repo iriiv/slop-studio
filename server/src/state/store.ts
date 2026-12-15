@@ -52,6 +52,16 @@ export function restoreState(parsed: SavedState): AppState {
     // Only change the default for future projects. Each existing project keeps its own language.
     state.settings.docLanguage = 'en';
   }
+  // Legacy release stages could be reached with only a Markdown draft.
+  for (const project of state.projects) {
+    if (project.engine === 'roblox' && !project.studioBuild && ['qa','release'].includes(project.stage)) {
+      project.stage = 'development';
+      for (const task of state.tasks.filter(t => t.projectId === project.id && (t.kind === 'dev' || t.kind === 'qa') && t.status === 'done')) {
+        task.status = 'review';
+        task.summary = 'Legacy draft only. Run in Studio to collect gameplay evidence.';
+      }
+    }
+  }
   return state;
 }
 

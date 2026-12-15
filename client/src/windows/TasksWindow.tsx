@@ -1,3 +1,4 @@
+import { confirmStudio } from '../lib/studioRun';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { taskRoute } from '@shared/models';
@@ -113,8 +114,8 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
           </span>
           <span className="spacer" />
           {project.stage === 'development' && <>
-            <span>Ready for testing?</span>
-            <Button size="sm" disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>
+            {project.engine !== 'roblox' && <span>Ready for testing?</span>}
+            {project.engine !== 'roblox' && <Button size="sm" disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>}
             <Button size="sm" variant="carpet" disabled={advancing} onClick={() => void advance()}>Choose testers</Button>
           </>}
           {project.stage === 'qa' && <Button variant="carpet" disabled={advancing} onClick={() => void advance()}>Prepare release</Button>}
@@ -133,6 +134,9 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
           </Button>
         </div>
 
+        {project.engine === 'roblox' && !creating && <p className="soft">
+          Open Studio → Run development → Approve screenshots → Run QA → Approve playtest → Release
+        </p>}
         {creating && <NewTaskForm project={project} onDone={() => setCreating(false)} />}
 
         {tasks.length === 0 ? !creating && (
@@ -218,12 +222,13 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
   const running = task.status === 'running' || task.status === 'queued';
   const preview = state.gallery?.find(item => item.projectId === project.id && item.taskId === task.id);
   const previous = state.gallery?.find(item => item.projectId === project.id && item.revisionTaskId === task.id);
-  const canSubmit = (task.kind === 'art' || task.kind === 'dev') && ['backlog', 'review', 'done'].includes(task.status);
+  const live = project.engine === 'roblox' && (task.kind === 'dev' || task.kind === 'qa');
+  const canSubmit = !live && (task.kind === 'art' || task.kind === 'dev') && ['backlog', 'review', 'done'].includes(task.status);
   const openPreview = (id: string) => navigate(`/p/${project.id}/gallery?item=${id}`);
   const approved = task.docPath && state.docs[project.id]?.[task.docPath]?.status === 'approved';
   const next = taskRoute(state.settings, project, task, team.find(e => e.id === task.assigneeId)?.roleId);
   const [optedIn, setUseCodex] = useState(false);
-  const useCodex = state.settings.codexEnabled && optedIn;
+  const useCodex = state.settings.codexEnabled && (live || optedIn);
   const images = referencesOf(state, project.id)
     .filter((image) => image.kind === 'image' && task.description.includes(referencePath(image)));
   const block = referenceBlock(images);
@@ -235,7 +240,9 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
     const status = task.docPath && state.docs[project.id]?.[task.docPath]?.status;
     if (task.kind === 'doc' && status !== 'empty' && !window.confirm('Replace this document with a new draft?')) return;
     setBusy(true);
-    await act(() => api.post(`${base}/run`, useCodex ? { useCodex, model: next.model, tier: next.tier } : { useCodex }), useCodex ? 'Codex task queued' : 'Demo task queued');
+    const session = await act(() => confirmStudio(project, [task]));
+    if (!session) { setBusy(false); return; }
+    await act(() => api.post(`${base}/run`, useCodex ? { ...session, useCodex, model: next.model, tier: next.tier } : { useCodex }), useCodex ? 'Codex task queued' : 'Demo task queued');
     setUseCodex(false);
     setBusy(false);
   };
@@ -266,10 +273,10 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
               variant="teal"
               icon="play"
               onClick={run}
-              disabled={Boolean(approved) || !task.assigneeId || busy}
+              disabled={Boolean(approved) || !task.assigneeId || busy || (live && !useCodex)}
               title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
             >
-              {useCodex ? 'Run with Codex' : 'Run demo'}
+              {live ? 'Run in Studio' : useCodex ? 'Run with Codex' : 'Run demo'}
             </Button>
           )}
         </>
@@ -308,10 +315,11 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
             </select>
           </span>
         </label>
+        {live && !preview && <p className="run-preview">{!state.settings.codexEnabled ? 'Enable Codex in Settings.' : 'Open the target place in Roblox Studio (Edit mode) with MCP enabled. This task uses Codex tokens. After Play, approve or reject the screenshots in References.'}</p>}
         {state.settings.codexEnabled && !running && !approved && !preview && (
           <div className="run-preview">
             {task.assigneeId && <div className="row">Next Codex run <ModelBadge route={next} />{next.model || 'Codex default'}</div>}
-            <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />
+            {!live && <RunMode codex={useCodex} onChange={setUseCodex} disabled={busy || !task.assigneeId} />}
           </div>
         )}
         {(previous || (canSubmit && !preview)) && <div className="row">
@@ -429,7 +437,7 @@ function NewTaskForm({ project, onDone }: { project: Project; onDone: () => void
         void create();
       }}
     >
-      <p className="soft">Create a task first. Choose a free demo or a Codex draft when you run it.</p>
+      <p className="soft">{project.engine === 'roblox' ? 'Development and QA run in Roblox Studio with Codex. Open your place before running the task.' : 'Create a task first. Choose a free demo or a Codex draft when you run it.'}</p>
       <div className="row" style={{ alignItems: 'end' }}>
         <label className="field grow">
           <span className="field__label">Task title</span>

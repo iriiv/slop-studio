@@ -1,3 +1,4 @@
+import { confirmStudio } from '../lib/studioRun';
 import { useContext, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router';
 import { modelRoute, taskRoute, type ModelRoute } from '@shared/models';
@@ -87,7 +88,9 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
     if (!enabled || busy || !selected.length || selected.length > 25) return;
     setBusy('run');
     const items = selected.map(({ item, model }) => ({ ...item, tier: model.tier, model: model.model }));
-    const result = await act(() => api.post<{ tasks: Task[] }>(base + '/dispatch', { useCodex: true, items }), 'Codex tasks queued');
+    const session = await act(() => confirmStudio(project, items));
+    if (!session) { setBusy(undefined); return; }
+    const result = await act(() => api.post<{ tasks: Task[] }>(base + '/dispatch', { useCodex: true, items, ...session }), 'Codex tasks queued');
     setBusy(undefined);
     if (result) {
       clearProposal();
@@ -155,7 +158,7 @@ export function TeamRunWindow({ project, onClose }: { project: Project; onClose:
           {!!existing.length && <section><h3>Assigned backlog</h3>{choices(existing)}</section>}
           {!plan && !existing.length && <p className="soft">Already have a plan? Assign a new task in <Link to={studio + '/tasks'}>Tasks</Link> to run it here. Start document drafts and reviews from Documents.</p>}
           {selected.length > 25 && <p role="alert">Select up to 25 tasks per run.</p>}
-          {(!!plan || !!existing.length) && <p className="soft">Each selected task uses tokens and sends the assignment, profile, skills, game brief, interview, team and attached image notes to Codex. {project.workspace === 'office' ? 'Development starts from the current interview. With project context enabled, Codex also receives approved design excerpts. Documents stay editable unless you approve them. Review source files in docs/worknotes before importing them.' : 'Results are Markdown drafts. Your game stays unchanged.'}</p>}
+          {(!!plan || !!existing.length) && <p className="soft">Each selected task uses tokens and sends the assignment, profile, skills, game brief, interview, team and attached image notes to Codex. {project.engine === 'roblox' ? 'Open one place in Roblox Studio in Edit mode. Choose one development or QA task at a time. Review screenshots before continuing. Other tasks produce drafts.' : project.workspace === 'office' ? 'Development starts from the current interview. With project context enabled, Codex also receives approved design excerpts. Documents stay editable unless you approve them. Review source files in docs/worknotes before importing them.' : 'Results are Markdown drafts. Your game stays unchanged.'}</p>}
         </>}
       </div>
     </Window>

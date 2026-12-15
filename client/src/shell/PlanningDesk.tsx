@@ -45,13 +45,13 @@ export function BuildSetup({ project, onClose }: { project: Project; onClose: ()
     <div className="stack assistant-desk">
       <h2>{project.name}</h2>
       {!ready && <Link to={base + 'interview'}>Finish the interview at Reception</Link>}
-      <p>Codex writes source files and notes to <code>docs/worknotes/</code> in your local project. Review the code before importing it into your game.</p>
+      <p>{engine === 'roblox' ? 'Choose a safe copy of your place. You will confirm it before any live changes.' : 'Review local source drafts in docs/worknotes before importing them.'}</p>
       <h3>1. Game engine</h3>
       {project.engine === 'none' ? <select aria-label="Target engine" className="input" value={engine} onChange={e => choose(e.target.value as Engine)}>
         {Object.entries(engineNames).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
       </select> : <strong>{engineNames[engine]}</strong>}
       {engine === 'roblox' ? <>
-        <p>Roblox skills guide the team. MCP checks the Studio connection only.</p>
+        <p>Open one place in Roblox Studio in Edit mode. Development writes scripts through MCP. Both development and QA launch Play and collect screenshots for your review.</p>
         <Link to={base + 'server'}>Roblox MCP · {mcp?.state === 'ok' ? 'Connected' : 'Check setup'}</Link>
       </> : engine !== 'none' && <p>Live editor integration is coming later.</p>}
       <h3>2. Connect Codex</h3>

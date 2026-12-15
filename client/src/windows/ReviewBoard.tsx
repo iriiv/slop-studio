@@ -51,7 +51,7 @@ export function ReviewBoard({ project, items, history, page, open }: BoardProps)
   const state = useApp(s => s.state)!;
   const tasks = tasksOf(state, project.id);
   if (page && 'submit' in page) {
-    const available = tasks.filter(t => (t.kind === 'art' || t.kind === 'dev')
+    const available = tasks.filter(t => (t.kind === 'art' || (project.engine !== 'roblox' && t.kind === 'dev'))
       && ['backlog', 'review', 'done'].includes(t.status) && !items.some(i => i.taskId === t.id));
     return <SubmitPreview project={project} tasks={available.reverse()} taskId={page.taskId}
       previous={items.filter(item => item.revisionTaskId)} open={open} />;
@@ -83,7 +83,7 @@ export function ReviewBoard({ project, items, history, page, open }: BoardProps)
             {item.media[0].kind === 'image'
               ? <img loading="lazy" src={mediaUrl(item, 0)} alt="" />
               : <video preload="metadata" muted playsInline src={mediaUrl(item, 0) + '#t=0.1'} />}
-            <span>{kinds[item.kind]}{item.media.length > 1 && ' · ' + item.media.length}</span>
+            <span>{item.playtest ? (item.playtest.kind === 'qa' ? 'QA playtest' : 'Studio build') : kinds[item.kind]}{item.media.length > 1 && ' · ' + item.media.length}</span>
             {item.media[0].kind === 'video' && <Icon name="play" />}
           </span>
           <strong>{item.title}</strong>
@@ -99,7 +99,9 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
   const navigate = useNavigate();
   const artist = useApp(s => s.state?.employees.find(e => e.id === item.assigneeId && e.projectId === item.projectId));
   const [index, setIndex] = useState(0);
+  const [viewed, setViewed] = useState<string[]>([]);
   const media = item.media[index];
+  const remaining = item.playtest ? item.media.filter(m => !viewed.includes(m.id)).length : 0;
   const source = mediaUrl(item, index);
   const [failed, setFailed] = useState(false);
   const previous = item.taskId && items.find(i => i.revisionTaskId === item.taskId);
@@ -115,7 +117,7 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
     </div>
     <div className="review-meta">
       {artist && <><Portrait employee={artist} size={24} />{artist.name} · </>}
-      {kinds[item.kind]} · {fmtWhen(item.createdAt)}
+      {item.playtest ? (item.playtest.kind === 'qa' ? 'QA playtest' : 'Studio build') : kinds[item.kind]} · {fmtWhen(item.createdAt)}
       {item.taskId && tasks.some(t => t.id === item.taskId) &&
         <button type="button" onClick={() => showTask(item.taskId!)}>Open task</button>}
     </div>
@@ -123,7 +125,7 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
       {failed ? <p role="alert">Cannot display this file. Check the project folder or download it below.</p> :
         media.kind === 'video' ? <video key={source} src={source} controls playsInline preload="metadata" onError={() => setFailed(true)} /> :
           <a href={source} target="_blank" rel="noreferrer" title="Open full-size image">
-            <img key={source} src={source} alt={item.title + ' · ' + media.filename} onError={() => setFailed(true)} />
+            <img key={source} src={source} onLoad={() => setViewed(ids => ids.includes(media.id) ? ids : [...ids, media.id])} alt={item.title + ' · ' + media.filename} onError={() => setFailed(true)} />
           </a>}
       {item.media.length > 1 && <div className="review-strip">
         {item.media.map((file, i) => <button type="button" key={file.id} onClick={() => choose(i)}
@@ -142,11 +144,12 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
       <button type="button" onClick={() => open({ itemId: previous.id })}>Previous version</button>
       <p>{previous.feedback}</p>
     </div>}
-    {item.status === 'pending' ? <DecisionForm item={item} /> : <>
+    {item.status === 'pending' && remaining > 0 && <p role="status">Open each screenshot before approving · {remaining} left</p>}
+    {item.status === 'pending' ? <DecisionForm item={item} remaining={remaining} /> : <>
       <div className="review-feedback">
         <strong>{statuses[item.status]} · {fmtWhen(item.reviewedAt)}</strong>
         {item.feedback && <p>{item.feedback}</p>}
-        {item.status === 'approved' && <p>This version is cleared for use in the game.</p>}
+        {item.status === 'approved' && <p>{item.playtest ? 'Studio run approved. Return to Tasks for the next step.' : 'This version is cleared for use in the game.'}</p>}
         {item.status === 'rejected' && <p>Keep this version out of the game.</p>}
       </div>
       <div className="row">
@@ -158,7 +161,7 @@ function Preview({ item, items, tasks, open }: Pick<BoardProps, 'items' | 'open'
   </div>;
 }
 
-function DecisionForm({ item }: { item: GalleryItem }) {
+function DecisionForm({ item, remaining }: { item: GalleryItem; remaining: number }) {
   const [choice, setChoice] = useState<Decision>();
   const [feedback, setFeedback] = useState('');
   const [saving, setSaving] = useState(false);
@@ -179,9 +182,10 @@ function DecisionForm({ item }: { item: GalleryItem }) {
     <Field label={changes ? 'Revision prompt' : 'Decision notes (optional)'}>
       <span className="px px--sunken"><textarea className="input" autoFocus rows={3} maxLength={3000}
         value={feedback} onChange={e => setFeedback(e.target.value)} disabled={saving}
-        placeholder={changes ? 'What should the artist change or keep in the next version?' : 'Leave a note for the team…'} /></span>
+        placeholder={changes ? 'What should the team change or keep?' : 'Leave a note for the team…'} /></span>
     </Field>
     <p className="soft">{changes ? 'Creates a revision task in the backlog. You decide when to run it.'
+      : choice === 'approved' && item.playtest ? 'I reviewed the game frames and confirm the expected behavior.'
       : choice === 'approved' ? 'Allow the team to use this version. No game files will change.'
         : 'Reject this version without requesting another one.'}</p>
     {error && <p role="alert">{error}</p>}
@@ -194,7 +198,7 @@ function DecisionForm({ item }: { item: GalleryItem }) {
     </div>
   </div> : <div className="review-actions">
     {(['approved', 'changes', 'rejected'] as const).map(value =>
-      <Button key={value} variant={value === 'approved' ? 'teal' : value === 'changes' ? 'carpet' : 'default'}
+      <Button key={value} disabled={value === 'approved' && remaining > 0} variant={value === 'approved' ? 'teal' : value === 'changes' ? 'carpet' : 'default'}
         onClick={() => { setChoice(value); setError(''); }}>{actions[value]}</Button>)}
   </div>;
 }

@@ -117,7 +117,7 @@ export async function getMedia(project: Project, itemId: string, mediaId: string
 }
 
 /** Keep a snapshot separate from writable task outputs, so later runs cannot change an approved preview. */
-async function savePreviews(project: Project, input: Submission, task: Task | undefined, files: Preview[], check: () => void) {
+export async function savePreviews(project: Project, input: Submission, task: Task | undefined, files: Preview[], check: () => void) {
   if (!files.length || files.length > MAX_FILES) throw new ApiError(400, 'Choose between one and eight previews.');
   if (files.reduce((total, file) => total + file.buffer.length, 0) > MAX_TOTAL_SIZE) {
     throw new ApiError(413, 'Keep the combined previews under 100 MiB.');
@@ -150,6 +150,7 @@ async function savePreviews(project: Project, input: Submission, task: Task | un
 export async function submitGalleryItem(project: Project, input: Submission, files: Express.Multer.File[]) {
   const task = input.taskId ? store.state.tasks.find(t => t.projectId === project.id && t.id === input.taskId) : undefined;
   if (input.taskId && !task) throw new ApiError(404, 'Task not found in this project.');
+  if (project.engine === 'roblox' && task?.kind === 'dev') throw new ApiError(409, 'Run the task in Studio. Only live captures qualify for review.');
   const assignee = task?.assigneeId, started = task?.startedAt;
   const check = () => {
     getProject(project.id);

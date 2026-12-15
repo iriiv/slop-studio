@@ -136,7 +136,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
           <Button size="sm" onClick={() => go('roadmap?chat=1')}>Ask assistant</Button>
         </div>
         <h3>Ready to build?</h3>
-        <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose tasks and models to write local source files. Review the code before importing it into your engine.</p>
+        <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose your engine and review the tasks. Roblox development and QA require an open Studio place.</p>
         <Button size="sm" onClick={onClose}>Meet your team</Button>
       </>}
     </section>

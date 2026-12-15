@@ -53,7 +53,9 @@ export async function planTeam(project: Project, goal: string, signal: AbortSign
   const route = modelRoute(store.state.settings, project, 'orchestrator');
   const context = chatPrompt(project, { purpose: 'orchestrator', message: goal, history: [] }, store.state);
   const prompt = JSON.stringify({ ...JSON.parse(context), availableRoles });
-  const output = await run(prompt, signal, guidance, 90_000, route.model);
+  const output = await run(prompt, signal, project.engine === 'roblox'
+    ? guidance + ' Plan at most one live Roblox task per run. Use dev for one playable milestone with keyboard controls. Only suggest qa when specifically requested, in a separate run after development review.'
+    : guidance, 90_000, route.model);
   signal.throwIfAborted();
   const reply = readReply(output);
   const invalid = () => new ApiError(502, 'Codex returned an invalid team plan. Try again with a more specific goal.');

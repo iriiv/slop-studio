@@ -1,3 +1,6 @@
+import { activeStudio } from '../integrations/liveStudio';
+import { checkLive, evidence } from './playtest';
+import { getMedia } from './gallery';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT } from '../config';
@@ -319,6 +322,18 @@ export async function advanceStage(project: Project, force: boolean, skipQA = fa
   if (skipQA && project.stage !== 'development') throw new ApiError(409, 'Only development can skip ahead to release.');
   const target = skipQA ? 'release' : nextStage(project.stage);
   if (!target) throw new ApiError(409, 'This project is already at the final stage.');
+  const before = project.stage;
+  if (project.engine === 'roblox') {
+    if (skipQA) throw new ApiError(409, 'Roblox builds require a reviewed QA playtest.');
+    if (target === 'development' || target === 'qa') await activeStudio();
+    if (target === 'qa' || target === 'release') {
+      const items = [evidence(project, 'dev')];
+      if (target === 'release') items.push(evidence(project, 'qa'));
+      for (const item of items) for (const media of item.media) await getMedia(project, item.id, media.id);
+      checkLive(project, 'qa');
+      if (target === 'release') evidence(project, 'qa');
+    }
+  }
   if (project.stage === 'preproduction') {
     const status = await gate(project);
     if (!status.open && !force) {
@@ -329,6 +344,7 @@ export async function advanceStage(project: Project, force: boolean, skipQA = fa
     project.stageForced = !status.open;
   }
   store.mutate(() => {
+    if (project.stage !== before) throw new ApiError(409, 'The stage changed. Refresh and retry.');
     project.stage = target;
     touch(project);
   });

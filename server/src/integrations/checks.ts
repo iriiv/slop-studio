@@ -48,7 +48,7 @@ async function checkCodex(): Promise<IntegrationStatus> {
   };
 }
 
-function findStudio(): string | null {
+export function findStudio(): string | null {
   if (process.platform !== 'win32') return null;
   for (const base of [process.env.LOCALAPPDATA, path.join(homedir(), 'AppData', 'Local')]) {
     if (!base) continue;
