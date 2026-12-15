@@ -8,7 +8,7 @@ import type { IconName } from '../pixel/icons';
 import { act, pendingReviews, useApp, useAssistantEnabled } from '../lib/store';
 import { BuildSetup } from './PlanningDesk';
 import { OfficeView } from '../office/OfficeView';
-import { Icon } from '../ui/PixelArt';
+import { Icon, StudioLogo } from '../ui/PixelArt';
 import { Loading } from '../ui/kit';
 import { DocsWindow } from '../windows/DocsWindow';
 import { InterviewWindow } from '../windows/InterviewWindow';
@@ -240,7 +240,7 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
     <header className={active ? 'hud hud--panel' : 'hud'}>
       {!active && <>
         <button type="button" className="hud__home" onClick={() => go('/')} title="All studios" aria-label="All studios">
-          <Icon name="arrowLeft" /><img src="/studio-arrow.svg" alt="" width="36" height="30" />
+          <Icon name="arrowLeft" /><StudioLogo size={32} />
         </button>
         <div className="hud__game">
           <ProjectTitle project={project} />
@@ -259,7 +259,7 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
         onClick={(event) => { if (event.currentTarget === event.target) drawer.current?.close(); }}>
         <nav aria-label="Studio navigation">
           <header>
-            <img src="/studio-arrow.svg" alt="" width="34" height="28" />
+            <StudioLogo size={30} />
             <h2>Studio menu</h2>
             <button type="button" aria-label="Close menu" onClick={() => drawer.current?.close()}><Icon name="close" /></button>
           </header>

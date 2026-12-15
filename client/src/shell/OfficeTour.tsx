@@ -1,5 +1,5 @@
 import { framesFor } from '../pixel/characters';
-import { Icon } from '../ui/PixelArt';
+import { Icon, StudioLogo } from '../ui/PixelArt';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from '../ui/kit';
@@ -196,7 +196,7 @@ export function OfficeTour({ onClose, team, offer, start }: {
       <section ref={card} className="office-tour__card">
         <div aria-live="polite" aria-atomic="true">
           <header>
-            <img src="/studio-arrow.svg" alt="" width="28" height="24" />
+            <StudioLogo size={26} />
             <h2 id="tour-title">{step.title}</h2>
             <span>{index + 1} / {short ? teamStart : steps.length}</span>
           </header>

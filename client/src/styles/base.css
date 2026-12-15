@@ -83,6 +83,13 @@ img {
   image-rendering: pixelated;
 }
 
+.studio-logo {
+  flex: none;
+  image-rendering: auto;
+  border-radius: 21%;
+  box-shadow: 0 0 0 1px #e3d6ff80, 0 2px 0 1px #14102780;
+}
+
 svg {
   flex: none;
 }

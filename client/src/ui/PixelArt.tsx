@@ -1,6 +1,10 @@
 import { useMemo } from 'react';
 import { ICONS, type IconName } from '../pixel/icons';
 
+export function StudioLogo({ size }: { size: number }) {
+  return <img className="studio-logo" src="/slop-studio.svg" alt="" width={size} height={size} />;
+}
+
 interface PixelArtProps {
   rows: string[];
   /** Масштаб в целых пикселях. */

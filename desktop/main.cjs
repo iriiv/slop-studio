@@ -28,6 +28,7 @@ function focus() {
 }
 
 async function openStudio() {
+  if (!app.isPackaged) app.dock?.setIcon(path.join(__dirname, 'icon.png'));
   process.env.SLOP_DATA_DIR = path.join(app.getPath('userData'), 'data');
   process.env.SLOP_PROJECTS_DIR = path.join(app.getPath('home'), 'Slop Studio Games');
   // Applications started outside a terminal often lack user-installed CLI paths.

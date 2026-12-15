@@ -74,9 +74,6 @@
   gap: 4px;
   height: 46px;
 }
-.hud__home img, .studio-drawer header img {
-  filter: drop-shadow(1px 0 #e3d6ff) drop-shadow(-1px 0 #e3d6ff) drop-shadow(0 -1px #e3d6ff) drop-shadow(0 1px #e3d6ff) drop-shadow(0 3px #141027);
-}
 .hud__home:hover { color: var(--sticky); transform: translateY(-2px); }
 .hud__game {
   min-width: 0;

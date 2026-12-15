@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="442" height="442" viewBox="0 0 442 442">
+  <title>Slop Studio</title>
+  <defs>
+    <linearGradient id="plum" x2="0" y2="1">
+      <stop stop-color="#350d46"/>
+      <stop offset="1" stop-color="#29043e"/>
+    </linearGradient>
+    <linearGradient id="mint" x2="0" y2="1">
+      <stop stop-color="#74f9b8"/>
+      <stop offset="1" stop-color="#66f8b4"/>
+    </linearGradient>
+  </defs>
+  <rect y="15" width="442" height="427" rx="92" fill="#1a012e"/>
+  <rect width="442" height="427" rx="92" fill="#471a5c"/>
+  <rect y="8" width="442" height="419" rx="92" fill="url(#plum)"/>
+  <g shape-rendering="crispEdges">
+    <path fill="#876492" d="M23 62h19v21H23zM81 23h30v19H81z"/>
+    <path fill="#aa8bb2" d="M42 42h19v20H42z"/>
+    <path fill="#c1a6c5" d="M61 23h20v19H61z"/>
+    <path fill="url(#mint)" fill-rule="evenodd" d="
+      M157 55H327V76H349V128H186V161H306V184H333V206H356V294H333V320H293
+      V363H262V374H268V403H237V374H248V333H186V375H149V339H128V342H108
+      V319H86V256H260V224H125V196H95V102H125V76H157Z
+      M226 75H250V110H226Z M271 75H295V110H271Z"/>
+  </g>
+</svg>

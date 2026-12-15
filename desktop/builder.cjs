@@ -15,6 +15,7 @@ module.exports = {
     artifactName: 'SlopStudio-${version}-win-${arch}-Setup.exe' },
   portable: { artifactName: 'SlopStudio-${version}-win-${arch}-Portable.exe' },
   mac: {
+    icon: 'icon-mac.png',
     target: ['dmg'], category: 'public.app-category.developer-tools',
     type: 'distribution', forceCodeSigning: true,
     ...(developerId ? {} : { identity: '-', notarize: false }),

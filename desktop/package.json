@@ -3,6 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "icons": "node icons.mjs",
     "build": "node build.mjs",
     "start": "electron app",
     "package": "electron-builder --config builder.cjs --publish never"

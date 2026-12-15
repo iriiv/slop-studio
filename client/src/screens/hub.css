@@ -32,7 +32,6 @@
 .hub-nav { min-height: 66px; gap: 24px; color: #f6eeff; font-weight: 600; text-shadow: 0 2px #1c1634; }
 .hub-nav a, .hub-return a, .hub-directory-tools a { font: var(--button-font); min-height: var(--button-height); }
 .hub-nav a { gap: 8px; --icon-a: #c0aff2; --icon-b: var(--sticky); }
-.hub-nav img { filter: drop-shadow(1px 0 #e3d6ff) drop-shadow(-1px 0 #e3d6ff) drop-shadow(0 -1px #e3d6ff) drop-shadow(0 1px #e3d6ff); }
 .hub-nav a:hover, .hub-directory-tools a:hover, .hub-dept summary:hover strong { color: var(--sticky); }
 .hub-intro { padding-block: clamp(14px,2.8vw,52px); }
 .hub-intro h1 { font: 700 clamp(54px,5.9vw,86px)/1 var(--font-display); letter-spacing: -.045em; text-shadow: 0 5px #151029; }
@@ -126,7 +125,6 @@ body:has(.home[inert]) { overflow: hidden; }
   display: inline-flex; gap: 9px; align-items: center;
   text-decoration: none; font-weight: 600; color: #e4d9ff;
 }
-.hub-return img { filter: drop-shadow(1px 0 #e3d6ff) drop-shadow(-1px 0 #e3d6ff) drop-shadow(0 -1px #e3d6ff); }
 .hub-return a:hover { color: var(--sticky); }
 .newpage .newpage__grid { padding-block: 0; }
 .newpage .newform { padding: 0; background: transparent; border: 0; box-shadow: none; }

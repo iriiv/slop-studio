@@ -6,7 +6,7 @@ import { P, api } from '../lib/api';
 import { openCodex } from '../lib/codexLinks';
 import { act, toast, useApp } from '../lib/store';
 import { Button, Field } from '../ui/kit';
-import { Icon } from '../ui/PixelArt';
+import { Icon, StudioLogo } from '../ui/PixelArt';
 import { PageHeader } from './HomeScreen';
 import { ProjectsFolder } from './Onboarding';
 import { LanguageField } from './SettingsPanel';
@@ -133,7 +133,7 @@ export default function NewStudioScreen() {
           </div>
         </form>
         <aside className="newsteps">
-          <img src="/studio-arrow.svg" width="48" height="40" alt="" />
+          <StudioLogo size={44} />
           <h2>What happens next?</h2>
           <ol>
             <li>Explore gameplay and art in a short interview. Skip any question.</li>

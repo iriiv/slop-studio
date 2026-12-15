@@ -476,7 +476,7 @@ function sconce(p: Plane) {
   }
 }
 
-function launchSign(ctx: CanvasRenderingContext2D) {
+function receptionSign(ctx: CanvasRenderingContext2D) {
   const centre = -406;
   const p = panel(ctx, centre - 48, 62);
   relief(p, 96, 50, 5);
@@ -489,43 +489,44 @@ function launchSign(ctx: CanvasRenderingContext2D) {
   p(1, 47, 94, 2, '#554261');
   for (const x of [3, 91]) p(x, 3, 2, 44, '#4c4167');
 
-  // The mark stands proud of the wall, keeping its crisp silhouette.
-  const top = section(centre).top - 39;
-  const emblem: Paint = (x, y, w, h, color) => {
-    ctx.fillStyle = color;
-    ctx.fillRect(centre + x, top + y, w, h);
+  // A raised, pixel-stepped version of the studio tile between the lamps.
+  const tile = (x: number, y: number, color: string) => {
+    p(x + 7, y, 30, 42, color);
+    p(x + 4, y + 1, 36, 40, color);
+    p(x + 2, y + 3, 40, 36, color);
+    p(x + 1, y + 5, 42, 32, color);
+    p(x, y + 8, 44, 26, color);
   };
-  const arrow = [
-    '...................11',
-    '................11111',
-    '..............1111112',
-    '............11111112.',
-    '..........1111111112.',
-    '.........2111111112..',
-    '............1111112..',
-    '...........1111112...',
-    '.......3..11112112...',
-    '......43.11112.12....',
-    '.....43.11112..12....',
-    '....43.11112.........',
-    '...43.11112..3.......',
-    '.....31112..34.......',
-    '....33222..34........',
-    '...43323..34.........',
-    '..43333..34..........',
-    '..4333..34...........',
-    '.4333..4.............',
-    '.43..................',
-    '4....................',
-  ];
-  motif(emblem, -20, -17, arrow, Array(5).fill('#191630'), 2);
-  motif(emblem, -21, -20, arrow, [INK, PAPER, '#ffce88', '#ffb231', '#fe5b46'], 2);
-  for (const [x, y, r] of [[-13, -9, 4], [-21, 1, 2], [15, 5, 3], [7, 14, 2]]) {
-    emblem(x - r, y, r * 2 + 1, 1, GOLD);
-    emblem(x, y - r, 1, r * 2 + 1, GOLD);
-    emblem(x - 1, y - 1, 3, 3, '#ffdf59');
-    emblem(x, y, 1, 1, PAPER);
-  }
+  tile(25, 7, '#191630');
+  tile(24, 4, '#795585');
+  tile(26, 3, '#ad8ac8');
+  tile(26, 4, '#431859');
+  tile(26, 5, '#300b43');
+  p(32, 7, 5, 2, '#c6a9d2');
+  p(30, 9, 2, 2, '#ae8eba');
+  p(28, 11, 2, 2, '#896593');
+
+  // Align the S and its drips with the two-pixel steps of the wall.
+  const slime = (y: number, color: string) => {
+    p(42, y, 18, 3, color);
+    p(38, y + 3, 24, 2, color);
+    p(36, y + 5, 26, 3, color);
+    p(36, y + 8, 8, 4, color);
+    p(36, y + 12, 20, 2, color);
+    p(36, y + 14, 24, 2, color);
+    p(38, y + 16, 24, 2, color);
+    p(52, y + 18, 10, 4, color);
+    p(34, y + 22, 28, 4, color);
+    p(34, y + 26, 26, 2, color);
+    p(36, y + 28, 20, 1, color);
+    p(40, y + 29, 4, 4, color);
+    p(50, y + 29, 4, 3, color);
+    p(50, y + 32, 1, 1, color);
+    p(49, y + 33, 3, 3, color);
+  };
+  slime(10, '#238675');
+  slime(9, '#70f9b7');
+  for (const x of [48, 54]) p(x, 11, 3, 4, '#300b43');
   for (const dx of [-37, 37]) sconce(panel(ctx, centre + dx, 38));
 }
 
@@ -640,7 +641,7 @@ export function drawExterior(ctx: CanvasRenderingContext2D) {
   windowView(at(-454, 76), 96, 4, 0);
   for (const x of [-262, 166, 358]) woodBay(at(x, 76));
   for (const x of [-560, -8, 0, 552]) pier(at(x, 77));
-  launchSign(ctx);
+  receptionSign(ctx);
 
   cafeSign(at(-246, 68));
   record(at(-239, 39), GOLD);
