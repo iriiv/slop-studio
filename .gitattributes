@@ -1,0 +1,4 @@
+# Preserve upstream bytes, including whitespace in third-party samples.
+agent-skills/community/skills/** -text -whitespace
+agent-skills/community/LICENSE -text -whitespace
+agent-skills/community/NOTICE -text -whitespace

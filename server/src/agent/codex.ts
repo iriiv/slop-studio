@@ -10,6 +10,7 @@ import { shortId } from '../lib/ids';
 import type { CodexRunner } from '../services/codexRuntime';
 import { projectContext, readReply } from '../services/chat';
 import { readRoleProfile, roleSkillIds } from '../services/crew';
+import { bundledGuide } from '../services/skillFiles';
 import { TEXT_ONLY_REVIEW } from '../services/galleryInstructions';
 import { godotBuild, godotInstructions, godotSource } from '../services/godotBuild';
 import { assertDocPath, renderTemplate, writeDoc } from '../services/projects';
@@ -78,11 +79,15 @@ async function draft(
   emit('status', `Preparing the ${roleName} profile for Codex.`);
   const profile = await readRoleProfile(project, employee.roleId);
   const skills = [];
-  if (project.engine === 'roblox') {
-    for (const id of roleSkillIds(employee.roleId, profile.content)) {
-      const text = await projectFile(project, `.agents/skills/${id}/SKILL.md`);
-      if (text) skills.push({ id, text: text.slice(0, 8000) });
-    }
+  // Keep the prompt bounded even if the director checks the entire catalog.
+  let remaining = 20_000;
+  for (const id of roleSkillIds(employee.roleId, profile.content, project.engine)) {
+    if (remaining <= 0) break;
+    const guide = await projectFile(project, `.agents/skills/${id}/SKILL.md`) ?? await bundledGuide(project.engine, id);
+    if (!guide) continue;
+    const text = guide.slice(0, Math.min(8000, remaining));
+    skills.push({ id, text });
+    remaining -= text.length;
   }
   // Only include metadata for the images explicitly attached to this task.
   // Never resolve paths supplied in the task description.

@@ -1,6 +1,7 @@
 import { useContext, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DEPARTMENTS, HIRABLE_ROLES, profileSkills, roleById, type DepartmentId, type RoleDef } from '@shared/roles';
+import { skillSource, upstream } from '@shared/skillLibrary';
 import { GROUP_LABELS, modelRoute, roleRoute, type ModelRoute } from '@shared/models';
 import type { Employee, Project } from '@shared/types';
 import { P, api } from '../lib/api';
@@ -38,6 +39,12 @@ const SKILL_NAMES: Record<string, string> = {
   'slop-writing': 'Writing',
 };
 
+function skillName(id: string) {
+  const terms: Record<string, string> = { ai: 'AI', gdscript: 'GDScript', ui: 'UI', ux: 'UX', '2d': '2D', '3d': '3D', datastores: 'DataStores' };
+  return SKILL_NAMES[id] ?? id.split('-').map((word, i) =>
+    terms[word] ?? (i === 0 || word === 'luau' ? word[0].toUpperCase() + word.slice(1) : word)).join(' ');
+}
+
 function useCrewFile<T>(endpoint: string) {
   const [file, setFile] = useState<T | null>(null);
   const [error, setError] = useState('');
@@ -60,11 +67,12 @@ function useCrewFile<T>(endpoint: string) {
 function SkillWindow({ project, id, onClose, onBack }: Page & { id: string }) {
   const { file, error, reload } = useCrewFile<{ path: string; content: string }>(`${P(project.id)}/crew/skills/${id}`);
   return (
-    <Window title={`${SKILL_NAMES[id] ?? id} skill`} icon="doc" onClose={onClose} onBack={onBack} size="full">
+    <Window title={`${skillName(id)} skill`} icon="doc" onClose={onClose} onBack={onBack} size="full">
       {error ? (
         <div className="row"><p role="alert">{error}</p><Button size="sm" onClick={reload}>Retry</Button></div>
       ) : !file ? <Loading text="Loading SKILL.md" /> : (
         <article className="crew-reader">
+          {skillSource(id) && <p className="soft">By Abhishek Barali and contributors · <a href={skillSource(id)} target="_blank" rel="noreferrer">Original skill</a> · <a href={upstream + '/blob/main/LICENSE'} target="_blank" rel="noreferrer">Apache 2.0</a></p>}
           <code>{file.path}</code>
           <MarkdownView text={file.content.replace(/^---\r?\n[\s\S]*?\r?\n---\r?\n/, '')} />
         </article>
@@ -80,16 +88,28 @@ function Skills({ file, open, draft, setDraft, busy }: {
   setDraft?: (text: string) => void;
   busy?: boolean;
 }) {
+  const [query, setQuery] = useState('');
+  const [expanded, setExpanded] = useState(false);
   if (!file.skillIds.length) return null;
   const defaults = [...profileSkills(file.template, []).ids];
   const skills = profileSkills(draft ?? file.content, defaults);
-  const visible = file.skillIds.filter((id) => setDraft || skills.ids.has(id));
+  const selected = file.skillIds.filter(id => skills.ids.has(id));
+  const visible = setDraft && expanded ? file.skillIds.filter(id =>
+    (skillName(id) + ' ' + id).toLowerCase().includes(query.trim().toLowerCase())) : selected;
   return (
     <section className="crew-skills">
-      <h3>Project skills</h3>
-      {!visible.length && <p className="soft">No skills selected.</p>}
+      <div className="row"><h3>Project skills · {selected.length}</h3>
+        {setDraft && <button type="button" className="crew-link" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          {expanded ? 'Show selected' : 'Browse all (' + file.skillIds.length + ')'}
+        </button>}
+      </div>
+      {setDraft && expanded && <>
+        <input type="search" className="input" placeholder="Search skills" aria-label="Search skills" value={query} onChange={e => setQuery(e.target.value)} />
+        <p className="soft fine">Community skills by <a href={upstream} target="_blank" rel="noreferrer">Abhishek Barali and contributors</a> · Apache 2.0</p>
+      </>}
+      {!visible.length && <p className="soft">{expanded ? 'No matching skills.' : 'No skills selected.'}</p>}
       {visible.map((id) => {
-        const label = SKILL_NAMES[id] ?? id;
+        const label = skillName(id);
         return (
           <div className="crew-skills__row" key={id}>
             {setDraft ? (

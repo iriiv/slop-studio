@@ -16,6 +16,7 @@ import { galleryDecisions, GALLERY_RULE } from './galleryInstructions';
 import { renderInterviewMd } from './interview';
 import { getProject } from './projects';
 import { getMedia } from './gallery';
+import { communityFiles } from './skillFiles';
 
 const MiB = 1024 ** 2;
 const MAX_FILES = 1500;
@@ -45,6 +46,7 @@ function include(name: string, references: Set<string>): boolean {
 // Only inspect the project folders that Slop Studio manages. Never follow directory links.
 async function filesFor(project: Project, references: Set<string>, summaryOnly: boolean, withAssets: boolean) {
   const entries = new Map<string, Entry>();
+  const community = communityFiles(project.engine);
   const root = project.folder;
   const stat = await fs.lstat(root).catch(() => null);
   if (!stat?.isDirectory()) throw new ApiError(409, 'The project folder is missing or is a link.');
@@ -62,13 +64,15 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
       if (item.isDirectory()) {
         if (prefix === 'godot/') continue;
         if (!prefix && !(project.engine === 'godot' && name === 'godot') && !['docs', 'prompts', '.agents'].includes(name) && !(withAssets && name === 'assets')) continue;
-        if (name.startsWith('.agents/') && !/^\.agents\/(?:roles|skills(?:\/slop-[\w-]+)?)$/.test(name)) continue;
+        if (name.startsWith('.agents/') && !/^\.agents\/(?:roles|skills(?:\/slop-[\w-]+)?)$/.test(name)
+          && !(prefix === '.agents/skills/' && community.has(item.name + '/SKILL.md'))) continue;
         if (name.split('/').length > 20) throw new ApiError(413, 'A project folder is nested too deeply to export.');
         await walk(name + '/');
         continue;
       }
       const asset = withAssets && /^assets\/.+\.(?:png|jpe?g|webp|gif|avif|bmp|svg|psd|aseprite|tga|exr|hdr|mp4|webm|ogg|wav|mp3|flac|m4a|glb|gltf|bin|fbx|blend|obj|mtl|stl|dae|rbxm|rbxmx|rbxl|rbxlx|ttf|otf|woff2?|json|atlas|anim)$/i.test(name);
-      if (!item.isFile() || (!asset && !include(name, references))) continue;
+      const guide = name.startsWith('.agents/skills/') && item.name === 'SKILL.md' && community.has(name.slice('.agents/skills/'.length));
+      if (!item.isFile() || (!asset && !guide && !include(name, references))) continue;
       if (summaryOnly && !name.endsWith('.md')) continue;
       const file = path.join(root, name);
       const info = await fs.lstat(file);
@@ -95,6 +99,14 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
     }
   }
   await walk('');
+  // Export original notices and supporting examples from the bundle. Only SKILL.md
+  // may be overridden by a project. Older projects can use the same library.
+  if (!summaryOnly) for (const [relative, source] of community) {
+    const name = '.agents/skills/' + relative;
+    if (entries.has(name)) continue;
+    const data = await fs.readFile(source);
+    entries.set(name, { name, size: data.length, read: async () => data });
+  }
   if (withAssets) {
     const gallery = (store.state.gallery ?? []).filter(item => item.projectId === project.id);
     for (const item of gallery) {

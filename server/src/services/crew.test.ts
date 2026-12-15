@@ -25,7 +25,9 @@ test('agent profiles and batch hiring stay within the chosen project', async (t)
   const { applySettings, createProject } = await import('./projects');
   const { createTask, runTask, setAgentBackend } = await import('./tasks');
   const { roleSkillIds } = await import('./crew');
-  assert.deepEqual(roleSkillIds('game-designer', '# Custom'), ['slop-game-design']);
+  assert.deepEqual(roleSkillIds('game-designer', '# Custom'), ['slop-game-design', 'game-feel']);
+  assert.deepEqual(roleSkillIds('gameplay-developer', undefined, 'godot'), ['godot-gdscript']);
+  assert.deepEqual(roleSkillIds('gameplay-developer', '## Project skills\n- .agents/skills/roblox-luau/SKILL.md\n- .agents/skills/godot-2d-movement/SKILL.md', 'godot'), ['godot-2d-movement']);
   assert.deepEqual(roleSkillIds('game-designer', [
     '## Project skills',
     '- .agents/skills/slop-audio/SKILL.md',

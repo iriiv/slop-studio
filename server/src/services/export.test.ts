@@ -6,6 +6,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { crc32 } from 'node:zlib';
 import type { Project } from '../../../shared/types';
+import { communityFiles } from './skillFiles';
 
 // Read the download through its ZIP central directory and validate every local record and checksum.
 function unzip(data: Buffer) {
@@ -109,7 +110,13 @@ test('project handoff exports the latest interview, team, tasks and allowed file
   assert.match(response.headers.get('Content-Disposition') ?? '', /attachment.*cloud-tower-handoff\.zip/);
   assert.match(response.headers.get('Content-Type') ?? '', /application\/zip/);
   const files = unzip(Buffer.from(await response.arrayBuffer()));
+  assert.match(files.get('.agents/skills/awesome-gamedev-credits/NOTICE')!.toString(), /Abhishek Barali/);
+  assert.match(files.get('.agents/skills/awesome-gamedev-credits/LICENSE')!.toString(), /Apache License/);
+  assert.ok(files.has('.agents/skills/roblox-luau/SKILL.md'));
+  assert.ok(!files.has('.agents/skills/godot-gdscript/SKILL.md'));
   assert.deepEqual([...files.keys()].sort(), [
+    ...Array.from(communityFiles('roblox').keys(), name => '.agents/skills/' + name),
+    'START-HERE.md',
     ...expected, 'HANDOFF.md', 'interview.md', 'docs/15-roadmap.md', 'docs/references/café.png',
   ].sort());
   assert.deepEqual(files.get('docs/references/café.png'), image);

@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ROOT } from '../config';
+import { communityIds, recommendedSkill } from '../../../shared/skillLibrary';
+import { bundledGuide, communityFiles } from './skillFiles';
 import type { Express } from 'express';
 import { z } from 'zod';
 import { POWER_LEVELS } from '../../../shared/power';
@@ -43,20 +45,26 @@ function specialist(id: string) {
 const BUNDLED_SKILLS = [...new Set([...Object.values(DEPARTMENT_SKILLS), ...Object.values(ROLE_SKILLS).flat()])]
   .map((skill) => `slop-${skill}`).sort();
 
-export function roleSkillIds(roleId: string, profileContent?: string) {
+function available(engine: Project['engine']) {
+  return [...(engine === 'roblox' ? BUNDLED_SKILLS : []), ...communityIds(engine)];
+}
+
+export function roleSkillIds(roleId: string, profileContent?: string, engine: Project['engine'] = 'roblox') {
   const role = specialist(roleId);
   const skills = ROLE_SKILLS[role.id] ?? [DEPARTMENT_SKILLS[role.department]];
-  const defaults = skills.map((skill) => `slop-${skill}`);
+  const defaults = engine === 'roblox' ? skills.map((skill) => `slop-${skill}`) : [];
+  const recommended = recommendedSkill(roleId, engine);
+  if (recommended) defaults.push(recommended);
   if (profileContent === undefined) return defaults;
   // Never resolve arbitrary paths from an editable profile.
-  return [...profileSkills(profileContent, defaults).ids].filter((id) => BUNDLED_SKILLS.includes(id));
+  const allowed = available(engine);
+  return [...profileSkills(profileContent, defaults).ids].filter((id) => allowed.includes(id));
 }
 
 function profileTemplate(project: Project, role: RoleDef) {
   const bullets = (items: string[]) => items.map((item) => `- ${item}`).join('\n');
-  const workflow = project.engine === 'roblox'
-    ? `## Project skills\n\n${bullets(roleSkillIds(role.id).map((skill) => `.agents/skills/${skill}/SKILL.md`))}\n\n`
-    : '';
+  const selected = roleSkillIds(role.id, undefined, project.engine);
+  const workflow = `## Project skills\n\n${bullets(selected.map(skill => `.agents/skills/${skill}/SKILL.md`))}\n\n`;
   return `# ${role.title}
 
 ${role.persona}
@@ -116,9 +124,14 @@ function ignoreMissing(error: NodeJS.ErrnoException) {
 }
 
 export async function installOfficeSkills(project: Project) {
-  for (const id of BUNDLED_SKILLS) {
-    const target = await agentFile(project, '.agents/skills/' + id + '/SKILL.md', true);
-    const source = await fs.readFile(path.join(ROOT, 'agent-skills', id, 'SKILL.md'));
+  const files = communityFiles(project.engine);
+  if (project.engine === 'roblox') {
+    for (const id of BUNDLED_SKILLS) files.set(id + '/SKILL.md', path.join(ROOT, 'agent-skills', id, 'SKILL.md'));
+  }
+  for (const [relative, original] of files) {
+    const target = await agentFile(project, '.agents/skills/' + relative, true);
+    if (await fs.lstat(target).catch(ignoreMissing)) continue;
+    const source = await fs.readFile(original);
     try {
       await fs.writeFile(target, source, { flag: 'wx' });
     } catch (error) {
@@ -134,6 +147,16 @@ function forHire(roleId: string) {
 }
 
 const profilePath = (role: RoleDef) => `.agents/roles/${role.id}.md`;
+
+export async function updateDefaultProfiles(project: Project, engine: Project['engine']) {
+  for (const role of HIRABLE_ROLES) {
+    const file = await agentFile(project, profilePath(role));
+    const saved = await fs.readFile(file, 'utf8').catch(ignoreMissing);
+    if (saved === profileTemplate(project, role)) {
+      await writeFileAtomic(file, profileTemplate({ ...project, engine }, role));
+    }
+  }
+}
 
 export async function ensureRoleProfile(project: Project, roleId: string) {
   const role = forHire(roleId);
@@ -155,7 +178,7 @@ export async function readRoleProfile(project: Project, roleId: string) {
     path: profilePath(role),
     content: saved ?? template,
     template,
-    skillIds: project.engine === 'roblox' ? BUNDLED_SKILLS : [],
+    skillIds: available(project.engine),
     revision: saved === null ? null : hashText(saved),
   };
 }
@@ -208,12 +231,12 @@ export function registerCrew(app: Express) {
   app.get(`${BASE}/skills/:skillId`, async (req, res) => {
     const project = getProject(req.params.id);
     const { skillId } = req.params;
-    if (project.engine !== 'roblox' || !BUNDLED_SKILLS.includes(skillId)) {
+    if (!available(project.engine).includes(skillId)) {
       throw new ApiError(404, 'Unknown project skill.');
     }
     const path = `.agents/skills/${skillId}/SKILL.md`;
     const file = await agentFile(project, path);
-    const content = await fs.readFile(file, 'utf8').catch(ignoreMissing);
+    const content = await fs.readFile(file, 'utf8').catch(ignoreMissing) ?? await bundledGuide(project.engine, skillId);
     if (content === null) throw new ApiError(404, 'This skill file is missing from the project folder.');
     res.json({ path, content });
   });
@@ -235,6 +258,7 @@ export function registerCrew(app: Express) {
       if (current.revision !== parsed.data.revision) {
         throw new ApiError(409, 'This profile changed on disk. Copy your edits, then reload the file.');
       }
+      await installOfficeSkills(project);
       const file = await agentFile(project, profilePath(role), true);
       await writeFileAtomic(file, parsed.data.content);
       store.mutate(() => touch(project));

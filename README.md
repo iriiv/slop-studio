@@ -171,11 +171,19 @@ Codex stores the conversation history locally. The studio saves thread IDs in it
 ## Data and capabilities
 
 - Project folders default to the sibling directory `slop-studio-projects`. To change the folder for new projects, enter a path in **Settings** or use **Browse** on Windows. Settings and the project index are in `data/db.json`. Set `SLOP_DATA_DIR` for a separate index. Back up both the index and the game folders.
-- New Roblox projects receive the eight Markdown workflows in `agent-skills/` under `.agents/skills/`. **Agent profiles** edits project-specific `.agents/roles/<role-id>.md` files and skill assignments. Employees with the same role share that profile.
+- Open **Team → Agent profiles → Browse all** to search and assign skills. Save the profile to apply your choices. Employees with the same role share that profile. Roblox projects also include eight original Slop Studio workflows.
 - Hiring, demo runs and creating empty threads are local. Sending requests to Codex can consume tokens. Chat context can include the game idea, interview, team and reference notes. Task requests can include documents, skills and role instructions. Visual QA can send gameplay screenshots to Codex.
 - **Tools & connections** checks Codex, Roblox Studio and its Windows MCP server. For live Roblox work, open your place in Studio and connect MCP. Review the gameplay screenshots before approving the result. Demo tasks are simulations.
 - The handoff includes `HANDOFF.md`, project guidance, the interview, Markdown documents, eligible reference files, artwork and agent configuration. Review the archive before sharing it. Export limits are 1,500 files, 32 MiB per file and 500 MiB total.
-- Background reading for the role library includes [Roblox development skills](https://github.com/emiliancristea/roblox-dev-skills) and [Game development agent skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills). Bundled workflows are local Markdown.
+- Background reading for the role library includes [Roblox development skills](https://github.com/emiliancristea/roblox-dev-skills).
+
+## Community skill credits
+
+Thank you to **Abhishek Barali and the [awesome-gamedev-agent-skills contributors](https://github.com/gamedev-skills/awesome-gamedev-agent-skills)**. Slop Studio bundles 42 of their skill directories, including the original supporting examples. The library includes 19 general workflows and disciplines, 15 Godot skills and 8 Roblox skills. Projects receive the general skills plus those for their engine.
+
+[Sources and pinned revision](agent-skills/community/SOURCE.md) · [Apache License 2.0](agent-skills/community/LICENSE) · [Original NOTICE](agent-skills/community/NOTICE)
+
+The project ZIP includes those credits under `.agents/skills/awesome-gamedev-credits/`. Keep the license and notices when redistributing the skills and mark any files you modify. The studio sends bounded excerpts from assigned guides to Codex. It does not automatically run third-party scripts or samples.
 
 ## Verify
 

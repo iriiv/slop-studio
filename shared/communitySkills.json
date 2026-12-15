@@ -1,0 +1,347 @@
+{
+  "repo": "https://github.com/gamedev-skills/awesome-gamedev-agent-skills",
+  "sha": "b673603e9cbb12c02bf8efe8f21881bbfeeae2e5",
+  "catalog": {
+    "ai-behavior-trees-utility-ai": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/behavior-tree-core.md",
+        "references/best-practices-and-pitfalls.md",
+        "references/practical-examples.md",
+        "references/utility-ai-system.md"
+      ]
+    },
+    "audio-design": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/adaptive-music.md"
+      ]
+    },
+    "camera-systems": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/follow-and-framing.md"
+      ]
+    },
+    "create-game-assets": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "assets/art-direction-brief.md",
+        "assets/asset-manifest.json",
+        "references/art-direction.md",
+        "references/provenance.md",
+        "references/raster-pipeline.md",
+        "references/three-d-pipeline.md",
+        "scripts/asset_report.py",
+        "scripts/build_preview_sheet.py",
+        "scripts/requirements.txt"
+      ]
+    },
+    "dialogue-systems": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/ink-and-yarn.md",
+        "references/runner.md"
+      ]
+    },
+    "game-ai": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/fsm-perception-steering.md",
+        "references/pathfinding.md"
+      ]
+    },
+    "game-feel": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/feedback-recipes.md"
+      ]
+    },
+    "game-ui-ux": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/layout-and-flow.md"
+      ]
+    },
+    "game-visuals": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/looks.md",
+        "references/renderers.md"
+      ]
+    },
+    "input-systems": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/buffering-and-accessibility.md"
+      ]
+    },
+    "level-design": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/pacing-and-flow.md"
+      ]
+    },
+    "performance-optimization": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "assets/frame_stats.gd",
+        "references/profiling-and-budgets.md"
+      ]
+    },
+    "physics-tuning": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/timestep-and-ccd.md"
+      ]
+    },
+    "procedural-gen": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/dungeon-generation.md",
+        "references/noise.md"
+      ]
+    },
+    "save-systems": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/versioning-and-migration.md"
+      ]
+    },
+    "shader-programming": {
+      "group": "disciplines",
+      "files": [
+        "SKILL.md",
+        "references/effects.md"
+      ]
+    },
+    "godot-2d-movement": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "assets/test_character_controller.gd",
+        "references/controller-recipes.md"
+      ]
+    },
+    "godot-3d-essentials": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "assets/check_3d_scene.gd",
+        "references/scene-and-environment.md"
+      ]
+    },
+    "godot-animation": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "assets/test_animation_states.gd",
+        "references/animation-tree-and-tween.md"
+      ]
+    },
+    "godot-audio": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "assets/check_audio_buses.gd",
+        "references/buses-and-effects.md"
+      ]
+    },
+    "godot-export": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/presets-and-cli.md"
+      ]
+    },
+    "godot-gdscript-headless-testing": {
+      "group": "godot",
+      "files": [
+        "SKILL.md"
+      ]
+    },
+    "godot-gdscript": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "assets/check_scripts_compile.gd",
+        "references/annotations-and-typing.md"
+      ]
+    },
+    "godot-multiplayer": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/replication-and-rpc.md"
+      ]
+    },
+    "godot-nodes-scenes": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/tree-and-instancing.md",
+        "scripts/check_godot_project.py"
+      ]
+    },
+    "godot-physics": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/bodies-and-queries.md"
+      ]
+    },
+    "godot-resources": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/resource-patterns.md"
+      ]
+    },
+    "godot-shaders": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/shading-language.md"
+      ]
+    },
+    "godot-signals-groups": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/signal-patterns.md"
+      ]
+    },
+    "godot-tilemap": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/tileset-and-terrains.md"
+      ]
+    },
+    "godot-ui-control": {
+      "group": "godot",
+      "files": [
+        "SKILL.md",
+        "references/layout-and-theming.md"
+      ]
+    },
+    "roblox-characters": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/lifecycle-and-animation.md"
+      ]
+    },
+    "roblox-datastores": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "references/sessions-and-limits.md"
+      ]
+    },
+    "roblox-luau": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "references/client-server.md"
+      ]
+    },
+    "roblox-networking": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/validation-and-testing.md"
+      ]
+    },
+    "roblox-physics": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/queries-and-ownership.md"
+      ]
+    },
+    "roblox-simulator-economy": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/formulas.md",
+        "references/server-patterns.md",
+        "scripts/balance.luau",
+        "scripts/economy_math.luau",
+        "scripts/test_economy_math.luau"
+      ]
+    },
+    "roblox-studio-workflow": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/studio-mcp.md",
+        "references/studio-verification.md"
+      ]
+    },
+    "roblox-ui": {
+      "group": "other-engines",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "assets/inventory-quality-test.model.json",
+        "assets/inventory-quality-test.project.json",
+        "references/input-navigation.md",
+        "references/responsive-layout.md"
+      ]
+    },
+    "game-docs": {
+      "group": "workflows",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/architecture-template.md",
+        "references/doc-rules.md",
+        "references/feature-templates.md",
+        "references/gdd-template.md",
+        "references/workflow-modes.md",
+        "scripts/check_docs.py"
+      ]
+    },
+    "game-loop": {
+      "group": "workflows",
+      "files": [
+        "SKILL.md",
+        "agents/openai.yaml",
+        "references/checkpoints.md",
+        "references/direction.md",
+        "references/playtesting.md",
+        "references/ultra.md",
+        "scripts/game_loop.py"
+      ]
+    },
+    "prototype-fast": {
+      "group": "workflows",
+      "files": [
+        "SKILL.md"
+      ]
+    }
+  }
+}

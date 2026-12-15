@@ -619,7 +619,7 @@ export function profileSkills(markdown: string, defaults: readonly string[]) {
   let end = start + 1;
   while (end < lines.length && !/^#{1,2}\s/.test(lines[end])) end++;
   const entries = lines.slice(start + 1, end);
-  const skillId = (line: string) => /^[-*]\s+`?\.agents\/skills\/(slop-[a-z-]+)\/SKILL\.md`?$/.exec(line.trim())?.[1];
+  const skillId = (line: string) => /^[-*]\s+`?\.agents\/skills\/([a-z][a-z0-9-]+)\/SKILL\.md`?$/.exec(line.trim())?.[1];
   const ids = new Set(entries.map(skillId).filter((id) => id !== undefined));
   function toggle(id: string) {
     const next = entries.filter((line) => skillId(line) !== id);
