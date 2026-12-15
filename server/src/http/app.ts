@@ -45,7 +45,7 @@ const galleryUpload = multer({
   storage: multer.memoryStorage(),
   defParamCharset: 'utf8',
   preservePath: true,
-  limits: { fileSize: gallery.MAX_FILE_SIZE, files: gallery.MAX_FILES, fields: 4, fieldSize: 24_000 },
+  limits: { fileSize: gallery.MAX_FILE_SIZE, files: gallery.MAX_FILES + 1, fields: 5, fieldSize: 24_000 },
 });
 
 function parse<T extends z.ZodType>(schema: T, data: unknown): z.infer<T> {
@@ -477,12 +477,17 @@ export function createApp(selectFolder = pickProjectsFolder) {
       throw new ApiError(413, 'Keep the combined previews under 100 MiB.');
     }
     next();
-  }, galleryUpload.array('files', gallery.MAX_FILES), async (req, res) => {
+  }, galleryUpload.array('files', gallery.MAX_FILES + 1), async (req, res) => {
     const project = projects.getProject(req.params.id);
     const fields = parse(gallery.submissionSchema, req.body);
     const item = await gallery.submitGalleryItem(project, fields, Array.isArray(req.files) ? req.files : []);
     if (item.taskId) await tasks.autoReview(project, tasks.getTask(project.id, item.taskId));
     res.status(201).json(item);
+  });
+
+  app.get('/api/projects/:id/gallery/:itemId/model', async (req, res) => {
+    const { filename, buffer } = await gallery.getModel(projects.getProject(req.params.id), req.params.itemId);
+    res.attachment(filename).type('application/octet-stream').send(buffer);
   });
 
   app.get('/api/projects/:id/gallery/:itemId/media/:mediaId', async (req, res) => {
@@ -511,6 +516,7 @@ export function createApp(selectFolder = pickProjectsFolder) {
     const item = gallery.galleryItem(project, req.params.itemId);
     if (item.status === 'pending' && decision.status === 'approved') {
       // Verify that the snapshots still match the version the director reviewed.
+      if (item.modelFile) await gallery.getModel(project, item.id);
       for (const media of item.media) await gallery.getMedia(project, item.id, media.id);
     }
     res.json(tasks.decideGalleryItem(project, item.id, decision));

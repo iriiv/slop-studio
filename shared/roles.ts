@@ -217,7 +217,8 @@ export const ROLES: RoleDef[] = [
     department: 'art',
     room: 'art',
     duties: [
-      'Builds models from the asset list',
+      'Builds models from approved concept images',
+      'Submits a 3D file and matching render for review before integration',
       'Assembles assets in the editor or with scripts',
       'Tracks part and polygon counts',
     ],

@@ -11,7 +11,7 @@ import '../styles/preferences.css';
 
 const detected: Record<IntegrationId, string> = {
   codex: 'Signed in', studio: 'Installed', robloxMcp: 'Connected',
-  godot: 'Installed', godotMcp: 'Connected',
+  godot: 'Installed', godotMcp: 'Connected', blenderMcp: 'Connected',
 };
 
 export function ToolStatus({ item, off, checking }: { item?: IntegrationStatus; off?: boolean; checking?: boolean }) {
@@ -169,7 +169,10 @@ export function ServerWindow({ onClose }: { onClose: () => void }) {
         </section>
         <section>
           <h3>Other tools</h3>
-          <ul><Upcoming items={{ blender: 'Blender', github: 'GitHub' }} /></ul>
+          <ul>
+            <li className="tool-codex"><BrandIcon id="blender" />{check('blenderMcp', 'Blender MCP')}</li>
+            <Upcoming items={{ github: 'GitHub' }} />
+          </ul>
         </section>
       </div>
     </Window>

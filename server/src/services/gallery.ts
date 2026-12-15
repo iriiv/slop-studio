@@ -24,6 +24,7 @@ export const submissionSchema = z.strictObject({
   description: z.string().trim().min(1, 'Describe this version before submitting it.').max(5000),
   kind: z.enum(['model', 'art', 'animation']),
   taskId: z.string().max(128).optional(),
+  conceptId: z.string().max(128).optional(),
 });
 export const decisionSchema = z.strictObject({
   status: z.enum(['approved', 'rejected', 'changes']),
@@ -130,12 +131,42 @@ export async function saveGeneratedImage(project: Project, task: Task, output: I
   return { item, files: ['artifacts/' + task.id + '/' + filename] };
 }
 
+const modelExt = /\.(glb|blend|fbx|obj)$/i;
+
+function validateModel(file: Preview) {
+  const { filename, buffer } = file;
+  const ext = path.extname(filename).toLowerCase();
+  const header = buffer.subarray(0, 2048).toString('utf8');
+  if (!/^[\p{L}\p{N}_ -][\p{L}\p{N}_. -]{0,117}\.(glb|blend|fbx|obj)$/iu.test(filename) ||
+      /^(con|prn|aux|nul|com\d|lpt\d)\./i.test(filename) || buffer.length > MAX_FILE_SIZE ||
+      !(ext === '.glb' && header.startsWith('glTF') && buffer.length >= 20 && buffer.readUInt32LE(8) === buffer.length ||
+        ext === '.blend' && (header.startsWith('BLENDER') || buffer.subarray(0,4).toString('hex') === '28b52ffd' || buffer.subarray(0,2).toString('hex') === '1f8b') ||
+        ext === '.fbx' && /^(Kaydara FBX Binary|;\s*FBX)/.test(header) ||
+        ext === '.obj' && /^v\s+[-+.\d]/m.test(buffer.toString('utf8')))) {
+    throw new ApiError(400, 'Choose a valid GLB, BLEND, FBX or OBJ with a simple filename, up to 25 MiB.');
+  }
+}
+
+function versionFolder(item: GalleryItem) {
+  return item.storage === 'assets' ? ['assets', 'studio-gallery', item.assetTaskId || item.taskId || 'unassigned', item.id] : [STORAGE, item.id];
+}
+
+export async function getModel(project: Project, itemId: string) {
+  const item = galleryItem(project, itemId);
+  const model = item.modelFile;
+  if (!model || path.basename(model.filename) !== model.filename || !modelExt.test(model.filename)) throw new ApiError(404, 'Model not found.');
+  const folder = await directory(project, versionFolder(item));
+  const buffer = await readMedia(safeJoin(folder, model.filename));
+  if (digest(buffer) !== model.sha256) throw new ApiError(409, 'Model changed. Submit the new version for review.');
+  return { filename: model.filename, buffer };
+}
+
 export async function getMedia(project: Project, itemId: string, mediaId: string) {
   const item = galleryItem(project, itemId);
   const media = item.media.find(m => m.id === mediaId);
   if (!media) throw new ApiError(404, 'Preview not found.');
   try {
-    const folder = await directory(project, [STORAGE, item.id]);
+    const folder = await directory(project, versionFolder(item));
     const buffer = await readMedia(safeJoin(folder, storedName(media)));
     if (media.sha256 && digest(buffer) !== media.sha256) {
       throw new ApiError(409, 'This file changed after submission. Submit the new version for review.');
@@ -148,12 +179,33 @@ export async function getMedia(project: Project, itemId: string, mediaId: string
 }
 
 /** Keep a snapshot separate from writable task outputs, so later runs cannot change an approved preview. */
-export async function savePreviews(project: Project, input: Submission, task: Task | undefined, files: Preview[], check: () => void) {
+export async function savePreviews(project: Project, input: Submission, task: Task | undefined, outputs: Preview[], check: () => void) {
+  const prior = task && store.state.gallery?.find(i => i.projectId === project.id && i.revisionTaskId === task.id);
+  const conceptId = prior?.conceptId ?? input.conceptId;
+  const assetTaskId = prior?.assetTaskId ?? prior?.taskId ?? input.taskId ?? task?.id;
+  if (conceptId) {
+    const concept = galleryItem(project, conceptId);
+    if (concept.status !== 'approved' || concept.playtest || concept.modelFile || !concept.media.some(m => m.kind === 'image') || input.kind !== 'model') {
+      throw new ApiError(409, 'Choose an approved concept image for this model.');
+    }
+    await getMedia(project, concept.id, concept.media.find(m => m.kind === 'image')!.id);
+  }
+  const models = outputs.filter(f => modelExt.test(f.filename));
+  const files = outputs.filter(f => !modelExt.test(f.filename));
+  const model = models[0];
+  if (conceptId && !model) throw new ApiError(400, 'Attach a 3D file for this concept.');
+  if (model) {
+    if (models.length > 1 || input.kind !== 'model') throw new ApiError(400, 'Submit one model per 3D version.');
+    validateModel(model);
+    if (!files.some(f => mediaType(f).startsWith('image/'))) throw new ApiError(400, 'Include an image of this model for review.');
+  }
   if (!files.length || files.length > MAX_FILES) throw new ApiError(400, 'Choose between one and eight previews.');
-  if (files.reduce((total, file) => total + file.buffer.length, 0) > MAX_TOTAL_SIZE) {
+  if (outputs.reduce((total, file) => total + file.buffer.length, 0) > MAX_TOTAL_SIZE) {
     throw new ApiError(413, 'Keep the combined previews under 100 MiB.');
   }
   const item: GalleryItem = {
+    storage: 'assets', conceptId, assetTaskId,
+    ...(model ? { modelFile: { filename: model.filename, size: model.buffer.length, sha256: digest(model.buffer) } } : {}),
     id: newId(), projectId: project.id, taskId: task?.id ?? null, assigneeId: task?.assigneeId ?? null,
     title: input.title, description: input.description, kind: input.kind, status: 'pending', createdAt: now(),
     media: files.map(file => ({
@@ -161,7 +213,7 @@ export async function savePreviews(project: Project, input: Submission, task: Ta
       sha256: digest(file.buffer),
     })),
   };
-  const root = await directory(project, [STORAGE], true);
+  const root = await directory(project, versionFolder(item).slice(0, -1), true);
   const folder = safeJoin(root, item.id);
   await fs.mkdir(folder);
   try {
@@ -169,9 +221,11 @@ export async function savePreviews(project: Project, input: Submission, task: Ta
       const file = safeJoin(folder, storedName(media));
       await fs.writeFile(file, files[index].buffer, { flag: 'wx' });
     }
+    if (model) await fs.writeFile(safeJoin(folder, model.filename), model.buffer, { flag: 'wx' });
     check();
     return item;
   } catch (error) {
+    if (model) await fs.unlink(safeJoin(folder, model.filename)).catch(() => {});
     await Promise.all(item.media.map(media => fs.unlink(safeJoin(folder, storedName(media))).catch(() => {})));
     await fs.rmdir(folder).catch(() => {});
     throw error;
@@ -182,22 +236,23 @@ export async function submitGalleryItem(project: Project, input: Submission, fil
   const task = input.taskId ? store.state.tasks.find(t => t.projectId === project.id && t.id === input.taskId) : undefined;
   if (input.taskId && !task) throw new ApiError(404, 'Task not found in this project.');
   if (project.engine === 'roblox' && task?.kind === 'dev') throw new ApiError(409, 'Run the task in Studio. Only live captures qualify for review.');
+  const existing = task && reviewForTask(task);
   const assignee = task?.assigneeId, started = task?.startedAt;
   const check = () => {
     getProject(project.id);
     if (task && (!store.state.tasks.includes(task) || (task.kind !== 'art' && task.kind !== 'dev') ||
-        !['backlog', 'done', 'review'].includes(task.status) || reviewForTask(task) ||
+        !['backlog', 'done', 'review'].includes(task.status) || reviewForTask(task) !== existing ||
         task.assigneeId !== assignee || task.startedAt !== started)) {
-      throw new ApiError(409, 'Choose an art or development task without an existing gallery entry.');
+      throw new ApiError(409, 'Task changed. Refresh and choose an available art or development task.');
     }
   };
   check();
-  const item = await savePreviews(project, input, task, files.map(file => ({
+  const item = await savePreviews(project, input, existing ? undefined : task, files.map(file => ({
     filename: file.originalname, buffer: file.buffer, mimetype: file.mimetype,
   })), check);
   store.mutate(s => {
     (s.gallery ??= []).push(item);
-    if (task) {
+    if (task && !existing) {
       task.status = 'review';
       task.finishedAt = item.createdAt;
       task.log.push({ id: newId(), ts: item.createdAt, kind: 'status', text: 'Waiting for gallery review.' });
@@ -212,9 +267,9 @@ export async function prepareTaskReview(project: Project, task: Task, roleId: st
   const prefix = `artifacts/${task.id}/`;
   const names = [...new Set(files.filter(file => file.startsWith(prefix))
     .map(file => file.slice(prefix.length))
-    .filter(name => !/[\\/:\x00-\x1f]/.test(name) && !!formats[path.extname(name).toLowerCase()]))];
+    .filter(name => !/[\\/:\x00-\x1f]/.test(name) && (!!formats[path.extname(name).toLowerCase()] || modelExt.test(name))))];
   if (!names.length || !task.startedAt) return;
-  if (names.length > MAX_FILES) throw new ApiError(413, 'Submit at most eight previews per task.');
+  if (names.length > MAX_FILES + 1) throw new ApiError(413, 'Submit at most eight previews per task.');
   const folder = await directory(project, ['artifacts', task.id]);
   const previews: Preview[] = [];
   let total = 0;
@@ -227,7 +282,7 @@ export async function prepareTaskReview(project: Project, task: Task, roleId: st
   }
   const previous = store.state.gallery?.find(item => item.projectId === project.id && item.revisionTaskId === task.id);
   const animated = roleId === 'vfx-animator' || names.some(name => /\.(mp4|webm|gif)$/i.test(name));
-  const kind = previous?.kind ?? (roleId === 'builder-3d' ? 'model' : animated ? 'animation' : 'art');
+  const kind = previous?.kind ?? (roleId === 'builder-3d' || names.some(n => modelExt.test(n)) ? 'model' : animated ? 'animation' : 'art');
   return savePreviews(project, { title: task.title, description: task.description, kind }, task, previews,
     () => signal.throwIfAborted());
 }

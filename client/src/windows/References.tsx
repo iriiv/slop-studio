@@ -6,7 +6,7 @@ import { referencesOf, useApp } from '../lib/store';
 import { fmtBytes } from '../lib/format';
 import { Button } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
-import { ReviewBoard, type ReviewPage } from './ReviewBoard';
+import { AssetLibrary, ReviewBoard, type ReviewPage } from './ReviewBoard';
 import './references.css';
 
 export const refName = (ref: Reference) => ref.filename.replace(/^[a-f0-9]{8}[-_]/i, '');
@@ -43,7 +43,7 @@ export function ReferencesDrawer({ project, onClose, onPick, action = 'Use image
   const state = useApp(s => s.state)!;
   const items = (state.gallery ?? []).filter(item => item.projectId === project.id);
   const pending = items.filter(item => item.status === 'pending').length;
-  const [tab, setTab] = useState<'review' | 'history' | 'references'>(initialTab ?? 'references');
+  const [tab, setTab] = useState<'review' | 'history' | 'assets' | 'references'>(initialTab ?? 'references');
   const [page, setPage] = useState<ReviewPage>(initialPage ?? null);
   const browsing = tab === 'references';
   const refs = referencesOf(state, project.id).slice().reverse();
@@ -74,7 +74,7 @@ export function ReferencesDrawer({ project, onClose, onPick, action = 'Use image
     else if (page) {
       if ('itemId' in page) {
         const item = items.find(x => x.id === page.itemId);
-        if (item) setTab(item.status === 'pending' ? 'review' : 'history');
+        if (item && tab !== 'assets') setTab(item.status === 'pending' ? 'review' : 'history');
       }
       setPage(null);
     } else onClose();
@@ -127,9 +127,11 @@ export function ReferencesDrawer({ project, onClose, onPick, action = 'Use image
         {initialTab && !nested && <div className="tabs gallery-tabs" role="group" aria-label="Gallery view">
           <button type="button" aria-pressed={tab === 'review'} onClick={() => setTab('review')}>To review <b>{pending}</b></button>
           <button type="button" aria-pressed={tab === 'history'} onClick={() => setTab('history')}>History <b>{items.length - pending}</b></button>
+          <button type="button" aria-pressed={tab === 'assets'} onClick={() => setTab('assets')}>Assets <b>{items.filter(i => !i.playtest).length}</b></button>
           <button type="button" aria-pressed={browsing} onClick={() => setTab('references')}>References <b>{refs.length}</b></button>
         </div>}
-        {!browsing ? <ReviewBoard project={project} items={items} history={tab === 'history'} page={page} open={setPage} /> :
+        {tab === 'assets' && !page ? <AssetLibrary project={project} items={items} open={setPage} /> :
+        !browsing ? <ReviewBoard project={project} items={items} history={tab === 'history'} page={page} open={setPage} /> :
         <div className="gallery-inner">
           {message && <p role="status">{message}</p>}
           {selected ? (

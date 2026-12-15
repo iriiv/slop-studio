@@ -1,3 +1,4 @@
+import { createConnection } from 'node:net';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { homedir } from 'node:os';
@@ -191,7 +192,7 @@ export async function checkIntegrations(force = false): Promise<IntegrationStatu
   if (inflight) return inflight;
   inflight = (async () => {
     const list = runCmd('codex mcp list --json', { timeoutMs: 10000 });
-    const items = await Promise.all([checkCodex(), checkStudio(), checkMcp(list), checkGodot(), checkGodotMcp(list)]);
+    const items = await Promise.all([checkCodex(), checkStudio(), checkMcp(list), checkGodot(), checkGodotMcp(list), checkBlender(list)]);
     cache = { at: Date.now(), items };
     return items;
   })();
@@ -200,4 +201,39 @@ export async function checkIntegrations(force = false): Promise<IntegrationStatu
   } finally {
     inflight = null;
   }
+}
+
+async function checkBlender(list: ReturnType<typeof runCmd>): Promise<IntegrationStatus> {
+  const status = (state: IntegrationStatus['state'], detail: string): IntegrationStatus => ({
+    id: 'blenderMcp', title: 'Blender MCP', state, detail, skillId: null, checkedAt: new Date().toISOString(),
+  });
+  const result = await list;
+  let servers;
+  try { servers = JSON.parse(result.stdout); } catch { return status('warn', 'Cannot read MCP settings. Check Codex CLI.'); }
+  const server = Array.isArray(servers) && servers.find(s => /blender/i.test(s?.name + ' ' + s?.transport?.command));
+  if (!server) return status('missing', 'Register Blender MCP with Codex and start the Blender add-on.');
+  if (server.enabled === false) return status('warn', 'Enable Blender MCP in Codex.');
+  const env = server.transport?.env;
+  const host = env?.BLENDER_HOST || process.env.BLENDER_HOST || '127.0.0.1';
+  const port = Number(env?.BLENDER_PORT || process.env.BLENDER_PORT || 9876);
+  if (server.transport?.type !== 'stdio' || !['localhost', '127.0.0.1'].includes(host) ||
+      !Number.isInteger(port) || port < 1 || port > 65535) return status('warn', 'Registered. Only a local Blender add-on can be verified.');
+  const alive = await new Promise<boolean>(resolve => {
+    const socket = createConnection({ host: '127.0.0.1', port });
+    const timer = setTimeout(() => finish(false), 1800);
+    function finish(ok: boolean) { clearTimeout(timer); socket.destroy(); resolve(ok); }
+    let data = '';
+    socket.on('error', () => finish(false)).on('close', () => finish(false));
+    socket.once('connect', () => socket.write(JSON.stringify({ type: 'ping', params: {} })));
+    socket.on('data', chunk => {
+      data += chunk;
+      if (data.length > 4096) return finish(false);
+      try {
+        const response = JSON.parse(data);
+        finish(response.status === 'success' && response.result?.pong === true);
+      } catch { /* Wait for the complete reply. */ }
+    });
+  });
+  return alive ? status('ok', 'Enabled in Codex. The local Blender add-on responded.')
+    : status('warn', 'Open Blender and start the MCP add-on. No ping response on port ' + port + '.');
 }

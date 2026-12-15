@@ -127,6 +127,14 @@ In **Run team** choose **Yes, choose artwork** before a build, or open **Gallery
 
 The studio saves the generated file in `artifacts/<taskId>/` and a separate review copy in Gallery. Inspect tiling and transparency yourself. **Request changes** creates a task. Open it and choose **Generate image** to send the previous preview and revision notes to Codex. Both generation and approval remain manual, including when automatic approval is on. No images are imported into the game automatically.
 
+## Asset library
+
+**Gallery → Assets** groups project artwork, animations and 3D files by task. Additional submissions have their own approval and leave the original task decision intact. New files are stored under `assets/studio-gallery/<task-id>/<version-id>/`. Existing previews stay in place.
+
+Approve a concept, choose **Add 3D model**, then attach a matching render and one GLB, BLEND, FBX or OBJ file (up to 25 MiB). For an existing model, use **Assets → Add asset**. Download the file from its card or include it in the project ZIP with assets. Each model needs manual review.
+
+**Tools → Blender MCP** checks Codex registration and pings the local add-on on port 9876 or BLENDER_PORT. Start the add-on in Blender and choose **Check again**. This check does not create or export Blender scenes.
+
 ## Gallery review
 
 Before adding any new visual object or 3D model to the game, open **Gallery → Submit preview**. Submit a real image or video of one version. Describe where players will see it, its scale, materials, behavior and any changes since the previous version. For a model, show its silhouette from multiple angles. For motion, include a clip of the action.
@@ -135,7 +143,7 @@ Before adding any new visual object or 3D model to the game, open **Gallery → 
 - **Reject** blocks that version. Keep it out of the game.
 - **Request changes** records the director’s revision prompt. Start the revision separately and submit the result as a new version for a fresh decision.
 
-Pending submissions stay outside the game. Approval never starts a task or inserts an asset automatically. The current Codex runner produces text only. If no preview exists, leave the asset awaiting media. A reference, a prompt or an approved design document cannot stand in for a reviewed asset.
+Pending submissions stay outside the game. Approval never starts a task or inserts an asset automatically. Ordinary text tasks only prepare briefs. Use the dedicated image action to generate artwork. If no preview exists, leave the asset awaiting media. A reference, a prompt or an approved design document cannot stand in for a reviewed asset.
 
 Select **References** above the gallery on the office floor to see reference files or pending previews. The number on the sign counts versions waiting for review. **History** keeps decisions and links to previous versions. The coffee machine opens the creator’s profile separately.
 

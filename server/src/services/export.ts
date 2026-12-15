@@ -15,7 +15,7 @@ import type { Project } from '../../../shared/types';
 import { galleryDecisions, GALLERY_RULE } from './galleryInstructions';
 import { renderInterviewMd } from './interview';
 import { getProject } from './projects';
-import { getMedia } from './gallery';
+import { getMedia, getModel } from './gallery';
 import { communityFiles } from './skillFiles';
 
 const MiB = 1024 ** 2;
@@ -62,7 +62,7 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
       if (item.name.startsWith('.') && name !== '.agents') continue;
       if (/[:\\\x00-\x1f]|[. ]$/.test(item.name) || PRIVATE_NAME.test(item.name)) continue;
       if (item.isDirectory()) {
-        if (prefix === 'godot/') continue;
+        if (prefix === 'godot/' || name === 'assets/studio-gallery') continue;
         if (!prefix && !(project.engine === 'godot' && name === 'godot') && !['docs', 'prompts', '.agents'].includes(name) && !(withAssets && name === 'assets')) continue;
         if (name.startsWith('.agents/') && !/^\.agents\/(?:roles|skills(?:\/slop-[\w-]+)?)$/.test(name)
           && !(prefix === '.agents/skills/' && community.has(item.name + '/SKILL.md'))) continue;
@@ -110,8 +110,17 @@ async function filesFor(project: Project, references: Set<string>, summaryOnly: 
   if (withAssets) {
     const gallery = (store.state.gallery ?? []).filter(item => item.projectId === project.id);
     for (const item of gallery) {
+      if (item.modelFile) {
+        const name = 'assets/studio-gallery/' + (item.assetTaskId || item.taskId || 'unassigned') + '/' + item.id + '/' + item.modelFile.filename;
+        const read = async () => (await getModel(project, item.id)).buffer;
+        const size = (await read()).length;
+        total += size;
+        if (entries.size >= MAX_FILES || total > MAX_BYTES) throw new ApiError(413, LIMIT_MESSAGE);
+        entries.set(name, { name, size, read });
+      }
       for (const [index, media] of item.media.entries()) {
-        const name = `gallery/${item.id}/${index + 1}-${media.filename}`;
+        const folder = item.storage === 'assets' ? `assets/studio-gallery/${item.assetTaskId || item.taskId || "unassigned"}` : "gallery";
+        const name = `${folder}/${item.id}/${index + 1}-${media.filename}`;
         const read = async () => (await getMedia(project, item.id, media.id)).buffer;
         const size = (await read()).length;
         total += size;

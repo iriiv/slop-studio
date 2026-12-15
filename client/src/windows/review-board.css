@@ -85,3 +85,11 @@
   .review-fields { grid-template-columns: minmax(0,1fr); }
   .review-actions .btn { flex-grow: 1; }
 }
+
+.asset-group, .asset-entry { display: grid; min-width: 0; gap: 12px; align-content: start; overflow-wrap: anywhere; }
+.asset-entry .review-tile { width: 100%; }
+.asset-download { color: var(--carpet-dark); text-decoration: underline; overflow-wrap: anywhere; }
+.asset-download:hover { color: var(--ink); }
+.model-picker { width: 100%; font: inherit; color: inherit; }
+.model-picker::file-selector-button { font: inherit; background: var(--paper); color: var(--ink); border: 2px solid currentColor; padding: 6px 12px; cursor: pointer; }
+.model-picker::file-selector-button:hover { color: var(--carpet-dark); }

@@ -2,6 +2,7 @@ import type { AppState } from '../../../shared/types';
 
 export const GALLERY_RULE = [
   'Before adding any new visual object or 3D model to the game, submit a real image or video preview and a detailed description via Gallery → Submit preview.',
+  'For 3D work, first request approval of the concept image. Then submit the exported GLB, BLEND, FBX or OBJ together with a matching render for separate model approval. List both outputs in artifacts/<taskId>/ when file tools are available. Never treat a concept as an approved model.',
   'Wait for the director’s decision on that exact version. Approve permits that version only. Reject blocks it.',
   'For Request changes, use the director’s prompt to create a new version and submit it for fresh approval.',
   'If you cannot verify approval, stop before integration and ask the director. Never start work automatically.',
@@ -20,6 +21,7 @@ export function galleryDecisions(projectId: string, state: AppState, limit: numb
     .slice(0, limit)
     .map((item) => ({
       id: item.id,
+      modelFile: item.modelFile?.filename,
       title: item.title.slice(0, 100),
       kind: item.kind,
       status: item.status,

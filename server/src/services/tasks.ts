@@ -9,7 +9,7 @@ import { taskRoute, TIER_LABELS, type ModelRoute } from '../../../shared/models'
 import { POWER_LEVELS } from '../../../shared/power';
 import { roleById, rolesTaking } from '../../../shared/roles';
 import type { ActivityKind, Employee, GalleryItem, Project, Task, TaskKind } from '../../../shared/types';
-import { getMedia, galleryItem, prepareTaskReview, reviewForTask, type GalleryDecision } from './gallery';
+import { getModel, getMedia, galleryItem, prepareTaskReview, reviewForTask, type GalleryDecision } from './gallery';
 import { setApproved, assertDocPath, docRecord, touch } from './projects';
 
 const FINISHED: Task['status'][] = ['done', 'failed', 'cancelled'];
@@ -182,6 +182,7 @@ export async function approveTask(project: Project, task: Task, automatic = fals
   }
   if (item) {
     if (!item.media.length) throw new ApiError(409, 'Missing preview.');
+    if (item.modelFile) await getModel(project, item.id);
     for (const media of item.media) await getMedia(project, item.id, media.id);
     if (!current()) return;
     decideGalleryItem(project, item.id, { status: 'approved', feedback: automatic ? 'Auto-approved' : undefined });
@@ -198,7 +199,7 @@ export async function approveTask(project: Project, task: Task, automatic = fals
 }
 
 export async function autoReview(project: Project, task: Task) {
-  if (!project.autoApprove || task.status !== 'review' || task.imageKind) return;
+  if (!project.autoApprove || task.status !== 'review' || task.imageKind || reviewForTask(task)?.kind === 'model') return;
   if (project.engine === 'godot' && (task.kind === 'dev' || task.kind === 'qa')) return;
   const verdict = reviewForTask(task)?.playtest?.verdict;
   if (reviewForTask(task)?.playtest && verdict !== 'pass') return;

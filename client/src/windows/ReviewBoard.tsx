@@ -10,7 +10,7 @@ import { Button, Field, Portrait } from '../ui/kit';
 import { Icon, PixelArt } from '../ui/PixelArt';
 import './review-board.css';
 
-export type ReviewPage = { itemId: string; submitted?: GalleryItem } | { submit: true; taskId?: string } | null;
+export type ReviewPage = { itemId: string; submitted?: GalleryItem } | { submit: true; taskId?: string; conceptId?: string } | null;
 type BoardProps = {
   project: Project;
   items: GalleryItem[];
@@ -49,13 +49,63 @@ const pedestal = [
   '....bbbbbbbbbbbb.....',
 ];
 
+function ModelLink({ item }: { item: GalleryItem }) {
+  if (!item.modelFile) return null;
+  return <a className="asset-download" download={item.modelFile.filename}
+    href={API_BASE + P(item.projectId) + '/gallery/' + item.id + '/model'}>
+    Download {item.modelFile.filename} · {fmtBytes(item.modelFile.size)}
+  </a>;
+}
+
+export function AssetLibrary({ project, items, open }: Pick<BoardProps, 'project' | 'items' | 'open'>) {
+  const tasks = tasksOf(useApp(s => s.state)!, project.id);
+  const [filter, setFilter] = useState('all');
+  const groups = new Map<string, GalleryItem[]>();
+  for (const item of [...items].reverse()) {
+    if (item.playtest || (filter !== 'all' && item.kind !== filter)) continue;
+    const key = item.assetTaskId ?? item.taskId ?? '';
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key)!.push(item);
+  }
+  return <div className="gallery-inner review-board">
+    <div className="review-heading"><strong>Assets by task</strong>
+      <Button icon="plus" variant="carpet" onClick={() => open({ submit: true })}>Add asset</Button>
+    </div>
+    <div className="row" role="group" aria-label="Asset type">
+      {Object.entries({ all: 'All', art: 'Art', model: '3D models', animation: 'Animation' }).map(([key, label]) =>
+        <Button key={key} size="sm" variant={filter === key ? 'carpet' : 'default'} aria-pressed={filter === key}
+          onClick={() => setFilter(key)}>{label}</Button>)}
+    </div>
+    {!groups.size && <div className="review-empty"><strong>No assets here yet</strong>
+      <p>Add a render and its 3D file or generate artwork in To review. Link a task to keep its files together.</p></div>}
+    {[...groups].map(([id, entries]) => <section key={id} className="asset-group">
+      <h3>{id ? tasks.find(t => t.id === id)?.title ?? entries[0].title : 'Unassigned'}</h3>
+      <div className="review-grid">{entries.map(item => {
+        const image = item.media.findIndex(m => m.kind === 'image');
+        return <div key={item.id} className="asset-entry">
+          <button className="review-tile" type="button" onClick={() => open({ itemId: item.id })}>
+            <span className="review-cover">{image >= 0 ? <img loading="lazy" alt="" src={mediaUrl(item, image)} />
+              : <video muted preload="metadata" src={mediaUrl(item, 0) + '#t=0.1'} />}
+              <span>{kinds[item.kind]}{item.kind === 'model' && !item.modelFile && ' · Preview only'}</span>
+            </span>
+            <strong>{item.title}</strong>
+            <span className={'review-state ' + item.status}>{statuses[item.status]}</span>
+          </button>
+          {item.modelFile ? <ModelLink item={item} /> :
+            <a className="asset-download" href={mediaUrl(item, 0) + '?download=1'} download>Download {item.media[0].filename}</a>}
+        </div>;
+      })}</div>
+    </section>)}
+  </div>;
+}
+
 export function ReviewBoard({ project, items, history, page, open }: BoardProps) {
   const state = useApp(s => s.state)!;
   const tasks = tasksOf(state, project.id);
   if (page && 'submit' in page) {
     const available = tasks.filter(t => (t.kind === 'art' || (project.engine !== 'roblox' && t.kind === 'dev'))
-      && ['backlog', 'review', 'done'].includes(t.status) && !items.some(i => i.taskId === t.id));
-    return <SubmitPreview project={project} tasks={available.reverse()} taskId={page.taskId}
+      && ['backlog', 'review', 'done'].includes(t.status));
+    return <SubmitPreview project={project} tasks={available.reverse()} taskId={page.taskId} concept={items.find(i => i.id === page.conceptId)}
       previous={items.filter(item => item.revisionTaskId)} open={open} />;
   }
   if (page) {
@@ -110,6 +160,7 @@ function Preview({ project, item, items, tasks, open }: Pick<BoardProps, 'projec
   const remaining = item.playtest ? item.media.filter(m => !viewed.includes(m.id)).length : 0;
   const source = mediaUrl(item, index);
   const [failed, setFailed] = useState(false);
+  const linkedTask = item.taskId ?? item.assetTaskId;
   const previous = item.taskId && items.find(i => i.revisionTaskId === item.taskId);
   const revision = tasks.find(t => t.id === item.revisionTaskId);
   const next = item.revisionTaskId && items.find(i => i.taskId === item.revisionTaskId);
@@ -124,9 +175,11 @@ function Preview({ project, item, items, tasks, open }: Pick<BoardProps, 'projec
     <div className="review-meta">
       {artist && <><Portrait employee={artist} size={24} />{artist.name} · </>}
       {item.playtest ? (item.playtest.kind === 'qa' ? 'QA playtest' : 'Studio build') : kinds[item.kind]} · {fmtWhen(item.createdAt)}
-      {item.taskId && tasks.some(t => t.id === item.taskId) &&
-        <button type="button" onClick={() => showTask(item.taskId!)}>Open task</button>}
+      {linkedTask && tasks.some(t => t.id === linkedTask) &&
+        <button type="button" onClick={() => showTask(linkedTask!)}>Open task</button>}
     </div>
+    <ModelLink item={item} />
+    {item.conceptId && <Button variant="ghost" onClick={() => open({ itemId: item.conceptId! })}>View approved concept</Button>}
     <div className="review-stage">
       <div className="gallery-media">
         {failed ? <p role="alert">Cannot display this file. Check the project folder or download it below.</p> :
@@ -164,6 +217,8 @@ function Preview({ project, item, items, tasks, open }: Pick<BoardProps, 'projec
       <div className="row">
         {next ? <Button variant="carpet" onClick={() => open({ itemId: next.id })}>View next version</Button> :
           revision && <Button icon="checklist" variant="carpet" onClick={() => showTask(revision.id)}>Open revision task</Button>}
+        {item.status === 'approved' && !item.playtest && !item.modelFile && item.media.some(m => m.kind === 'image') &&
+          <Button icon="plus" onClick={() => open({ submit: true, conceptId: item.id, taskId: item.assetTaskId ?? item.taskId ?? undefined })}>Add 3D model</Button>}
         <Button onClick={() => open(null)}>Back to queue</Button>
       </div>
     </>}
@@ -231,9 +286,10 @@ function LocalPreview({ file, remove, disabled }: { file: File; remove: () => vo
   </div>;
 }
 
-function SubmitPreview({ project, tasks, previous, taskId, open }: Pick<BoardProps, 'project' | 'open'> & {
+function SubmitPreview({ project, tasks, previous, taskId, concept, open }: Pick<BoardProps, 'project' | 'open'> & {
   tasks: Task[];
   previous: GalleryItem[];
+  concept?: GalleryItem;
   taskId?: string;
 }) {
   const [linked, setLinked] = useState(taskId ?? '');
@@ -242,14 +298,15 @@ function SubmitPreview({ project, tasks, previous, taskId, open }: Pick<BoardPro
   const [title, setTitle] = useState<string>();
   const [description, setDescription] = useState('');
   const [kind, setKind] = useState<GalleryItem['kind']>();
+  const [model, setModel] = useState<File>();
   const [files, setFiles] = useState<File[]>([]);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
   const [drag, setDrag] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
-  const name = title ?? prior?.title ?? task?.title ?? '';
+  const name = title ?? prior?.title ?? task?.title ?? concept?.title ?? '';
   const category = prior?.kind ?? kind ?? 'model';
-  const canSend = !saving && name.trim() && description.trim() && files.length && (!linked || task);
+  const canSend = !saving && (!(concept || prior?.conceptId) || model) && name.trim() && description.trim() && files.length && (!linked || task);
 
   function attach(incoming: File[]) {
     if (saving || !incoming.length) return;
@@ -267,8 +324,8 @@ function SubmitPreview({ project, tasks, previous, taskId, open }: Pick<BoardPro
     if (!canSend) return;
     setSaving(true);
     try {
-      const item = await api.upload<GalleryItem>(P(project.id) + '/gallery', files, {
-        title: name.trim(), description: description.trim(), kind: category, ...(linked ? { taskId: linked } : {}),
+      const item = await api.upload<GalleryItem>(P(project.id) + '/gallery', category === 'model' && model ? [...files, model] : files, {
+        title: name.trim(), description: description.trim(), kind: category, ...(concept ? { conceptId: concept.id } : {}), ...(linked ? { taskId: linked } : {}),
       });
       open({ itemId: item.id, submitted: item });
     } catch (err) {
@@ -283,23 +340,24 @@ function SubmitPreview({ project, tasks, previous, taskId, open }: Pick<BoardPro
     onDragLeave={() => setDrag(false)}
     onDrop={e => { e.preventDefault(); setDrag(false); attach([...e.dataTransfer.files]); }}>
     <p className="soft">Show one version per submission. Include the angles or motion you want the director to review.</p>
+    {concept && <p>Approved concept · {concept.title}. Attach the model and a render of the finished version.</p>}
     <div className="review-fields">
       <Field label="Asset type">
-        <span className="px px--sunken"><select className="input" value={category} disabled={saving || Boolean(prior)}
-          onChange={e => setKind(e.target.value as GalleryItem['kind'])}>
+        <span className="px px--sunken"><select className="input" value={category} disabled={saving || Boolean(prior || concept)}
+          onChange={e => { setModel(undefined); setKind(e.target.value as GalleryItem['kind']); }}>
           {Object.entries(kinds).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select></span>
       </Field>
       <Field label="Art or code task">
         <span className="px px--sunken"><select className="input" value={linked} disabled={saving}
-          onChange={e => { setLinked(e.target.value); setKind(undefined); }}>
+          onChange={e => { setLinked(e.target.value); setKind(undefined); setModel(undefined); }}>
           <option value="">No linked task</option>
           {linked && !task && <option disabled value={linked}>Task unavailable</option>}
           {tasks.map(t => <option key={t.id} value={t.id}>{t.title}</option>)}
         </select></span>
       </Field>
     </div>
-    {linked && !task && <p role="alert">This task is unavailable or already has a preview. Choose a different task.</p>}
+    {linked && !task && <p role="alert">This task is unavailable. Choose a different task.</p>}
     {prior && <div className="review-feedback"><strong>Requested changes</strong><p>{prior.feedback}</p></div>}
     <Field label="Title">
       <span className="px px--sunken"><input className="input" required maxLength={120} value={name}
@@ -310,6 +368,11 @@ function SubmitPreview({ project, tasks, previous, taskId, open }: Pick<BoardPro
         disabled={saving} onChange={e => setDescription(e.target.value)}
         placeholder="Describe the object, its size, materials, place in the game and any changes since the last version." /></span>
     </Field>
+    {category === 'model' && <Field label={concept || prior?.conceptId ? "3D file" : "3D file · optional for concept previews"}>
+      <input key={linked} className="model-picker" type="file" accept=".glb,.blend,.fbx,.obj" disabled={saving}
+        onChange={e => { setModel(e.target.files?.[0]); setError(''); }} />
+      <small>GLB, BLEND, FBX or OBJ · up to 25 MiB. Include a matching image below for approval.</small>
+    </Field>}
     <input ref={picker} hidden multiple type="file" accept={accepted}
       onChange={e => { attach([...(e.target.files ?? [])]); e.target.value = ''; }} />
     <button className={'dropzone' + (drag ? ' is-drag' : '')} type="button" disabled={saving || files.length === 8}

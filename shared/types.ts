@@ -57,6 +57,10 @@ export interface Reference {
 }
 
 export interface GalleryItem {
+  storage?: 'assets';
+  assetTaskId?: string;
+  conceptId?: string;
+  modelFile?: { filename: string; sha256: string; size: number };
   playtest?: { build: string; kind: 'dev' | 'qa'; place: string; verdict?: 'pass' | 'fail' | 'uncertain'; reason?: string };
   id: string;
   projectId: string;
@@ -199,7 +203,7 @@ export interface DocInfo {
   summary: string;
 }
 
-export type IntegrationId = 'codex' | 'studio' | 'robloxMcp' | 'godot' | 'godotMcp';
+export type IntegrationId = 'codex' | 'studio' | 'robloxMcp' | 'godot' | 'godotMcp' | 'blenderMcp';
 export type IntegrationState = 'ok' | 'warn' | 'missing';
 
 export interface IntegrationStatus {
