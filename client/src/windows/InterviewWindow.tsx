@@ -8,7 +8,7 @@ import { Button } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { ReferencesDrawer } from './References';
-import { briefLabels, clarificationDue, INTERVIEW_ROUNDS, missingEssentials, QUICK_IDS, remainingQuestions, remainingSections } from '@shared/interview';
+import { BRIEF_IDS, briefLabels, clarificationDue, INTERVIEW_ROUNDS, missingEssentials, QUICK_IDS, remainingQuestions, remainingSections } from '@shared/interview';
 import { gameIdea } from '@shared/idea';
 
 const visibleQuestions = (iv: Interview) => iv.rounds.flatMap(r => r.questions.filter(q =>
@@ -172,7 +172,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       {!done && !active && <>
         <h2>Welcome to {project.name}</h2>
         {project.assistant === 'local' ? <>
-          <p>Start with eight questions about what players do, how they win and what to build first.</p>
+          <p>Make eight decisions about gameplay and scope. You can also describe your visual style.</p>
           <p>Review your brief, export it or add details about the world, visuals, sound and technology.</p>
         </> : <p>Turn your idea into a game plan in nine sections.</p>}
         <small>Saved on this computer · Skip any question or finish early</small>
@@ -221,10 +221,11 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         </div>
         <section className="brief-sheet" aria-label="First playable brief">
           <h3>{project.name}</h3>
-          <dl>{QUICK_IDS.map(id => {
+          <dl>{BRIEF_IDS.map(id => {
             const a = iv.answers.find(item => item.questionId === id);
             const text = id === 'core-0' ? idea : [a?.option, a?.text.trim()].filter(Boolean).join(' — ');
             const target = questions.findIndex(question => question.id === id);
+            if (id === 'art-0' && (!text || a?.delegated)) return null;
             return <div key={id}><dt>{briefLabels[id]}</dt><dd>{!gaps.includes(id) ? text : target < 0 ?
               'Undecided' : <button disabled={busy} onClick={() => start(target)} aria-label={'Decide ' + briefLabels[id]}>Decide ↗</button>}</dd></div>;
           })}</dl>
@@ -282,7 +283,7 @@ function QuestionFields({
           rows={3} maxLength={question.id === 'core-0' ? 20000 : 5000}
           aria-label={question.text}
           aria-describedby={question.hint ? "question-hint" : undefined}
-          placeholder="Write your answer…"
+          placeholder={question.id === 'art-0' ? 'Describe your visual style (optional)…' : 'Write your answer…'}
           value={value.text}
           onChange={(event) => onChange({ ...value, delegated: false, text: event.target.value })}
         />

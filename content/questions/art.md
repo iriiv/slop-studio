@@ -1,7 +1,7 @@
 # Art direction
 
-What visual style fits this world?
-hint: Describe the shapes, colors or materials that define the look.
+How do you picture the visual style of your game?
+hint: Describe your own style, such as PSX horror with low-resolution textures and heavy fog. Choose a preset if it fits, or skip this question.
 options: Cartoon | Low poly | Pixel art | Realistic | Hand-drawn
 
 Which visual detail should the artist borrow from your references?

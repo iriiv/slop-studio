@@ -3,9 +3,10 @@ import type { Interview, Question } from './types';
 
 // Keep the topic indices of saved interviews stable. The starter round reuses
 // their question IDs, which remainingSections already excludes on continuation.
-export const QUICK_IDS = ['core-0', 'core-7', 'core-1', 'core-10', 'mechanics-7', 'mechanics-1', 'scope-0', 'scope-5'];
+export const BRIEF_IDS = ['core-0', 'core-7', 'art-0', 'core-1', 'core-10', 'mechanics-7', 'mechanics-1', 'scope-0', 'scope-5'];
+export const QUICK_IDS = BRIEF_IDS.filter(id => id !== 'art-0');
 export const briefLabels: Record<string, string> = {
-  'core-0': 'Game idea', 'core-7': 'Genre', 'core-1': 'First action', 'core-10': 'Core loop',
+  'core-0': 'Game idea', 'core-7': 'Genre', 'art-0': 'Visual style', 'core-1': 'First action', 'core-10': 'Core loop',
   'mechanics-7': 'Win condition', 'mechanics-1': 'Mistakes', 'scope-0': 'First build', 'scope-5': 'Success test',
 };
 
@@ -82,7 +83,14 @@ export function sectionIds(section: number, iv: Interview) {
     'audio-3': sound !== 'silence' && sound !== 'effects only',
     'mechanics-2': /multiplayer|co-op|coop|competitive/.test(mode),
   };
-  return INTERVIEW_ROUNDS[section].ids.filter(id => show[id] !== false);
+  const ids = INTERVIEW_ROUNDS[section].ids.filter(id => show[id] !== false);
+  // Ask about style alongside genre in new interviews. Preserve the position
+  // of older drafts that saved it in Visual direction, including their cursor.
+  const concept = iv.rounds.find(r => r.section === 0);
+  const earlyStyle = iv.rounds.length === 0 || concept?.questions.some(q => q.id === 'art-0');
+  if (earlyStyle && section === 0) ids.splice(ids.indexOf('core-7') + 1, 0, 'art-0');
+  if (earlyStyle && section === 5) return ids.filter(id => id !== 'art-0');
+  return ids;
 }
 
 // Preserve old rounds and only schedule questions that have not been asked.

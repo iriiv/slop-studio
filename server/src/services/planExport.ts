@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { currentPlanStage, planItems } from '../../../shared/gamePlan';
 import { gameIdea } from '../../../shared/idea';
-import { briefLabels, missingEssentials, QUICK_IDS } from '../../../shared/interview';
+import { BRIEF_IDS, briefLabels, missingEssentials } from '../../../shared/interview';
 import { ROADMAP } from '../../../shared/stages';
 import type { Interview, Project } from '../../../shared/types';
 import { content } from '../content/loader';
@@ -28,7 +28,7 @@ export function interviewSummary(project: Project, iv: Interview) {
   for (const id of missingEssentials(iv, idea)) {
     if (!open.has(id)) open.set(id, prompts.get(id)!);
   }
-  const brief = QUICK_IDS.slice(1).filter(id => resolved.has(id)).map(id =>
+  const brief = BRIEF_IDS.slice(1).filter(id => resolved.has(id)).map(id =>
     '- **' + briefLabels[id] + '** — ' + resolved.get(id)!.replace(/\s+/g, ' '));
   return { idea, brief, decisions, open: [...open.values()] };
 }

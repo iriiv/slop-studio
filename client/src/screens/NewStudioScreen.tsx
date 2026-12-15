@@ -136,7 +136,7 @@ export default function NewStudioScreen() {
           <StudioLogo size={44} />
           <h2>What happens next?</h2>
           <ol>
-            <li>{assistant === 'local' ? 'Start with eight questions about your first playable game.' : 'Explore gameplay and art at Reception. Skip any question.'}</li>
+            <li>{assistant === 'local' ? 'Make eight gameplay decisions and optionally describe your visual style.' : 'Explore gameplay and art at Reception. Skip any question.'}</li>
             <li>Review your brief. Add details about the world, visuals and sound whenever you like.</li>
             <li>Download a ZIP with your Markdown plan and references, or include agent files for a handoff.</li>
           </ol>

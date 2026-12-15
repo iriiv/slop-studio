@@ -95,7 +95,7 @@ async function interview(page) {
     const number = Number(await progress.getAttribute('aria-valuenow'));
     const total = Number(await progress.getAttribute('aria-valuemax'));
     assert.ok(number > 0 && number <= total, id);
-    if (index < 8) assert.deepEqual([number, total], [index + 1, 8], id);
+    if (index < 9) assert.deepEqual([number, total], [index + 1, 9], id);
     if (index === 0) assert.equal(await field.inputValue(), pitch);
 
     if (id === 'mechanics-0') {
@@ -121,10 +121,10 @@ async function interview(page) {
     const options = await choices.getByRole('button').allInnerTexts();
     const value = [option, answer].filter(Boolean).join(' — ');
     transcript.push({ id, question, section, options, value, hint: hint.join(' ') });
-    if (['core-7', 'mechanics-8', 'scope-6'].includes(id)) await snap(page, id);
+    if (['core-7', 'art-0', 'mechanics-8', 'scope-6'].includes(id)) await snap(page, id);
     if (index === script.length - 1) assert.equal(number, total);
-    await button(page, index === 7 || index === script.length - 1 ? 'Save plan' : 'Next').click();
-    if (index === 7) {
+    await button(page, index === 8 || index === script.length - 1 ? 'Save plan' : 'Next').click();
+    if (index === 8) {
       await page.getByRole('heading', { name: 'Your plan is ready' }).waitFor();
       const sheet = page.getByRole('region', { name: 'First playable brief' });
       assert.deepEqual(await sheet.locator('dd').allTextContents(), transcript.map(q => q.value));
@@ -134,6 +134,7 @@ async function interview(page) {
       const gdd = new TextDecoder().decode(quick['docs/01-gdd.md']);
       const overview = new TextDecoder().decode(quick['START-HERE.md']);
       for (const { value } of transcript) assert.ok(gdd.includes(value) && overview.includes(value), value);
+      assert.ok(new TextDecoder().decode(quick['docs/06-art-bible.md']).includes(script[2][2]));
       await button(page, 'Back').click();
       await button(page, 'Add details').click();
     }
@@ -205,6 +206,8 @@ async function finishEarly(page) {
   await button(page, 'Next').click();
   await page.getByRole('heading', { name: questions.get('core-7') }).waitFor();
   await button(page, 'Skip').click();
+  await page.getByRole('heading', { name: questions.get('art-0') }).waitFor();
+  await button(page, 'Skip').click();
   const firstAction = script.find(([id]) => id === 'core-1')[2];
   await page.getByRole('textbox', { name: questions.get('core-1') }).fill(firstAction);
   await button(page, 'Finish early').click();
@@ -219,8 +222,8 @@ async function finishEarly(page) {
   const open = brief.split('## Open questions')[1].split('## Team')[0];
   assert.ok(open.includes(questions.get('core-7')), 'Skipped genre should be an open question');
   assert.ok(brief.includes(questions.get('core-1') + ' ' + firstAction));
-  for (const [id] of script.slice(0, 8)) {
-    if (['core-0', 'core-1'].includes(id)) continue;
+  for (const [id] of script.slice(0, 9)) {
+    if (['core-0', 'core-1', 'art-0'].includes(id)) continue;
     assert.ok(open.includes(questions.get(id)) && new TextDecoder().decode(compact['START-HERE.md']).includes(questions.get(id)), id);
   }
   assert.ok(!brief.includes(name) && !brief.includes('palette.txt'), 'Project data leaked into second ZIP');
@@ -230,8 +233,11 @@ async function finishEarly(page) {
   await page.getByRole('heading', { name: questions.get('core-7') }).waitFor();
   await button(page, 'Puzzle').click();
   await button(page, 'Next').click();
+  await page.getByRole('textbox', { name: questions.get('art-0') }).fill('PSX horror');
+  await button(page, 'Next').click();
   assert.equal(await page.getByRole('textbox', { name: questions.get('core-1') }).inputValue(), firstAction);
   await button(page, 'Finish early').click();
+  await page.getByRole('region', { name: 'First playable brief' }).getByText('PSX horror').waitFor();
   await page.getByLabel('Optional topic').selectOption({ label: 'Audio' });
   await button(page, 'Add details').click();
   await page.getByRole('heading', { name: questions.get('audio-0') }).waitFor();

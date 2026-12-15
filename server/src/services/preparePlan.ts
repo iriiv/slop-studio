@@ -1,5 +1,5 @@
 import { engineNames, type Project } from '../../../shared/types';
-import { INTERVIEW_ROUNDS, missingEssentials, questionMap, QUICK_IDS } from '../../../shared/interview';
+import { BRIEF_IDS, INTERVIEW_ROUNDS, missingEssentials, questionMap } from '../../../shared/interview';
 import { gameIdea, legacyIdea } from '../../../shared/idea';
 import { content } from '../content/loader';
 import { hashText } from '../lib/ids';
@@ -52,9 +52,9 @@ function planFiles(project: Project) {
 
   // Lead with the playable decisions regardless of the order in which the director answered.
   // Older mixed interviews can have a separate core-0 answer alongside the project pitch.
-  const brief = QUICK_IDS.filter(id => resolved(id) && (id !== 'core-0' || legacyIdea(iv)));
+  const brief = BRIEF_IDS.filter(id => resolved(id) && (id !== 'core-0' || legacyIdea(iv)) && (id !== 'art-0' || decision(id)));
   const detailIds = new Set(questions.keys());
-  for (const id of QUICK_IDS) detailIds.delete(id);
+  for (const id of BRIEF_IDS) detailIds.delete(id);
   const details = INTERVIEW_ROUNDS.flatMap(({ title }, index) =>
     group(title, topics(index).filter(id => detailIds.delete(id))));
 

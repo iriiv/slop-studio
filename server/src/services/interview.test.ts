@@ -33,7 +33,7 @@ test('nine focused rounds cover every topic and preserve the latest answer on di
   const iv = interviewOf(project.id);
   assert.equal(startInterview(project).id, first.id);
   const expected = [
-    ['core'],
+    ['core', 'art'],
     ['core', 'mechanics'],
     ['story'],
     ['story', 'art'],

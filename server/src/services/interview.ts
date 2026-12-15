@@ -6,7 +6,7 @@ import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { AREAS, areaById, type Area } from '../../../shared/areas';
 import { gameIdea, legacyIdea } from '../../../shared/idea';
-import { INTERVIEW_ROUNDS as ROUNDS, QUICK_IDS, remainingSections, sectionIds, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
+import { INTERVIEW_ROUNDS as ROUNDS, BRIEF_IDS, remainingSections, sectionIds, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
 import type { Answer, Interview, InterviewRound, Project, Reference } from '../../../shared/types';
 import { promptMd, touch } from './projects';
 
@@ -38,7 +38,7 @@ export function interviewOf(projectId: string): Interview {
 export { computeCoverage, isComplete };
 
 function createRound(iv: Interview, quick = false, topic?: { section: number; ids: string[] }): InterviewRound {
-  const { section, ids } = quick ? { section: undefined, ids: QUICK_IDS } : topic ?? remainingSections(iv)[0];
+  const { section, ids } = quick ? { section: undefined, ids: BRIEF_IDS } : topic ?? remainingSections(iv)[0];
   const round: InterviewRound = {
     ...(quick && { quick: true }),
     ...(topic && { singleTopic: true }),
