@@ -17,7 +17,7 @@ Connect **Codex** to assign tasks to specialists, follow their conversations and
 
 ## Desktop app
 
-Choose your download from the [latest release](https://github.com/iriiv/slop-studio/releases/latest). The app includes the interface, local server and Electron runtime. Install Codex CLI and game engines separately to use their integrations.
+Choose your download from the [latest release](https://github.com/iriiv/slop-studio/releases/latest). The app includes the interface, local server and Electron runtime. Open **Tools** to check for Codex on this computer. Install the game engines separately.
 
 | Platform | Package |
 | --- | --- |
@@ -25,7 +25,7 @@ Choose your download from the [latest release](https://github.com/iriiv/slop-stu
 | macOS | DMG for Apple Silicon (arm64) or Intel (x64) |
 | Linux x64 | AppImage or Debian package |
 
-Preview builds are unsigned. Windows and macOS may warn or block installation. Check the SHA256SUMS.txt file for your download. For Linux AppImage, make the file executable before opening it.
+Check the SHA256SUMS.txt file for your download. On macOS, drag Slop Studio from the DMG to Applications. The release notes identify notarized builds. macOS may block downloaded ad-hoc previews. In that case use a notarized build or build from source. Windows may block unsigned previews. For Linux AppImage, make the file executable before opening it.
 
 The app starts a private local server on 127.0.0.1 port 18787 and stops it when the main window closes. Games default to `Slop Studio Games` in your home folder. The index lives in the Electron user data folder under `Slop Studio/data` (Windows Roaming AppData, macOS Application Support, or Linux user config). Back up both. Desktop uses a separate index from the web launcher, including when using the portable EXE.
 
@@ -42,6 +42,12 @@ npm run desktop:build
 Use `npm run desktop` to open the desktop app from source. Local packaging targets the host OS and architecture and writes to `release/`. To build all platforms, run **Actions → Desktop packages → Run workflow** on GitHub. Download each platform's artifact from the completed run.
 
 To prepare a release, update the root package version and lockfile, commit and push a matching `vX.Y.Z` tag. After all four builds succeed, the workflow creates a draft GitHub Release with checksums. Review the files and publish it manually.
+
+#### macOS signing
+
+Local previews use an ad-hoc signature for the whole application bundle. To verify a local image, run `bash desktop/verify-mac.sh release/SlopStudio-0.1.1-mac-arm64.dmg` with the appropriate filename.
+
+For distribution, configure GitHub Actions secrets `MAC_CSC_LINK` (base64-encoded Developer ID Application certificate and private key in a .p12), `MAC_CSC_KEY_PASSWORD`, `APPLE_ID`, `APPLE_APP_SPECIFIC_PASSWORD` and `APPLE_TEAM_ID`. Keep credentials out of the repository. The macOS step imports the certificate through electron-builder, notarizes the app and checks the stapled ticket and Gatekeeper assessment inside the mounted DMG. Without these secrets, Actions builds and verifies ad-hoc previews. Incomplete credentials fail the macOS step. See [Apple's notarization guide](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution).
 
 ## Run locally
 
@@ -175,7 +181,7 @@ Lowering power removes only unused slider hires. Manual hires, renamed agents an
 
 ## Connect a game to Codex Desktop
 
-1. Sign in to Codex CLI (tested with 0.170.0). Run the studio and Desktop under the same local account and Codex home.
+1. Run Slop Studio and Codex under the same local account and Codex home. Check **Tools → Codex CLI** for **Signed in**. Slop Studio checks the host runtime, PATH and common installation directories, including the CLI bundled with ChatGPT or Codex on macOS. For custom installs, set `SLOP_CODEX_PATH` to an absolute executable path (`codex.exe` on Windows) before starting Slop Studio. This overrides automatic discovery. See the [setup guide](content/skills/codex-setup.md).
 2. Select **Codex** when creating the game. Keep the workspace option checked and allow the browser to open Codex. Desktop opens the game folder, including its docs, references and prompts. If necessary, add that folder to Desktop manually.
 3. Open **Codex sessions** in the office menu. For an older game, enable Codex and set up any missing sessions. Use **Open in Codex** on a conversation to continue it in Desktop. Empty Reception and Studio Assistant threads may only appear in the Desktop list after their first message.
 4. Send messages from one app at a time. If the thread is busy, finish the turn and close it in the other app before retrying. Open conversations refresh automatically. The sessions list looks for other chats in this exact folder every 30 seconds when project context is enabled. Use **Refresh** to check sooner. Chats started in Desktop are read-only in the studio.

@@ -1,9 +1,10 @@
 import { createConnection } from 'node:net';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
-import { runCmd } from '../lib/exec';
+import { runCmd, type CmdResult } from '../lib/exec';
+import { resolveCodex } from '../services/codexRuntime';
 import type { IntegrationStatus } from '../../../shared/types';
 import { checkGodot, checkGodotMcp } from './godot';
 
@@ -16,20 +17,30 @@ const TITLES = {
 let cache: { at: number; items: IntegrationStatus[] } | null = null;
 let inflight: Promise<IntegrationStatus[]> | null = null;
 
-async function checkCodex(): Promise<IntegrationStatus> {
-  const version = await runCmd('codex --version');
+function probeCodex(file: string | undefined, args: string[]): Promise<CmdResult> {
+  if (!file) return Promise.resolve({ code: -1, stdout: '', stderr: '' });
+  return new Promise(resolve => {
+    execFile(file, args, { cwd: tmpdir(), timeout: 10000, maxBuffer: 4 * 1024 * 1024, windowsHide: true },
+      (error, stdout, stderr) => resolve({ code: error ? -1 : 0, stdout, stderr }));
+  });
+}
+
+async function checkCodex(file?: string): Promise<IntegrationStatus> {
+  const version = await probeCodex(file, ['--version']);
   if (version.code !== 0 || !/codex/i.test(version.stdout)) {
     return {
       id: 'codex',
       title: TITLES.codex,
       state: 'missing',
-      detail: 'Codex CLI was not found. Install it and sign in.',
+      detail: process.env.SLOP_CODEX_PATH
+        ? 'Check SLOP_CODEX_PATH. Use the absolute path to the Codex executable and restart Slop Studio.'
+        : 'Could not run Codex. Check your desktop app or install Codex CLI and sign in.',
       skillId: 'codex-setup',
       checkedAt: new Date().toISOString(),
     };
   }
   const versionText = version.stdout.trim();
-  const login = await runCmd('codex login status');
+  const login = await probeCodex(file, ['login', 'status']);
   if (login.code === 0 && /logged in/i.test(login.stdout + login.stderr)) {
     return {
       id: 'codex',
@@ -152,12 +163,12 @@ function probeStudio(dir: string): Promise<number | null> {
       }
     });
     send({ id: 1, method: 'initialize', params: {
-      protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Slop Studio', version: '0.1.0' },
+      protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'Slop Studio', version: '0.1.1' },
     } });
   });
 }
 
-async function checkMcp(listPromise: ReturnType<typeof runCmd>): Promise<IntegrationStatus> {
+async function checkMcp(listPromise: Promise<CmdResult>): Promise<IntegrationStatus> {
   const status = (state: IntegrationStatus['state'], detail: string): IntegrationStatus => ({
     id: 'robloxMcp', title: TITLES.robloxMcp, state, detail,
     skillId: state === 'ok' ? null : 'roblox-studio-mcp', checkedAt: new Date().toISOString(),
@@ -191,8 +202,9 @@ export async function checkIntegrations(force = false): Promise<IntegrationStatu
   if (!force && cache && Date.now() - cache.at < 20000) return cache.items;
   if (inflight) return inflight;
   inflight = (async () => {
-    const list = runCmd('codex mcp list --json', { timeoutMs: 10000 });
-    const items = await Promise.all([checkCodex(), checkStudio(), checkMcp(list), checkGodot(), checkGodotMcp(list), checkBlender(list)]);
+    const file = resolveCodex();
+    const list = probeCodex(file, ['mcp', 'list', '--json']);
+    const items = await Promise.all([checkCodex(file), checkStudio(), checkMcp(list), checkGodot(), checkGodotMcp(list), checkBlender(list)]);
     cache = { at: Date.now(), items };
     return items;
   })();
@@ -203,7 +215,7 @@ export async function checkIntegrations(force = false): Promise<IntegrationStatu
   }
 }
 
-async function checkBlender(list: ReturnType<typeof runCmd>): Promise<IntegrationStatus> {
+async function checkBlender(list: Promise<CmdResult>): Promise<IntegrationStatus> {
   const status = (state: IntegrationStatus['state'], detail: string): IntegrationStatus => ({
     id: 'blenderMcp', title: 'Blender MCP', state, detail, skillId: null, checkedAt: new Date().toISOString(),
   });

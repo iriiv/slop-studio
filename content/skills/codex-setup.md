@@ -1,36 +1,32 @@
 ---
 id: codex-setup
-title: Set up Codex CLI
+title: Connect Codex
 integration: codex
-summary: Install the command-line app and sign in so Slop Studio can check your setup.
+summary: Use the Codex installation on this computer and verify sign-in.
 ---
-Slop Studio checks the Codex version and sign-in status. You can ask the Orchestrator for planning advice or choose Codex for a document draft or review. Demo runs stay local.
+Open **Tools → Check again**. If Codex shows **Signed in**, you can use it for chat and tasks. No separate install is needed. Demo tasks stay local.
 
-## 1. Install Codex
+## 1. Find Codex
 
-If you already use Codex in your terminal, skip to the next step. Otherwise, open PowerShell and run these commands with [Node.js and npm](https://nodejs.org/) installed.
+Slop Studio checks the host app's Codex runtime, your system PATH and common installation folders. On macOS this includes the CLI inside ChatGPT.app and Codex.app in Applications or your user Applications folder. Use the same operating system account for both apps.
 
-```powershell
+For a custom installation, set SLOP_CODEX_PATH in the environment that launches Slop Studio. Use the absolute path to the executable (codex.exe on Windows), without arguments. Restart Slop Studio after changing the environment.
+
+## 2. Install a standalone CLI if needed
+
+If no compatible runtime is available, install [Node.js and npm](https://nodejs.org/) and run these commands in Terminal or PowerShell.
+
+```sh
 npm install -g @openai/codex
 codex --version
-```
-
-You should see a version number. If PowerShell can't find the command, reopen the terminal and try again.
-
-## 2. Sign in
-
-```powershell
 codex login
-```
-
-Follow the sign-in steps in your browser. Then check which account method is active.
-
-```powershell
 codex login status
 ```
 
-## 3. Check again in Slop Studio
+Follow the sign-in instructions. If you use the desktop app's bundled runtime, sign in from that app instead.
 
-Run the integration checks again. If they still can't find Codex, restart the local Slop Studio server from the terminal where the version check worked.
+## 3. Check the connection
 
-For other installation options, see the [Codex CLI guide](https://developers.openai.com/codex/cli/).
+Open Tools and run the checks again. Enable Codex in Settings and in the project. Open Codex sessions to set up any missing chats. Sending messages and running AI tasks uses your Codex allowance.
+
+See the [Codex CLI guide](https://developers.openai.com/codex/cli/) for other installation options.

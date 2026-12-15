@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process';
+import { realpath } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
@@ -73,10 +74,15 @@ function failure(error: unknown, model?: string) {
 
 // A short-lived stdio connection owns one operation. Only the Codex thread persists.
 // Serialize requests so an interrupted turn can never be replayed automatically.
-async function withServer<T>(cwd: string, signal: AbortSignal, timeout: number, model: string | undefined,
-  operation: (rpc: Rpc) => Promise<T>, generateImage = false): Promise<T> {
+async function withServer<T>(folder: string, signal: AbortSignal, timeout: number, model: string | undefined,
+  operation: (rpc: Rpc, cwd: string) => Promise<T>, generateImage = false): Promise<T> {
   if (store.state.settings.codexEnabled === false) throw new ApiError(409, 'Enable Codex in Settings first.');
-  if (!path.isAbsolute(cwd)) throw new ApiError(400, 'Choose a project folder first.');
+  if (!path.isAbsolute(folder)) throw new ApiError(400, 'Choose a project folder first.');
+  // Codex can persist a canonical path even when thread/start echoed an alias
+  // (e.g. /var vs /private/var on macOS). Use one path for trust, lookup and resume.
+  const cwd = await realpath(folder).catch(() => {
+    throw new ApiError(409, 'Could not open the project folder. Check its location and permissions.');
+  });
   if (model && !MODEL_ID.test(model)) throw new ApiError(400, 'Check the model ID in Settings.');
   const cancel = AbortSignal.any([signal, codexSignal, AbortSignal.timeout(timeout)]);
   const canceled = () => signal.aborted || codexSignal.aborted
@@ -90,7 +96,7 @@ async function withServer<T>(cwd: string, signal: AbortSignal, timeout: number, 
   const args = ['app-server', '--stdio', ...config,
     '-c', 'sandbox_mode="read-only"', '-c', 'notify=[]', '-c', 'features.skip_host_skill_discovery=true',
     '-c', 'agents.max_depth=0',
-    '-c', 'projects={' + JSON.stringify(path.resolve(cwd)) + '={trust_level="untrusted"}}'];
+    '-c', 'projects={' + JSON.stringify(cwd) + '={trust_level="untrusted"}}'];
   // Use the CLI's own login. Studio's provider keys and unrelated project
   // environment variables are never needed by this process.
   const allowed = /^(?:PATH|PATHEXT|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|PROGRAMDATA|SYSTEMROOT|WINDIR|COMSPEC|TEMP|TMP|TMPDIR|LANG|LC_ALL|CODEX_HOME|XDG_(?:CONFIG|DATA|STATE|CACHE)_HOME|XDG_RUNTIME_DIR|DBUS_SESSION_BUS_ADDRESS|HTTPS?_PROXY|NO_PROXY|SSL_CERT_(?:FILE|DIR))$/i;
@@ -140,10 +146,10 @@ async function withServer<T>(cwd: string, signal: AbortSignal, timeout: number, 
     receive: async () => early.shift() ?? next(),
   };
   try {
-    await rpc.request('initialize', { clientInfo: { name: 'slop_studio', title: 'Slop Studio', version: '0.1.0' },
+    await rpc.request('initialize', { clientInfo: { name: 'slop_studio', title: 'Slop Studio', version: '0.1.1' },
       capabilities: { experimentalApi: true } });
     send({ method: 'initialized', params: {} });
-    return await operation(rpc);
+    return await operation(rpc, cwd);
   } catch (error) {
     if (cancel.aborted) throw canceled();
     if (error instanceof ApiError) throw error;
@@ -203,11 +209,11 @@ async function openThread(rpc: Rpc, options: ThreadOptions, threadId?: string) {
 }
 
 export function createThread(options: ThreadOptions): Promise<string> {
-  return withServer(options.cwd, options.signal, 30_000, options.model, rpc => openThread(rpc, options));
+  return withServer(options.cwd, options.signal, 30_000, options.model, (rpc, cwd) => openThread(rpc, { ...options, cwd }));
 }
 
-export function listThreads(cwd: string) {
-  return withServer(cwd, codexSignal, 30_000, undefined, async rpc => {
+export function listThreads(folder: string) {
+  return withServer(folder, codexSignal, 30_000, undefined, async (rpc, cwd) => {
     const threads: { threadId: string; name: string; updatedAt: string; running: boolean }[] = [];
     const schema = z.object({
       data: z.array(threadSchema.extend({ name: z.string().nullish(), updatedAt: z.number() })),
@@ -233,12 +239,12 @@ export function listThreads(cwd: string) {
 }
 
 export function runThread(options: TurnOptions): Promise<string> {
-  const { cwd, signal, timeout, model, prompt, frames = [] } = options;
-  return withServer(cwd, signal, timeout, model, async rpc => {
+  const { signal, timeout, model, prompt, frames = [] } = options;
+  return withServer(options.cwd, signal, timeout, model, async (rpc, cwd) => {
     // Codex keeps the first developer message on resume. Put changing guidance
     // in the turn itself, separate from the question displayed in Desktop.
     const threadId = await openThread(rpc, {
-      ...options, instructions: options.onImage
+      ...options, cwd, instructions: options.onImage
         ? 'Use only the built-in image_gen tool, exactly once. Follow Studio guidance. No delegation, shell commands or file access.'
         : 'Answer in text. Follow the latest Studio guidance. Do not use tools or delegate.',
     }, options.threadId);
@@ -288,8 +294,8 @@ export function runThread(options: TurnOptions): Promise<string> {
   }, !!options.onImage);
 }
 
-export function readThread(threadId: string, cwd: string): Promise<Message[]> {
-  return withServer(cwd, codexSignal, 30_000, undefined, async rpc => {
+export function readThread(threadId: string, folder: string): Promise<Message[]> {
+  return withServer(folder, codexSignal, 30_000, undefined, async (rpc, cwd) => {
     await checkThread(rpc, threadId, cwd);
     const messages: Message[] = [];
     let cursor: string | null = null;

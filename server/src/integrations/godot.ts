@@ -97,7 +97,7 @@ const protocolVersion = '2025-06-18';
 
 async function handshake(send: (request: Request) => Promise<unknown>) {
   const initialized = await send({ jsonrpc: '2.0', method: 'initialize', id: 1,
-    params: { protocolVersion, capabilities: {}, clientInfo: { name: 'Slop Studio', version: '0.1.0' } } });
+    params: { protocolVersion, capabilities: {}, clientInfo: { name: 'Slop Studio', version: '0.1.1' } } });
   z.object({ protocolVersion: z.string().min(1), capabilities: z.object({ tools: z.object({}) }) }).parse(initialized);
   await send({ jsonrpc: '2.0', method: 'notifications/initialized' });
   const tools = await send({ jsonrpc: '2.0', method: 'tools/list', id: 2, params: {} });

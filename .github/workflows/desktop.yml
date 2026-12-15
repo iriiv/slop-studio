@@ -31,11 +31,34 @@ jobs:
             package-lock.json
             desktop/package-lock.json
       - run: npm ci
+      - run: node --import tsx --test server/src/services/codexRuntime.test.ts server/src/services/modelCatalog.test.ts
       - run: npm run desktop:install
       - run: npm run build --prefix desktop
-      - run: npm run package --prefix desktop -- --${{ matrix.platform }} --${{ matrix.arch }}
+      - if: matrix.platform != 'mac'
+        run: npm run package --prefix desktop -- --${{ matrix.platform }} --${{ matrix.arch }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - name: Package macOS and check the app inside the DMG
+        if: matrix.platform == 'mac'
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        shell: bash
+        run: |
+          verify=()
+          if [[ -n "$CSC_LINK$CSC_KEY_PASSWORD$APPLE_ID$APPLE_APP_SPECIFIC_PASSWORD$APPLE_TEAM_ID" ]]; then
+            : "${CSC_LINK:?Missing MAC_CSC_LINK}" "${CSC_KEY_PASSWORD:?Missing MAC_CSC_KEY_PASSWORD}"
+            : "${APPLE_ID:?Missing APPLE_ID}" "${APPLE_APP_SPECIFIC_PASSWORD:?Missing APPLE_APP_SPECIFIC_PASSWORD}" "${APPLE_TEAM_ID:?Missing APPLE_TEAM_ID}"
+            verify=(--distribution)
+          else
+            echo "::warning::Ad-hoc preview only. Apple notarization credentials are absent."
+            unset CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID
+          fi
+          npm run package --prefix desktop -- --mac --${{ matrix.arch }}
+          bash desktop/verify-mac.sh release/*-mac-${{ matrix.arch }}.dmg "${verify[@]}"
       - uses: actions/upload-artifact@v4
         with:
           name: SlopStudio-${{ matrix.platform }}-${{ matrix.arch }}
@@ -63,8 +86,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
+          MAC_SIGNED: ${{ secrets.MAC_CSC_LINK != '' }}
         run: |
           sha256sum SlopStudio-* > SHA256SUMS.txt
+          mac="macOS preview builds are ad-hoc signed. Gatekeeper may block downloaded copies."
+          if [[ "$MAC_SIGNED" == true ]]; then
+            mac="macOS apps are Developer ID signed and notarized."
+          fi
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft \
-            --title "Slop Studio $TAG" --notes "Desktop preview. Windows x64 setup and portable, macOS Apple Silicon and Intel, Linux x64 AppImage and Debian. These builds are unsigned. Install Codex and game engines separately for their integrations." \
+            --title "Slop Studio $TAG" --notes "Desktop preview. Windows x64 setup and portable, macOS Apple Silicon and Intel, Linux x64 AppImage and Debian. $mac Windows and Linux builds are unsigned. See README for integration setup." \
             SlopStudio-* SHA256SUMS.txt

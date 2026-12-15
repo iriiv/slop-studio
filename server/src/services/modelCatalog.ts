@@ -103,7 +103,7 @@ export function listCodexModels(): Promise<Model[]> {
       } catch { fail(); }
     });
     send({ id: request, method: 'initialize', params: {
-      clientInfo: { name: 'slop_studio', title: 'Slop Studio', version: '0.1.0' },
+      clientInfo: { name: 'slop_studio', title: 'Slop Studio', version: '0.1.1' },
     } });
   });
 }
