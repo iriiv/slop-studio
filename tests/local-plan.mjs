@@ -132,7 +132,8 @@ async function interview(page) {
       await button(page, 'Export ZIP').click();
       const quick = await exportZip(page, 'brief');
       const gdd = new TextDecoder().decode(quick['docs/01-gdd.md']);
-      for (const { value } of transcript) assert.ok(gdd.includes(value), value);
+      const overview = new TextDecoder().decode(quick['START-HERE.md']);
+      for (const { value } of transcript) assert.ok(gdd.includes(value) && overview.includes(value), value);
       await button(page, 'Back').click();
       await button(page, 'Add details').click();
     }
@@ -230,6 +231,16 @@ async function finishEarly(page) {
   await button(page, 'Puzzle').click();
   await button(page, 'Next').click();
   assert.equal(await page.getByRole('textbox', { name: questions.get('core-1') }).inputValue(), firstAction);
+  await button(page, 'Finish early').click();
+  await page.getByLabel('Optional topic').selectOption({ label: 'Audio' });
+  await button(page, 'Add details').click();
+  await page.getByRole('heading', { name: questions.get('audio-0') }).waitFor();
+  await page.reload();
+  await button(page, 'Silence').click();
+  await button(page, 'Next').click();
+  await page.getByRole('heading', { name: 'Draft saved' }).waitFor();
+  await page.getByText('Review answers', { exact: true }).click();
+  assert.ok((await page.locator('.past .soft').allTextContents()).includes('Silence'));
   return { open, qa: new TextDecoder().decode(files['docs/12-qa-plan.md']) };
 }
 

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { currentPlanStage, planItems } from '../../../shared/gamePlan';
 import { gameIdea } from '../../../shared/idea';
-import { missingEssentials } from '../../../shared/interview';
+import { briefLabels, missingEssentials, QUICK_IDS } from '../../../shared/interview';
 import { ROADMAP } from '../../../shared/stages';
 import type { Interview, Project } from '../../../shared/types';
 import { content } from '../content/loader';
@@ -11,20 +11,26 @@ const prompts = new Map(Object.values(content.questions).flat().map(q => [q.id, 
 export function interviewSummary(project: Project, iv: Interview) {
   const idea = gameIdea(project, iv);
   const decisions: string[] = [];
+  const resolved = new Map<string, string>();
   const open = new Map<string, string>();
   for (const question of iv.rounds.flatMap(r => r.questions)) {
     const answer = iv.answers.find(a => a.questionId === question.id);
     const value = [answer?.option, answer?.text.trim()].filter(Boolean).join(' — ');
     if (question.area === 'audience' && !value) continue;
     if (answer?.delegated) open.set(question.id, question.text + ' (team decision)');
-    else if (value) decisions.push(question.text + ' ' + value);
+    else if (value) {
+      decisions.push(question.text + ' ' + value);
+      resolved.set(question.id, value);
+    }
     else if (question.id !== 'core-0' || !idea) open.set(question.id, question.text);
   }
   // An early save can leave whole sections unvisited. Surface only the essential gaps.
   for (const id of missingEssentials(iv, idea)) {
     if (!open.has(id)) open.set(id, prompts.get(id)!);
   }
-  return { idea, decisions, open: [...open.values()] };
+  const brief = QUICK_IDS.slice(1).filter(id => resolved.has(id)).map(id =>
+    '- **' + briefLabels[id] + '** — ' + resolved.get(id)!.replace(/\s+/g, ' '));
+  return { idea, brief, decisions, open: [...open.values()] };
 }
 
 export function checklist(project: Project, customOnly = false) {
@@ -48,6 +54,7 @@ export function planGuide(project: Project, summary: ReturnType<typeof interview
   const docs = [...files].filter(name => name.startsWith('docs/') && !name.startsWith('docs/references/')).sort();
   const lines = [
     '# ' + project.name, '', summary.idea || 'Game idea undecided', '',
+    ...(summary.brief.length ? ['## First playable brief', '', ...summary.brief, ''] : []),
     '## Game plan', '',
     '- [Checklist](CHECKLIST.md) · Decisions and next steps by stage',
     '- [Interview](interview.md) · Questions and answers',

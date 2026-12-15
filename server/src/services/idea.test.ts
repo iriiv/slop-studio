@@ -45,6 +45,7 @@ test('quick interview and project details share one pitch through rapid updates 
   await preparePlan(project);
   finishInterview(project);
   await fs.writeFile(path.join(project.folder, 'docs/00-vision.md'), 'Edited manually.');
+  await fs.unlink(path.join(project.folder, 'docs/06-art-bible.md'));
   await updateProject(project, { globalPrompt: 'One buoy in two moves.' });
   assert.equal(iv.answers.find(a => a.questionId === 'core-0')?.text, project.globalPrompt);
   for (const file of ['interview.md', 'prompts/global-prompt.md', 'docs/01-gdd.md']) {
@@ -53,6 +54,7 @@ test('quick interview and project details share one pitch through rapid updates 
     assert.doesNotMatch(text, /Три буя/);
   }
   assert.equal(await read('docs/00-vision.md'), 'Edited manually.');
+  await assert.rejects(read('docs/06-art-bible.md'), { code: 'ENOENT' });
 });
 
 test('modern saved interviews prefer the edited idea and preserve an external prompt', async t => {

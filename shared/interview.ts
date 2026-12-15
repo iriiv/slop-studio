@@ -4,6 +4,10 @@ import type { Interview, Question } from './types';
 // Keep the topic indices of saved interviews stable. The starter round reuses
 // their question IDs, which remainingSections already excludes on continuation.
 export const QUICK_IDS = ['core-0', 'core-7', 'core-1', 'core-10', 'mechanics-7', 'mechanics-1', 'scope-0', 'scope-5'];
+export const briefLabels: Record<string, string> = {
+  'core-0': 'Game idea', 'core-7': 'Genre', 'core-1': 'First action', 'core-10': 'Core loop',
+  'mechanics-7': 'Win condition', 'mechanics-1': 'Mistakes', 'scope-0': 'First build', 'scope-5': 'Success test',
+};
 
 export function missingEssentials(iv: Interview, idea = ''): string[] {
   const decided = new Set(iv.answers

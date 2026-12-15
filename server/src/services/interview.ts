@@ -37,10 +37,11 @@ export function interviewOf(projectId: string): Interview {
 
 export { computeCoverage, isComplete };
 
-function createRound(iv: Interview, quick = false): InterviewRound {
-  const { section, ids } = quick ? { section: undefined, ids: QUICK_IDS } : remainingSections(iv)[0];
+function createRound(iv: Interview, quick = false, topic?: { section: number; ids: string[] }): InterviewRound {
+  const { section, ids } = quick ? { section: undefined, ids: QUICK_IDS } : topic ?? remainingSections(iv)[0];
   const round: InterviewRound = {
     ...(quick && { quick: true }),
+    ...(topic && { singleTopic: true }),
     section,
     id: newId(),
     index: iv.rounds.length + 1,
@@ -123,12 +124,17 @@ export function writeInterviewFile(project: Project, previousPrompt?: string): P
   return current;
 }
 
-export function startInterview(project: Project): InterviewRound {
+export function startInterview(project: Project, section?: number): InterviewRound {
   const iv = interviewOf(project.id);
+  const topic = section === undefined ? undefined : remainingSections(iv).find(t => t.section === section);
+  if (section !== undefined && (!topic || !iv.rounds[0]?.quick || iv.status !== 'done')) {
+    throw new ApiError(409, 'Choose an available topic from the saved brief.');
+  }
   const round = store.mutate(() => {
     if (project.stage === 'pitch') project.stage = 'interview';
     iv.status = 'active';
     if (iv.rounds.length === 0) createRound(iv, project.assistant === 'local');
+    else if (topic) createRound(iv, false, topic);
     touch(project);
     return iv.rounds[iv.rounds.length - 1]!;
   });

@@ -73,6 +73,7 @@
 .brief-heading { justify-content: space-between; }
 .brief-heading small { font-weight: 700; color: var(--carpet-dark); }
 .brief-more small { flex: 1 1 180px; color: var(--ink-soft); }
+.brief-more select { flex: 1 1 210px; min-width: 0; width: auto; border: 1px solid var(--putty-4); background: var(--paper); }
 .brief-sheet {
   border: 2px solid var(--ink); background: var(--paper); box-shadow: 3px 3px var(--putty-4);
   padding: 14px 16px; font-size: 15px; line-height: 1.4;

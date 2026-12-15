@@ -653,7 +653,8 @@ export function createApp(selectFolder = pickProjectsFolder) {
 
   // Interview
   app.post('/api/projects/:id/interview/start', (req, res) => {
-    res.json(startInterview(projects.getProject(req.params.id)));
+    const { section } = parse(z.object({ section: z.number().int().nonnegative().optional() }), req.body ?? {});
+    res.json(startInterview(projects.getProject(req.params.id), section));
   });
 
   app.post('/api/projects/:id/interview/answers', (req, res) => {

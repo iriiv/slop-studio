@@ -98,6 +98,8 @@ export interface Answer {
 export interface InterviewRound {
   /** Starter brief for a new local project, before any optional topic rounds. */
   quick?: boolean;
+  /** Return to the brief after the chosen topic, including after a reload. */
+  singleTopic?: boolean;
   section?: number;
   clarificationChecked?: boolean;
   id: string;

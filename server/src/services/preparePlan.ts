@@ -3,6 +3,7 @@ import { INTERVIEW_ROUNDS, missingEssentials, questionMap, QUICK_IDS } from '../
 import { gameIdea, legacyIdea } from '../../../shared/idea';
 import { content } from '../content/loader';
 import { hashText } from '../lib/ids';
+import { ApiError } from '../lib/errors';
 import { store } from '../state/store';
 import { docRecord, readDoc, writeDoc } from './projects';
 import { GALLERY_RULE } from './galleryInstructions';
@@ -40,6 +41,10 @@ function planFiles(project: Project) {
   const engine = project.engine === 'none' ? 'Choose an engine after the prototype requirements are clear.' : engineNames[project.engine];
   const refs = store.state.references.filter(r => r.projectId === project.id)
     .map(r => '- ' + (r.caption || r.filename) + ' · references/' + r.filename);
+  const pending = (...ids: string[]) => {
+    const promptsToAnswer = ids.filter(id => !questions.has(id)).map(id => '- [ ] ' + prompts.get(id));
+    return promptsToAnswer.length ? ['## To decide', promptsToAnswer.join('\n')] : [];
+  };
   const missing = missingEssentials(iv, idea);
   const open = missing.length ? ['## Decisions still needed', missing.map(id =>
     '- [ ] ' + (questions.get(id)?.text ?? prompts.get(id)) + (answers.get(id)?.delegated ? ' (team decision)' : '')).join('\n')] : [];
@@ -97,10 +102,11 @@ function planFiles(project: Project) {
       ...details, ...group('Additional decisions', [...detailIds])],
     'docs/02-mechanics.md': [...heading('Mechanics'), ...section(...topics(1, 4), 'mechanics-2', 'controls-0', 'controls-1'),
       '## Playtest question', 'Can a new player discover the main action and understand the result?'],
-    'docs/06-art-bible.md': [...heading('Art direction'), ...section(...topics(2, 3, 5, 6)),
+    'docs/06-art-bible.md': [...heading('Art direction'), ...section(...topics(2, 3, 5, 6)), ...pending('art-0', 'art-6', 'audio-0'),
       '## References', refs.join('\n') || 'No references selected yet.', '## Asset review', GALLERY_RULE],
     'docs/11-technical-spec.md': [...heading('Technical design'), '## Engine', engine,
-      ...section(...topics(7), 'controls-0', 'controls-2', 'art-5'), '## Asset review', GALLERY_RULE],
+      ...section(...topics(7), 'controls-0', 'controls-2', 'art-5'), ...pending('tech-2', 'controls-1', 'tech-0'),
+      '## Asset review', 'Use only approved artwork. See [art direction](06-art-bible.md).'],
     'docs/12-qa-plan.md': [...heading('Test plan'), ...open, ...section(...['scope-4', 'scope-0', 'scope-5', 'tech-2'].filter(resolved)),
       ...(checks.length ? ['## First playtest', ...checks,
         'For failures, record the build, device, starting state, exact inputs and observed result.'] : []),
@@ -119,10 +125,10 @@ export function planDrafts(project: Project) {
 }
 
 // Keep exactly the same protections for saved drafts and in-progress ZIPs.
-export function canRefreshDraft(project: Project, path: string, previous: string) {
+export function canRefreshDraft(project: Project, path: string, previous?: string) {
   const record = store.state.docs[project.id]?.[path];
   if (!record || record.status === 'approved' || record.status === 'review' || record.reviewPath) return false;
-  if (previous !== record.templateHash && previous !== record.interviewHash) return false;
+  if (previous !== undefined && previous !== record.templateHash && previous !== record.interviewHash) return false;
   return !store.state.tasks.some(t => t.projectId === project.id && t.docPath === path && ['queued', 'running'].includes(t.status));
 }
 
@@ -130,7 +136,13 @@ export async function preparePlan(project: Project) {
   const updated: string[] = [];
   for (const [path, text] of planDrafts(project)) {
     const record = docRecord(project, path);
-    const previous = hashText(await readDoc(project, path));
+    if (!canRefreshDraft(project, path)) continue;
+    const source = await readDoc(project, path).catch(error => {
+      if (error instanceof ApiError && error.status === 404) return null;
+      throw error;
+    });
+    if (source === null) continue;
+    const previous = hashText(source);
     if (previous === hashText(text) || !canRefreshDraft(project, path, previous)) continue;
     await writeDoc(project, path, text);
     store.mutate(() => { record.interviewHash = hashText(text); });

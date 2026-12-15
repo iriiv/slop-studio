@@ -8,13 +8,8 @@ import { Button } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { ReferencesDrawer } from './References';
-import { clarificationDue, INTERVIEW_ROUNDS, missingEssentials, QUICK_IDS, remainingQuestions } from '@shared/interview';
+import { briefLabels, clarificationDue, INTERVIEW_ROUNDS, missingEssentials, QUICK_IDS, remainingQuestions, remainingSections } from '@shared/interview';
 import { gameIdea } from '@shared/idea';
-
-const briefLabels: Record<string, string> = {
-  'core-0': 'Game idea', 'core-7': 'Genre', 'core-1': 'First action', 'core-10': 'Core loop',
-  'mechanics-7': 'Win condition', 'mechanics-1': 'Mistakes', 'scope-0': 'First build', 'scope-5': 'Success test',
-};
 
 const visibleQuestions = (iv: Interview) => iv.rounds.flatMap(r => r.questions.filter(q =>
   q.area !== 'audience' && q.area !== 'monetization' && !q.text.includes('share a server')
@@ -59,6 +54,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const [draft, setDraft] = useState<Record<string, Draft>>(() => active ? recall(draftKey, {}) : {});
   const [busy, setBusy] = useState(false);
   const [references, setReferences] = useState(false);
+  const [topic, setTopic] = useState('');
   const attached = state.references.filter(r => r.projectId === project.id).length;
   const index = Math.max(0, Math.min(cursor, questions.length - 1));
   const q = questions[index];
@@ -84,15 +80,17 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
     setDraft(updated);
     remember(draftKey, updated);
   };
-  const last = index === questions.length - 1 && (round?.quick || !remaining);
+  const last = index === questions.length - 1 && (round?.quick || round?.singleTopic || !remaining);
   const move = (i: number) => { setCursor(i); remember(positionKey, i); };
-  const start = async (position = 0) => {
+  const start = async (position = 0, selected?: number) => {
     setBusy(true);
-    const result = await act(() => api.post(base + '/start'));
+    const result = await act(() => api.post(base + '/start', { section: selected }));
     if (result) {
       setDraft({});
+      setTopic('');
       remember(draftKey, null);
-      if (position && position === questions.length && remaining) {
+      if (selected !== undefined) move(questions.length);
+      else if (position && position === questions.length && remaining) {
         const reply = await act(() => api.post<{ round: InterviewRound | null }>(base + '/next'));
         move(reply?.round ? position : position - 1);
       } else move(position);
@@ -130,7 +128,7 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   };
   const next = async (saved: Interview) => {
     if (index + 1 < visibleQuestions(saved).length) return move(index + 1);
-    if (round?.quick) return finish();
+    if (round?.quick || round?.singleTopic) return finish();
     if (canClarify && followUps && clarificationDue(saved)) {
       const controller = new AbortController();
       pending.current = controller;
@@ -183,7 +181,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       {active && q && <>
         <div className="interview-meter">
           <div className="assistant-step">
-            <span>{round?.quick ? 'First playable brief' : section === undefined ? areaById(q.area).title : (section + 1) + '/' + INTERVIEW_ROUNDS.length + ' ' + INTERVIEW_ROUNDS[section].title}
+            <span>{round?.quick ? 'First playable brief' : section === undefined ? areaById(q.area).title :
+              (round?.singleTopic ? '' : (section + 1) + '/' + INTERVIEW_ROUNDS.length + ' ') + INTERVIEW_ROUNDS[section].title}
               {followUp && <small> · Codex follow-up</small>}</span>
             <span>Question {step + 1} of {total}</span>
           </div>
@@ -232,10 +231,16 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         </section>
         {gaps.length > 0 && <p>You can export a draft now. Open decisions will stay in the plan.</p>}
         {canExtend && <div className="brief-more">
-          <Button size="sm" variant="teal" disabled={busy} onClick={() => start(unanswered < 0 ? questions.length : unanswered)}>
-            {starter && iv.rounds.length === 1 ? 'Add details' : 'Continue interview'}
+          {starter && remaining > 0 ? <select className="input" aria-label="Optional topic" value={topic}
+            disabled={busy} onChange={event => setTopic(event.target.value)}>
+            <option value="">All remaining topics</option>
+            {remainingSections(iv).map(({ section }) =>
+              <option key={section} value={section}>{INTERVIEW_ROUNDS[section].title}</option>)}
+          </select> : <small>Continue with optional questions.</small>}
+          <Button size="sm" variant="teal" disabled={busy}
+            onClick={() => start(unanswered < 0 ? questions.length : unanswered, topic ? Number(topic) : undefined)}>
+            {starter && (topic || iv.rounds.length === 1) ? 'Add details' : 'Continue interview'}
           </Button>
-          <small>Optional questions about gameplay, art, sound and production.</small>
         </div>}
         <div className="row">
           <Button size="sm" disabled={busy} onClick={() => start()}>Edit answers</Button>
