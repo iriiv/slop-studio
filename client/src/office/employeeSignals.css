@@ -1,0 +1,46 @@
+.employee-signal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  visibility: hidden;
+  pointer-events: auto;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 2px 2px 7px;
+  color: #281c39;
+  --signal: #ffda69;
+}
+.employee-signal[data-signal="working"] { --signal: #72efc7; }
+.employee-signal > span {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  width: 22px;
+  height: 20px;
+  background: var(--signal);
+  box-shadow: inset 0 2px #ffffff94, inset 0 -2px #30164238,
+    2px 0 #211632, -2px 0 #211632, 0 -2px #211632, 0 2px #211632;
+}
+.employee-signal > span::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  width: 10px;
+  height: 6px;
+  background: #211632;
+  box-shadow: inset 0 2px var(--signal);
+  clip-path: polygon(0 0,100% 0,100% 33%,80% 33%,80% 66%,60% 66%,60% 100%,40% 100%,40% 66%,20% 66%,20% 33%,0 33%);
+}
+.employee-signal i { background: currentColor; width: 4px; height: 4px; }
+.employee-signal:is(:hover,:focus-visible) { --signal: #fffce5; z-index: 3; }
+@media (prefers-reduced-motion: no-preference) {
+  .employee-signal[data-signal="review"] > span { animation: signal-bob 1.4s steps(3) infinite; }
+  .employee-signal i { animation: signal-bob .95s steps(3) infinite; }
+  .employee-signal i:nth-child(2) { animation-delay: .14s; }
+  .employee-signal i:nth-child(3) { animation-delay: .28s; }
+  @keyframes signal-bob { 50% { translate: 0 -3px; } }
+}

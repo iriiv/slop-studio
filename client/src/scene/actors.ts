@@ -4,6 +4,7 @@ import { framesFor, type Look } from '../pixel/characters';
 import { departmentRoom, stations, type Pt } from './map';
 
 export interface EmployeeView {
+  signal?: 'review' | 'working';
   id: string;
   name: string;
   status: EmployeeStatus;
@@ -12,12 +13,12 @@ export interface EmployeeView {
   room: RoomId;
 }
 
-const outlines = new WeakMap<HTMLCanvasElement, Map<number, HTMLCanvasElement>>();
+const outlines = new WeakMap<HTMLCanvasElement, Map<string, HTMLCanvasElement>>();
 
-function outlinedSprite(sprite: HTMLCanvasElement, width: number, height: number, radius: number) {
+function outlinedSprite(sprite: HTMLCanvasElement, width: number, height: number, radius: number, color = '#ffffe4') {
   let variants = outlines.get(sprite);
   if (!variants) outlines.set(sprite, variants = new Map());
-  const key = width * 10 + radius;
+  const key = [width, height, radius, color].join(':');
   const cached = variants.get(key);
   if (cached) return cached;
   const out = document.createElement('canvas');
@@ -32,7 +33,7 @@ function outlinedSprite(sprite: HTMLCanvasElement, width: number, height: number
       }
     }
     c.globalCompositeOperation = 'source-in';
-    c.fillStyle = '#ffffe4';
+    c.fillStyle = color;
     c.fillRect(0, 0, out.width, out.height);
     c.globalCompositeOperation = 'source-over';
   }
@@ -87,7 +88,8 @@ function position(person: EmployeeView, index: number, count: number, t: number)
 
 export function occupants(staff: EmployeeView[], t: number, selected: string | null): Person[] {
   // Very large teams can share a station. A selected off-screen member always gets a place.
-  const ordered = staff.length <= 9 ? staff : [...staff].sort((a, b) => Number(b.status === 'working') - Number(a.status === 'working'));
+  const priority = (p: EmployeeView) => p.signal === 'review' ? 2 : Number(p.status === 'working');
+  const ordered = staff.length <= 9 ? staff : [...staff].sort((a, b) => priority(b) - priority(a));
   const visible = ordered.slice(0, 9);
   const extra = ordered.slice(9).find((p) => p.id === selected);
   if (extra) visible[8] = extra;
@@ -120,9 +122,10 @@ export function drawPerson(c: CanvasRenderingContext2D, p: Person, t: number, ac
     }
   }
   // Scale the character and its rim as one image at every camera zoom.
-  const frame = outlinedSprite(sprite, -2 * x, 2 - top, active ? 2 : boss ? 1 : 0);
+  const color = p.signal === 'review' ? '#ffda69' : p.signal === 'working' ? '#72efc7' : '#ffffe4';
+  const frame = outlinedSprite(sprite, -2 * x, 2 - top, active || p.signal ? 2 : boss ? 1 : 0, active ? '#ffffe4' : color);
   c.drawImage(frame, x - 2, top + bob - 2);
-  if (working || p.status === 'error') {
+  if (!p.signal && (working || p.status === 'error')) {
     c.fillStyle = '#291c39';
     c.fillRect(-7, top - 7, 14, 6);
     c.fillStyle = working ? '#7affb7' : '#ff8a83';

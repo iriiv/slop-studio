@@ -1,3 +1,5 @@
+import { employeeSignals, positionSignals, type EmployeeSignal } from './employeeSignals';
+import './employeeSignals.css';
 import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Radio } from './Radio';
 import { useNavigate, useParams } from 'react-router';
@@ -50,6 +52,8 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const [radio, setRadio] = useState<'off' | 'mini' | 'open'>('off');
   const onPlayback = useCallback((active: boolean) => sceneRef.current?.setPlaying(active), []);
   const nodes = useRef(new Map<OfficeId, HTMLButtonElement>());
+  const signalNodes = useRef(new Map<string, HTMLButtonElement>());
+  const signals = useMemo(() => state ? employeeSignals(state, projectId) : new Map<string, EmployeeSignal>(), [state, projectId]);
   const galleryLabel = useRef<HTMLButtonElement>(null);
   const tooltip = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
@@ -74,6 +78,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     observer.observe(host);
     let prevZoom = 100;
     let prevWidth = 0;
+    scene.onSignals = anchors => positionSignals(signalNodes.current, anchors);
     scene.onGalleryLabel = (x, y, active) => positionLabel(galleryLabel.current, x, y, active);
     scene.onOverlays = (positions, ratio, { width, size }) => {
       if (prevWidth !== width) {
@@ -117,7 +122,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const snapshot = useMemo(() => {
     const list = employees.map((employee) => {
       const role = roleById(employee.roleId);
-      return { id: employee.id, name: employee.name, status: employee.status, look: lookFor(employee, role), hiredAt: employee.hiredAt, room: role?.room ?? ('dev' as RoomId) };
+      return { id: employee.id, signal: signals.get(employee.id)?.kind, name: employee.name, status: employee.status, look: lookFor(employee, role), hiredAt: employee.hiredAt, room: role?.room ?? ('dev' as RoomId) };
     });
     const lines: Record<string, string> = {};
     if (state) {
@@ -128,13 +133,16 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         lines[task.assigneeId] = model + clampText(line, 46);
       }
     }
+    for (const [id, signal] of signals) {
+      if (signal.kind === 'review') lines[id] = clampText(signal.label, 52);
+    }
     return {
       employees: list,
       pendingReviews: state ? pendingReviews(state, projectId) : 0,
       orchestrator: { look: orchestratorLook(roleById('orchestrator')), intake, hasAdvice: intake || Boolean(advice && (advice.hires.length || advice.alerts.length)) },
       lines,
     };
-  }, [employees, state, projectId, advice, intake]);
+  }, [employees, state, projectId, advice, intake, signals]);
 
   useEffect(() => {
     sceneRef.current?.sync(snapshot);
@@ -191,6 +199,22 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
             <span className="room-label__name">References</span>
             {snapshot.pendingReviews > 0 && <small aria-live="polite">{snapshot.pendingReviews}</small>}
           </button>
+          {employees.map(person => {
+            const signal = signals.get(person.id);
+            if (!signal) return null;
+            const hint = person.name + ' · ' + signal.label;
+            return <button key={person.id} type="button" className="employee-signal"
+              data-signal={signal.kind} title={hint} aria-label={hint}
+              ref={node => { if (node) signalNodes.current.set(person.id, node); else signalNodes.current.delete(person.id); }}
+              onClick={() => {
+                useApp.setState({ selectedEmployeeId: null });
+                navigate('/p/' + projectId + '/' + signal.path);
+              }}>
+              <span aria-hidden="true">{signal.kind === 'review'
+                ? <PixelArt rows={['.###.', '#...#', '....#', '..##.', '..#..', '.....', '..#..']} px={2} />
+                : <><i /><i /><i /></>}</span>
+            </button>;
+          })}
           <div className="office-tooltip" ref={tooltip} hidden><strong /><span /></div>
         </div>
       </div>

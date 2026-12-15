@@ -61,6 +61,7 @@ export class OfficeScene {
   private lines: Record<string, string> = {};
 
   onPick: (room: RoomId | 'radio' | null, employee?: string) => void = () => {};
+  onSignals: (anchors: (Pt & { id: string })[]) => void = () => {};
   onOverlays: (positions: OverlayPos[], zoom: number, layout: ReturnType<typeof labelLayout>) => void = () => {};
   onGalleryLabel?: (x: number, y: number, active: boolean) => void;
   onTooltip: (pos: Pt | null, name?: string, line?: string) => void = () => {};
@@ -362,6 +363,18 @@ export class OfficeScene {
       this.drawTeam(room, t, hover);
       if (room.id === 'orchestrator') interior.counter(c);
     }
+    const signals: (Pt & { id: string })[] = [];
+    for (const sign of overlays) {
+      const room = this.layout.rooms.find(r => r.id === sign.id)!;
+      for (const person of this.people.get(room.id) ?? []) {
+        if (!person.signal) continue;
+        const x = origin.x + (room.x + person.x) * scale;
+        const y = origin.y + (room.y + person.y - 27) * scale;
+        signals.push({ id: person.id, x, y });
+        if (Math.abs(sign.x - x) < signs.width / 2 + 14) sign.y = Math.min(sign.y, y - 48);
+      }
+    }
+    this.onSignals(signals);
     this.onOverlays(overlays, this.zoom, signs);
     const gallery = this.layout.gallery;
     this.onGalleryLabel?.(origin.x + gallery.x * scale, origin.y + (gallery.y - 34) * scale, activeId === 'gallery');
@@ -379,7 +392,7 @@ export class OfficeScene {
       const room = this.layout.rooms.find(r => r.id === hover.room)!;
       const p = hover.person;
       const line = p.id === 'orchestrator' ? (this.intake ? 'Open Reception' : 'Ask assistant') : this.lines[p.id] || (p.status === 'working' ? 'Working' : p.status === 'idle' ? 'View profile' : 'Check task log');
-      this.onTooltip({ x: origin.x + (room.x + p.x) * scale, y: origin.y + (room.y + p.y - 33) * scale }, p.name, line);
+      this.onTooltip({ x: origin.x + (room.x + p.x) * scale, y: origin.y + (room.y + p.y - 33) * scale - (p.signal ? 32 : 0) }, p.name, line);
       this.lastTooltip = p.id;
     } else if (this.lastTooltip) {
       this.onTooltip(null);
