@@ -22,3 +22,22 @@ options: Skill alone decides the outcome | Some random rewards | Major changes b
 What can players build or customize?
 hint: Think about what players can make their own and show to others.
 options: A base or home | A character or outfit | Nothing to customize | Levels for other players
+
+What choice should make a player stop and think?
+hint: For example, take a safe route or risk a shortcut for a bigger reward.
+
+What counts as winning or finishing a run?
+hint: Give a clear condition or describe how open-ended play works.
+options: Complete a goal | Last as long as possible | Finish a story | Open-ended play
+
+What rule must players discover to solve a puzzle?
+hint: Give one example of a puzzle and a valid solution.
+
+Which resources compete for the player's attention?
+hint: Describe one trade-off and what happens when a resource runs out.
+
+What creates danger, and how can the player respond?
+hint: Describe a warning sign, the threat and a way to escape it.
+
+Which abilities define the player's character?
+hint: Give one ability, its cost or limit, and the moment it becomes useful.

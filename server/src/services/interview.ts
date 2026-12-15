@@ -5,8 +5,8 @@ import { writeFileAtomic } from '../lib/fsx';
 import { newId, now } from '../lib/ids';
 import { store } from '../state/store';
 import { AREAS, areaById, type Area } from '../../../shared/areas';
-import { INTERVIEW_ROUNDS as ROUNDS, upcomingQuestions, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
-import type { Answer, Interview, InterviewRound, Project, Question, Reference } from '../../../shared/types';
+import { INTERVIEW_ROUNDS as ROUNDS, remainingSections, sectionIds, computeCoverage, isComplete, questionMap } from '../../../shared/interview';
+import type { Answer, Interview, InterviewRound, Project, Reference } from '../../../shared/types';
 import { touch } from './projects';
 
 // Question IDs are persisted with answers. Keep existing IDs stable when adding to the question bank.
@@ -36,15 +36,13 @@ export function interviewOf(projectId: string): Interview {
 
 export { computeCoverage, isComplete };
 
-function pickQuestions(iv: Interview): Question[] {
-  return upcomingQuestions(iv.rounds.length, new Set(questionMap(iv).keys())).map(id => bank.get(id)!);
-}
-
 function createRound(iv: Interview): InterviewRound {
+  const { section, ids } = remainingSections(iv)[0];
   const round: InterviewRound = {
+    section,
     id: newId(),
     index: iv.rounds.length + 1,
-    questions: pickQuestions(iv),
+    questions: ids.map(id => bank.get(id)!),
     createdAt: now(),
   };
   iv.rounds.push(round);
@@ -72,8 +70,8 @@ export function renderInterviewMd(project: Project, iv: Interview, refs: Referen
   }
   lines.push('');
   for (const round of iv.rounds) {
-    const plan = ROUNDS[round.index - 1];
-    const title = plan && round.questions.every((q) => plan.ids.includes(q.id)) ? ` — ${plan.title}` : '';
+    const plan = round.section === undefined ? undefined : ROUNDS[round.section];
+    const title = plan ? ` — ${plan.title}` : '';
     lines.push(`## Round ${round.index}${title}`, '');
     for (const q of round.questions) {
       const answer = iv.answers.find((a) => a.questionId === q.id);
@@ -135,21 +133,31 @@ export interface RoundResult {
 export function nextInterviewRound(project: Project): RoundResult {
   const iv = interviewOf(project.id);
   if (iv.status !== 'active') throw new ApiError(409, 'Start the interview first.');
-  const complete = isComplete(iv);
-  const canAsk = !complete && iv.rounds.length < ROUNDS.length;
-  const round = canAsk
-    ? store.mutate(() => {
-        const created = createRound(iv);
-        if (created.questions.length) {
-          touch(project);
-          return created;
-        }
-        iv.rounds.pop();
-        return null;
-      })
-    : null;
+  const canAsk = remainingSections(iv).length > 0;
+  const complete = !canAsk && isComplete(iv);
+  const round = canAsk ? store.mutate(() => {
+    const created = createRound(iv);
+    touch(project);
+    return created;
+  }) : null;
   if (round) void writeInterviewFile(project);
   return { round, coverage: computeCoverage(iv), complete };
+}
+
+// Keep answers to hidden branches available for backtracking, outside the active plan.
+function refreshBranches(iv: Interview) {
+  const legacy = new Set(iv.rounds.filter(r => r.section === undefined).flatMap(r => r.questions.map(q => q.id)));
+  const all = [...iv.answers, ...(iv.inactiveAnswers ?? [])];
+  for (const round of iv.rounds) {
+    if (round.section === undefined) continue;
+    const followUps = round.questions.filter(q => q.id.startsWith('followup-'));
+    const ids = sectionIds(round.section, iv).filter(id => !legacy.has(id));
+    const existing = new Map(round.questions.map(q => [q.id, q]));
+    round.questions = [...ids.map(id => existing.get(id) ?? bank.get(id)!), ...followUps];
+  }
+  const visible = questionMap(iv);
+  iv.answers = all.filter(a => visible.has(a.questionId));
+  iv.inactiveAnswers = all.filter(a => !visible.has(a.questionId));
 }
 
 export interface AnswerInput {
@@ -177,6 +185,7 @@ export function saveAnswers(project: Project, inputs: AnswerInput[]): Interview 
       if (index === -1) iv.answers.push(answer);
       else iv.answers[index] = answer;
     }
+    refreshBranches(iv);
     touch(project);
   });
   void writeInterviewFile(project);

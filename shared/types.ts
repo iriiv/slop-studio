@@ -83,6 +83,8 @@ export interface Answer {
 }
 
 export interface InterviewRound {
+  section?: number;
+  clarificationChecked?: boolean;
   id: string;
   index: number;
   questions: Question[];
@@ -92,6 +94,7 @@ export interface InterviewRound {
 export type InterviewStatus = 'idle' | 'active' | 'done';
 
 export interface Interview {
+  inactiveAnswers?: Answer[];
   status: InterviewStatus;
   rounds: InterviewRound[];
   answers: Answer[];

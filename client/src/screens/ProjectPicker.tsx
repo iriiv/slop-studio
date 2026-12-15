@@ -62,11 +62,12 @@ export function ProjectPicker({ assistant, select, engine, choose }: {
         <Pick id="codex" label="Codex" active={assistant === 'codex'} choose={() => select('codex')} />
         <Pick id="claude" label="Claude Code" /><Pick id="gemini" label="Gemini CLI" />
       </div>
-      {assistant === 'local' ? <p>Answer preset questions locally. No AI requests or tokens.</p> :
+      {assistant === 'local' ? <p>Answer preset questions locally. No AI requests or tokens.</p> : <>
+        <p>Reception can share interview answers with Codex for up to four follow-ups. You can turn this off before answering.</p>
         <div className="row">
           {check('Codex', allow && ai?.state === 'ok', !allow ? 'Disabled' : ai?.state === 'ok' ? 'Signed in' : ai?.state === 'missing' ? 'Install CLI' : 'Sign in required')}
           <Button variant="ghost" onClick={() => dialog.current?.showModal()}>Codex settings</Button>
-        </div>}
+        </div></>}
     </section>
     <section className="setup-picker">
       <h2>Game engine</h2>

@@ -20,3 +20,9 @@ options: Only existing parts and assets | A few custom models | All custom model
 Should the game look flat or have depth?
 hint: Choose 2D for a flat playfield, 3D for solid objects, or mix them.
 options: 2D | 3D | Mixed 2D and 3D
+
+What information must stay visible during play?
+hint: Think of health, score, time, objectives or a single cue in the world.
+
+Which animation or effect should stand out?
+hint: Pick one moment that deserves special attention, like landing a jump or solving a puzzle.

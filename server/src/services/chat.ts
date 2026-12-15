@@ -27,7 +27,7 @@ export function projectContext(project: Project, state: AppState, taskId?: strin
   const questions = new Map(interview?.rounds.flatMap((r) => r.questions.map((q) => [q.id, q] as const)));
   const decisions = (interview?.answers ?? [])
     .filter((a) => a.delegated || a.option || a.text.trim())
-    .slice(-32)
+    .slice(-64)
     .map((a) => ({
       question: questions.get(a.questionId)?.text.slice(0, 200),
       answer: a.delegated ? 'Delegated to the team' : [a.option, a.text].filter(Boolean).join(' ').slice(0, 300),

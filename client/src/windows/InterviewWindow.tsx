@@ -1,14 +1,18 @@
-import { useContext, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { areaById, type Area } from '@shared/areas';
-import { engineNames, type Project, type InterviewRound } from '@shared/types';
+import { engineNames, type Project, type Interview, type InterviewRound, type Question } from '@shared/types';
 import { P, api } from '../lib/api';
-import { act, interviewOf, useApp, useAssistantEnabled } from '../lib/store';
+import { act, interviewOf, toast, useApp, useAssistantEnabled } from '../lib/store';
 import { Button } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
 import { ReferencesDrawer } from './References';
-import { remainingQuestions } from '@shared/interview';
+import { clarificationDue, INTERVIEW_ROUNDS, remainingQuestions } from '@shared/interview';
+
+const visibleQuestions = (iv: Interview) => iv.rounds.flatMap(r => r.questions.filter(q =>
+  q.area !== 'audience' && q.area !== 'monetization' && !q.text.includes('share a server')
+  && (q.id !== 'mechanics-2' || r.section !== undefined)));
 
 interface Draft {
   option: string;
@@ -33,12 +37,16 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const codex = useApp(s => s.integrations?.find(tool => tool.id === 'codex'));
   const assistant = useAssistantEnabled(project);
   const connected = assistant && codex?.state === 'ok';
+  const canClarify = connected && project.assistant === 'codex' && state.settings.codexProjectContext !== false;
+  const [followUps, setFollowUps] = useState(() => recall('followups-' + project.id, true));
+  const [checking, setChecking] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  useEffect(() => () => { pending.current?.abort(); pending.current = null; }, []);
   const active = iv.status === 'active';
   const done = iv.status === 'done';
   const base = P(project.id) + '/interview';
   const go = (path: string) => navigate('/p/' + project.id + '/' + path);
-  const questions = iv.rounds.flatMap(r => r.questions).filter(q =>
-    q.area !== 'audience' && q.area !== 'monetization' && !q.text.includes('share a server') && q.id !== 'mechanics-2');
+  const questions = visibleQuestions(iv);
   const draftKey = 'interview-draft-' + project.id;
   const positionKey = 'interview-position-' + project.id;
   const [cursor, setCursor] = useState<number>(() => recall<number>(positionKey, 0));
@@ -49,6 +57,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const total = questions.length + remainingQuestions(iv);
   const index = Math.max(0, Math.min(cursor, questions.length - 1));
   const q = questions[index];
+  const section = iv.rounds.find(r => r.questions.some(item => item.id === q?.id))?.section;
+  const followUp = q?.id.startsWith('followup-');
   const saved = iv.answers.find(a => a.questionId === q?.id);
   const value = q && (draft[q.id] ?? saved ?? {
     text: q.id === 'core-0' ? project.globalPrompt.slice(0, 5000) : '', option: '', delegated: false,
@@ -68,16 +78,18 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
     setBusy(false);
   };
   const save = async () => {
-    if (!active || !q || !value) return true;
-    const result = await act(() => api.post(base + '/answers', {
+    if (!active || !q || !value) return iv;
+    return act(() => api.post<Interview>(base + '/answers', {
       answers: [{ questionId: q.id, text: value.text, option: value.option, delegated: value.delegated }],
     }));
-    return Boolean(result);
   };
-  const proceed = async (action: () => void | Promise<void>) => {
+  const proceed = async (action: (saved: Interview) => void | Promise<void>) => {
     if (busy) return;
     setBusy(true);
-    try { if (await save()) await action(); } finally { setBusy(false); }
+    try {
+      const saved = await save();
+      if (saved) await action(saved);
+    } finally { setBusy(false); }
   };
   const finish = async () => {
     const result = await act(() => api.post(base + '/finish'), 'Game plan saved');
@@ -87,9 +99,24 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       setDraft({});
     }
   };
-  const next = async () => {
-    if (last) return finish();
-    if (index + 1 < questions.length) return move(index + 1);
+  const next = async (saved: Interview) => {
+    if (index + 1 < visibleQuestions(saved).length) return move(index + 1);
+    if (canClarify && followUps && clarificationDue(saved)) {
+      const controller = new AbortController();
+      pending.current = controller;
+      setChecking(true);
+      try {
+        const reply = await api.post<{ question: Question | null }>(base + '/clarify', {}, controller.signal);
+        if (reply.question) return move(index + 1);
+      } catch {
+        if (!pending.current) return;
+        if (!controller.signal.aborted) toast('Codex is unavailable. Continuing with the local interview.', 'info');
+      } finally {
+        pending.current = null;
+        setChecking(false);
+      }
+    }
+    if (!remainingQuestions(saved)) return finish();
     const result = await act(() => api.post<{ round: InterviewRound | null }>(base + '/next'));
     if (!result) return;
     if (!result.round) return finish();
@@ -102,9 +129,10 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       <nav className="question-actions" aria-label="Interview navigation">
         <Button disabled={!index || busy} onClick={() => proceed(() => move(index - 1))}>Previous</Button>
         <span className="spacer" />
-        {!last && <Button variant="ghost" disabled={busy} onClick={() => proceed(finish)}>Finish early</Button>}
+        {checking ? <Button variant="ghost" onClick={() => pending.current?.abort()}>Continue without AI</Button>
+          : !last && <Button variant="ghost" disabled={busy} onClick={() => proceed(finish)}>Finish early</Button>}
         <Button variant="carpet" disabled={busy} onClick={() => proceed(next)}>
-          {busy ? 'Saving…' : last ? 'Save plan' : value?.option || value?.text.trim() || value?.delegated ? 'Next' : 'Skip'}
+          {checking ? 'Checking…' : busy ? 'Saving…' : last && !(canClarify && followUps && !followUp) ? 'Save plan' : value?.option || value?.text.trim() || value?.delegated ? 'Next' : 'Skip'}
         </Button>
       </nav>
     ) : done ? <>
@@ -116,17 +144,26 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
       {!done && !active && <>
         <h2>Welcome to {project.name}</h2>
         <p>Let’s turn your idea into a game plan. Answer one question at a time or skip anything you haven’t decided.</p>
-        <small>Saved on this computer · No AI required</small>
+        <small>Saved on this computer · Nine sections · Every question is optional</small>
+        {canClarify && <p>Codex can check your answers at four points and ask one follow-up each time. This uses tokens. You can turn it off during the interview.</p>}
       </>}
       {active && q && <>
         <div className="interview-meter">
           <div className="assistant-step">
-            <span>Question {index + 1} of {total} <small>· {areaById(q.area).title}</small></span>
+            <span>{section === undefined ? areaById(q.area).title : (section + 1) + '/' + INTERVIEW_ROUNDS.length + ' ' + INTERVIEW_ROUNDS[section].title}
+              <small> · {followUp ? 'Codex follow-up' : 'Question ' + (index + 1) + ' of ' + total}</small></span>
             <span>{total - index - 1} left</span>
           </div>
           <div className="question-pixels" role="progressbar" aria-label="Interview position" aria-valuenow={index + 1} aria-valuemax={total}>
             {Array.from({ length: total }, (_, i) => <i key={i} data-step={i < index ? 'past' : i === index ? 'current' : 'future'} />)}
           </div>
+          {canClarify && <label className="followup-toggle">
+            <input type="checkbox" checked={followUps} disabled={busy} onChange={event => {
+              setFollowUps(event.target.checked);
+              remember('followups-' + project.id, event.target.checked);
+            }} />
+            <span role="status">{checking ? 'Codex is checking your answers…' : 'Codex follow-ups · shares answers and uses tokens'}</span>
+          </label>}
         </div>
         <fieldset key={q.id} disabled={busy}>
           <QuestionFields question={q} value={value} toolbar={

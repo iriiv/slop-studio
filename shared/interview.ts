@@ -33,26 +33,58 @@ export const overallCoverage = (interview: Interview): number => {
 };
 
 export const INTERVIEW_ROUNDS = [
-  { title: 'Game idea and core loop', ids: ['core-0', 'core-6', 'core-1', 'core-5'] },
-  { title: 'Mechanics and controls', ids: ['mechanics-0', 'mechanics-1', 'controls-1', 'content-0'] },
-  { title: 'Art, sound and story', ids: ['art-5', 'art-0', 'art-1', 'audio-0', 'story-0'] },
-  { title: 'Scope and platforms', ids: ['scope-0', 'scope-1', 'tech-0', 'tech-2', 'tech-1'] },
+  { title: 'Game concept', ids: ['core-0', 'core-7', 'core-8', 'core-9', 'core-3'] },
+  { title: 'Core gameplay', ids: ['core-6', 'core-1', 'core-10', 'mechanics-0', 'mechanics-8', 'mechanics-9', 'mechanics-10', 'mechanics-11', 'mechanics-6', 'mechanics-1', 'mechanics-7', 'core-5'] },
+  { title: 'Game world', ids: ['story-4', 'story-1', 'story-5'] },
+  { title: 'Characters', ids: ['story-3', 'story-0', 'art-3', 'story-6', 'story-2'] },
+  { title: 'Progression', ids: ['content-0', 'content-3', 'core-2', 'core-4'] },
+  { title: 'Visual direction', ids: ['art-5', 'controls-2', 'art-0', 'art-1', 'art-2', 'art-4', 'art-6', 'art-7'] },
+  { title: 'Audio', ids: ['audio-0', 'audio-1', 'audio-3'] },
+  { title: 'Technical requirements', ids: ['tech-0', 'mechanics-2', 'tech-2', 'controls-1', 'tech-1'] },
+  { title: 'Prototype and production', ids: ['scope-4', 'scope-0', 'scope-5', 'scope-1', 'scope-6'] },
 ];
 
-/** Use the same schedule for the next round and the progress meter, including legacy projects. */
-export function upcomingQuestions(index: number, asked: Set<string>) {
-  const planned = INTERVIEW_ROUNDS[index].ids;
-  const earlier = INTERVIEW_ROUNDS.slice(0, index).flatMap(r => r.ids);
-  const remaining = [...planned, ...earlier].filter(id => !asked.has(id));
-  if (!remaining.length) remaining.push(...INTERVIEW_ROUNDS.slice(index + 1).flatMap(r => r.ids).filter(id => !asked.has(id)));
-  return remaining.slice(0, 5);
+export function sectionIds(section: number, iv: Interview) {
+  const choice = (id: string) => {
+    const a = iv.answers.find(a => a.questionId === id);
+    return (a?.option || a?.text || '').trim().toLowerCase();
+  };
+  const genre = choice('core-7');
+  const character = choice('story-3') !== 'no main character';
+  const sound = choice('audio-0');
+  const mode = choice('tech-0');
+  const show: Record<string, boolean> = {
+    'mechanics-8': /puzzle/.test(genre),
+    'mechanics-9': /strategy|simulation/.test(genre),
+    'mechanics-10': /horror/.test(genre),
+    'mechanics-11': /rpg|role.playing/.test(genre),
+    'story-1': choice('story-4') !== 'abstract board',
+    'story-0': character, 'art-3': character,
+    'story-2': choice('story-6') !== 'nobody else' && (character || !!choice('story-6')),
+    'art-4': /3d/.test(choice('art-5')),
+    'audio-1': sound !== 'silence',
+    'audio-3': sound !== 'silence' && sound !== 'effects only',
+    'mechanics-2': /multiplayer|co-op|coop|competitive/.test(mode),
+  };
+  return INTERVIEW_ROUNDS[section].ids.filter(id => show[id] !== false);
+}
+
+// Preserve old rounds and only schedule questions that have not been asked.
+export function remainingSections(iv: Interview) {
+  const seen = new Set(questionMap(iv).keys());
+  return INTERVIEW_ROUNDS.flatMap((_, section) => {
+    if (iv.rounds.some(r => r.section === section)) return [];
+    const ids = sectionIds(section, iv).filter(id => !seen.has(id));
+    return ids.length ? [{ section, ids }] : [];
+  });
 }
 
 export function remainingQuestions(iv: Interview) {
-  const asked = new Set(questionMap(iv).keys());
-  const before = asked.size;
-  for (let i = iv.rounds.length; i < INTERVIEW_ROUNDS.length; i++) {
-    for (const id of upcomingQuestions(i, asked)) asked.add(id);
-  }
-  return asked.size - before;
+  return remainingSections(iv).reduce((sum, item) => sum + item.ids.length, 0);
+}
+
+export function clarificationDue(iv: Interview) {
+  const round = iv.rounds.at(-1);
+  return !!round && !round.clarificationChecked && [0, 1, 5, 8].includes(round.section ?? -1)
+    && round.questions.some(q => iv.answers.some(a => a.questionId === q.id && (a.text.trim() || a.option)));
 }

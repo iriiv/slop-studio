@@ -18,6 +18,7 @@ import { setAgentBackend, currentBackend } from '../services/tasks';
 import { dispatchSchema, dispatchTasks } from '../services/dispatch';
 import { advise } from '../services/advice';
 import { askOrchestrator, chatSchema } from '../services/chat';
+import { clarify } from '../services/clarification';
 import { planTeam } from '../services/teamPlan';
 import { getModelCatalog } from '../services/modelCatalog';
 import { MODEL_TIERS, MODEL_GROUPS, MODEL_ID } from '../../../shared/models';
@@ -528,6 +529,14 @@ export function createApp(selectFolder = pickProjectsFolder) {
   app.post('/api/projects/:id/interview/answers', (req, res) => {
     const { answers } = parse(S.answers, req.body);
     res.json(saveAnswers(projects.getProject(req.params.id), answers as AnswerInput[]));
+  });
+
+  app.post('/api/projects/:id/interview/clarify', async (req, res) => {
+    const project = projects.getProject(req.params.id);
+    tasks.requireCodex(project);
+    const controller = new AbortController();
+    res.once('close', () => controller.abort());
+    res.json({ question: await clarify(project, controller.signal) });
   });
 
   app.post('/api/projects/:id/interview/next', (req, res) => {
