@@ -1,0 +1,16 @@
+{
+  "name": "slop-studio-desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "electron app",
+    "package": "electron-builder --config builder.cjs --publish never"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "electron": "45.7.0",
+    "electron-builder": "26.18.0",
+    "esbuild": "0.28.2"
+  }
+}

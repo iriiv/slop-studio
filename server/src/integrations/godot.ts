@@ -109,6 +109,7 @@ async function handshake(send: (request: Request) => Promise<unknown>) {
 // shell arguments, credentials or environment variables are copied from Codex.
 async function probeNode(script: string) {
   const child = spawn(process.execPath, [script], {
+    env: process.versions.electron ? { ...process.env, ELECTRON_RUN_AS_NODE: '1' } : process.env,
     windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], cwd: path.dirname(script),
   });
   const lines = createInterface({ input: child.stdout });

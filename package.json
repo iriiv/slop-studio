@@ -5,6 +5,9 @@
   "type": "module",
   "description": "Local pixel-art game studio for Godot and Roblox with Codex agents",
   "scripts": {
+    "desktop:install": "npm ci --prefix desktop",
+    "desktop:build": "npm run build --prefix desktop && npm run package --prefix desktop",
+    "desktop": "npm run build --prefix desktop && npm start --prefix desktop",
     "dev": "concurrently -k -n server,client -c yellow,cyan \"npm:dev:server\" \"npm:dev:client\"",
     "dev:server": "tsx watch server/src/index.ts",
     "dev:client": "vite",

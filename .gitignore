@@ -8,3 +8,6 @@ data/
 .env.*
 !.env.example
 .studio-gallery/
+desktop/app/
+desktop/icon.png
+release/

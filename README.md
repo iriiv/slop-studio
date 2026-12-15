@@ -2,6 +2,34 @@
 
 A local game planning workspace with Codex sessions, Godot 4 builds and Roblox Studio integration. The React client renders an interactive isometric office. An Express server manages project files, team profiles, task queues, integration checks and optional Codex requests.
 
+## Desktop app
+
+Download a package for your computer from [Releases](https://github.com/iriiv/slop-studio/releases) when available. It includes the interface, local server and Electron runtime. Git, npm and Node.js are only needed for development or the browser launcher. Install Codex CLI and game engines separately to use their integrations.
+
+| Platform | Package |
+| --- | --- |
+| Windows x64 | Setup installer or Portable EXE |
+| macOS | DMG for Apple Silicon (arm64) or Intel (x64) |
+| Linux x64 | AppImage or Debian package |
+
+Preview builds are unsigned. Windows and macOS may warn or block installation. Check the SHA256SUMS.txt file for your download. For Linux AppImage, make the file executable before opening it.
+
+The app starts a private local server on 127.0.0.1 port 18787 and stops it when the main window closes. Games default to `Slop Studio Games` in your home folder. The index lives in the Electron user data folder under `Slop Studio/data` (Windows Roaming AppData, macOS Application Support, or Linux user config). Back up both. Desktop uses a separate index from the web launcher, including when using the portable EXE.
+
+### Build desktop packages
+
+Run these commands from the repository root with Node.js 24 and npm. In Windows PowerShell use npm.cmd if script execution is restricted.
+
+```sh
+npm ci
+npm run desktop:install
+npm run desktop:build
+```
+
+Use `npm run desktop` to open the desktop app from source. Local packaging targets the host OS and architecture and writes to `release/`. To build all platforms, run **Actions → Desktop packages → Run workflow** on GitHub. Download each platform's artifact from the completed run.
+
+To prepare a release, update the root package version and lockfile, commit and push a matching `vX.Y.Z` tag. After all four builds succeed, the workflow creates a draft GitHub Release with checksums. Review the files and publish it manually.
+
 ## Run locally
 
 Install [Git](https://git-scm.com/downloads) and [Node.js 24 or later](https://nodejs.org/en/download) with npm. Open a new terminal in the folder where you want to keep Slop Studio. You need internet access to download the code and dependencies.

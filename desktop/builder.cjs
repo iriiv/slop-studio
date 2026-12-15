@@ -1,0 +1,15 @@
+module.exports = {
+  appId: 'com.iriiv.slopstudio',
+  productName: 'Slop Studio',
+  electronVersion: require('./package.json').devDependencies.electron,
+  directories: { app: 'app', output: '../release' },
+  artifactName: 'SlopStudio-${version}-${os}-${arch}.${ext}',
+  icon: 'icon.png',
+  npmRebuild: false,
+  win: { target: ['nsis', 'portable'] },
+  nsis: { oneClick: false, perMachine: false, allowToChangeInstallationDirectory: true,
+    artifactName: 'SlopStudio-${version}-win-${arch}-Setup.exe' },
+  portable: { artifactName: 'SlopStudio-${version}-win-${arch}-Portable.exe' },
+  mac: { target: ['dmg'], category: 'public.app-category.developer-tools' },
+  linux: { target: ['AppImage', 'deb'], category: 'Development', executableName: 'slop-studio' },
+};
