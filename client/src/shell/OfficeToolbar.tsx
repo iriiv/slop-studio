@@ -1,3 +1,4 @@
+import { nextStudioStep } from '../lib/nextStudioStep';
 import { useState } from 'react';
 import { modelRoute, type ModelGroup } from '@shared/models';
 import { OfficeTour } from './OfficeTour';
@@ -20,7 +21,9 @@ const buttons: { path: string; label: string; group?: ModelGroup }[] = [
 export function OfficeToolbar({ project, go }: { project: Project; go: (path: string) => void }) {
   const intake = useApp(s => project.workspace === 'plan' && !project.starterTeamAdded && s.state!.interviews[project.id]?.status !== 'done');
   const [tour, setTour] = useState(false);
-  const settings = useApp(s => s.state!.settings);
+  const state = useApp(s => s.state)!;
+  const settings = state.settings;
+  const step = nextStudioStep(project, state);
   const running = useApp(s => s.state!.tasks.filter(t => t.projectId === project.id &&
     (t.status === 'queued' || t.status === 'running')).length);
   return (
@@ -39,6 +42,9 @@ export function OfficeToolbar({ project, go }: { project: Project; go: (path: st
           );
         })}
       </nav>
+      {!intake && step && <button className="studio-next" type="button" onClick={() => go(step.path)}>
+        <span aria-hidden="true">▶</span> {step.label}
+      </button>}
       {tour && <OfficeTour onClose={() => setTour(false)} />}
     </>
   );

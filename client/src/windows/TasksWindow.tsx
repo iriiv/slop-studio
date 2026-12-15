@@ -1,3 +1,4 @@
+import { nextStudioStep } from '../lib/nextStudioStep';
 import { confirmStudio } from '../lib/studioRun';
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -79,24 +80,31 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
   const tasks = tasksOf(state, project.id).slice().sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const team = employeesOf(state, project.id);
   const location = useLocation();
+  const step = nextStudioStep(project, state);
+  const [params, setParams] = useSearchParams();
+  const linkedId = params.get('task');
   const [openId, setOpenId] = useState<string | null>(() => location.state?.openTask ?? null);
   const [creating, setCreating] = useState(false);
   const [hideCancelled, setHideCancelled] = useState(true);
 
   const visible = tasks.filter((t) => !hideCancelled || t.status !== 'cancelled');
-  const open = tasks.find((t) => t.id === openId) ?? null;
+  const open = tasks.find((t) => t.id === (linkedId ?? openId)) ?? null;
+  const closeTask = () => {
+    setOpenId(null);
+    if (linkedId) setParams({}, { replace: true });
+  };
   const failed = visible.filter((t) => t.status === 'failed' || t.status === 'cancelled');
   const doneCount = tasks.filter((t) => t.status === 'done').length;
   const working = team.filter((e) => e.status === 'working').length;
   const [advancing, setAdvancing] = useState(false);
-  const [params] = useSearchParams();
+
   if (params.get('run') === 'team') return <TeamRunWindow project={project} onClose={onClose} />;
   const advance = async (skipQA = false) => {
     if (advancing) return;
     setAdvancing(true);
     const result = await act(() => api.post<Project>(`${P(project.id)}/stage`, { skipQA }));
     setAdvancing(false);
-    if (result?.stage === 'qa') navigate(`/p/${project.id}/team/qa`);
+    if (result?.stage === 'qa' && (project.engine !== 'roblox' || !team.some(e => ['qa-tester','release-engineer'].includes(e.roleId)))) navigate(`/p/${project.id}/team/qa`);
     if (result?.stage === 'release') navigate(`/p/${project.id}/roadmap`);
   };
 
@@ -104,7 +112,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
     <Window
       title="Tasks"
       icon="checklist"
-      onClose={open ? () => setOpenId(null) : onClose}
+      onClose={open ? closeTask : onClose}
       size="wide"
       footer={
         <>
@@ -113,12 +121,13 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
             {working ? ` · ${working} working` : ''}
           </span>
           <span className="spacer" />
-          {project.stage === 'development' && <>
+          {step && !step.advance && <Button variant="carpet" icon="play" onClick={() => navigate('/p/' + project.id + '/' + step.path)}>{step.label}</Button>}
+          {project.stage === 'development' && (!step || step.advance) && <>
             {project.engine !== 'roblox' && <span>Ready for testing?</span>}
             {project.engine !== 'roblox' && <Button size="sm" disabled={advancing} onClick={() => void advance(true)}>Skip QA</Button>}
-            <Button size="sm" variant="carpet" disabled={advancing} onClick={() => void advance()}>Choose testers</Button>
+            <Button size="sm" variant="carpet" disabled={advancing} onClick={() => void advance()}>{project.engine === 'roblox' ? 'Set up QA' : 'Choose testers'}</Button>
           </>}
-          {project.stage === 'qa' && <Button variant="carpet" disabled={advancing} onClick={() => void advance()}>Prepare release</Button>}
+          {project.stage === 'qa' && (!step || step.advance) && <Button variant="carpet" disabled={advancing} onClick={() => void advance()}>Prepare release</Button>}
           {project.stage === 'release' && <Button variant="carpet" icon="image" onClick={() => navigate(`/p/${project.id}/artwork`)}>Create store art</Button>}
         </>
       }
@@ -177,7 +186,7 @@ export function TasksWindow({ project, onClose }: { project: Project; onClose: (
         )}
       </div>
 
-      {open && <TaskModal key={open.id} project={project} task={open} onClose={() => setOpenId(null)} />}
+      {open && <TaskModal key={open.id} project={project} task={open} onClose={closeTask} />}
     </Window>
   );
 }
@@ -236,15 +245,21 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
     ? task.description.slice(0, -block.length).trimEnd() : task.description;
   const [gallery, setGallery] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState('');
   const run = async () => {
     const status = task.docPath && state.docs[project.id]?.[task.docPath]?.status;
     if (task.kind === 'doc' && status !== 'empty' && !window.confirm('Replace this document with a new draft?')) return;
     setBusy(true);
-    const session = await act(() => confirmStudio(project, [task]));
-    if (!session) { setBusy(false); return; }
-    await act(() => api.post(`${base}/run`, useCodex ? { ...session, useCodex, model: next.model, tier: next.tier } : { useCodex }), useCodex ? 'Codex task queued' : 'Demo task queued');
-    setUseCodex(false);
-    setBusy(false);
+    setProblem('');
+    try {
+      const session = await confirmStudio(project, [task]);
+      if (!session) return;
+      await api.post(base + '/run', useCodex ? { ...session, useCodex, model: next.model, tier: next.tier } : { useCodex });
+      toast(useCodex ? 'Codex task queued' : 'Demo task queued', 'ok');
+      setUseCodex(false);
+    } catch (error) {
+      setProblem(error instanceof Error ? error.message : 'Could not start this task.');
+    } finally { setBusy(false); }
   };
 
   return (
@@ -276,13 +291,27 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
               disabled={Boolean(approved) || !task.assigneeId || busy || (live && !useCodex)}
               title={approved ? 'Reopen this document in Docs first' : task.assigneeId ? undefined : 'Assign a team member first'}
             >
-              {live ? 'Run in Studio' : useCodex ? 'Run with Codex' : 'Run demo'}
+              {live && busy ? 'Checking Studio…' : live ? 'Run in Studio' : useCodex ? 'Run with Codex' : 'Run demo'}
             </Button>
           )}
         </>
       }
     >
       <div className="stack">
+        {live && !preview && <section className="stack">
+          <h3>{running ? 'Live progress' : task.kind === 'dev' ? 'Build & play in Roblox Studio' : 'Playtest in Roblox Studio'}</h3>
+          {running ? <p role="status">{task.log.at(-1)?.text || 'Waiting for the assigned agent…'}</p>
+            : !state.settings.codexEnabled ? <Button onClick={() => navigate('/p/' + project.id + '/settings')}>Enable Codex in Settings</Button>
+            : <>
+              <p>1. Open a copy of your place in Roblox Studio. Leave it in Edit mode with MCP enabled.</p>
+              <p>2. Click <strong>Run in Studio</strong> below and confirm the place. Codex uses tokens.</p>
+              <p>3. Watch Studio enter Play. Review the screenshots when it stops.</p>
+              {!task.assigneeId && <p>Choose an assignee first.</p>}
+            </>}
+        </section>}
+        {problem && <div role="alert" className="sticky px px--sticky">{problem}
+          {live && <Button size="sm" onClick={() => navigate('/p/' + project.id + '/server')}>Check tools</Button>}
+        </div>}
         <div className="row">
           <Badge tone={taskTone(task.status)}>{TASK_STATUS_LABEL[task.status]}</Badge>
           <Badge tone="info">{TASK_KIND_LABEL[task.kind]}</Badge>
@@ -315,7 +344,6 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
             </select>
           </span>
         </label>
-        {live && !preview && <p className="run-preview">{!state.settings.codexEnabled ? 'Enable Codex in Settings.' : 'Open the target place in Roblox Studio (Edit mode) with MCP enabled. This task uses Codex tokens. After Play, approve or reject the screenshots in References.'}</p>}
         {state.settings.codexEnabled && !running && !approved && !preview && (
           <div className="run-preview">
             {task.assigneeId && <div className="row">Next Codex run <ModelBadge route={next} />{next.model || 'Codex default'}</div>}
@@ -349,7 +377,7 @@ function TaskModal({ project, task, onClose }: { project: Project; task: Task; o
         {task.docPath && <code>{task.docPath}</code>}
         {task.summary && (
           <div className="sticky px px--sticky">
-            <strong>Result</strong>
+            <strong>{live && !task.studioId ? 'Previous draft · Not run in Studio' : 'Result'}</strong>
             <p>{task.summary}</p>
           </div>
         )}
