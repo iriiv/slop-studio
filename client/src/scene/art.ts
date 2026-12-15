@@ -1,4 +1,4 @@
-import { ROOMS, type OfficeId } from './map';
+import { ROOMS, extension, stations, type OfficeId } from './map';
 import { drawFurniture } from './isoFurniture';
 
 type Ctx = CanvasRenderingContext2D;
@@ -37,20 +37,22 @@ function runner(id: OfficeId, active: boolean) {
   const { accent, rug } = ROOMS[id];
   const boss = id === 'orchestrator';
   const radius = rugRadius(id);
+  const extra = extension(id);
   const canvas = document.createElement('canvas');
-  canvas.width = 180;
+  canvas.width = 180 + extra * 2;
   canvas.height = 104;
   const c = canvas.getContext('2d')!;
-  c.translate(90, 52);
+  c.translate(90 + extra, 52);
   // Rasterize the rim and the rug together so the tips close on the same pixel
   // grid even at fractional camera zoom. Each band is one contour of the rug.
   const rim = active ? ['#fff9ce', '#fff9ce', accent, '#372841']
     : boss ? ['#fffac9', '#ffda67', '#bb6f34', '#ffbe536e'] : [];
   const outer = radius + rim.length;
-  for (let x = -outer * 2; x <= outer * 2; x++) {
-    const half = radius - Math.floor(Math.abs(x) / 2);
+  const width = extra ? extra + 47 + rim.length : outer * 2;
+  for (let x = -width; x <= width; x++) {
+    const half = extra ? 33 - Math.max(0, Math.floor((Math.abs(x) - extra - 30) / 2)) : radius - Math.floor(Math.abs(x) / 2);
     for (let y = -half - rim.length; y <= half + rim.length; y++) {
-      const d = half - Math.abs(y);
+      const d = Math.min(half - Math.abs(y), width - rim.length - Math.abs(x));
       if (d < 0) {
         c.fillStyle = rim[-d - 1];
         c.fillRect(x, y, 1, 1);
@@ -77,15 +79,18 @@ export class Interior {
     this.highlighted = runner(id, true);
   }
 
+  counter(c: Ctx) { drawFurniture(c, 'front-counter', 0); }
+
   paint(c: Ctx, t: number, active: boolean) {
     const boss = this.id === 'orchestrator';
     c.save();
     c.translate(0, boss ? 36 : 44);
-    c.drawImage(active ? this.highlighted : this.rug, -90, -52);
+    const extra = extension(this.id);
+    c.drawImage(active ? this.highlighted : this.rug, -90 - extra, -52);
     if (active) {
       const r = rugRadius(this.id);
       for (const side of [-1, 1]) {
-        const x = side * (r * 2 + 5);
+        const x = side * (extra ? extra + 51 : r * 2 + 5);
         const y = side * 8;
         const size = 2 + Math.round(Math.sin(t * 4 + side));
         c.fillStyle = '#ffd357';
@@ -96,6 +101,13 @@ export class Interior {
       }
     }
     c.restore();
-    drawFurniture(c, this.id, t);
+    if (this.id === 'dev' || this.id === 'qa') {
+      for (const x of stations[this.id]) {
+        c.save();
+        c.translate(x, 0);
+        drawFurniture(c, this.id === 'dev' && x !== 0 ? 'workbench' : this.id === 'qa' && x > 0 ? 'testbench' : this.id, t);
+        c.restore();
+      }
+    } else drawFurniture(c, boss ? 'front-chair' : this.id, t);
   }
 }

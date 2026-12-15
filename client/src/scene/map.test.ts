@@ -57,17 +57,21 @@ test('clicks include desks and aisles but exclude corners', () => {
   }
 });
 
-test('a single office contains every department once and the manager is central', () => {
+test('the entrance, technical team, gallery, creative wing and cafe run left to right', () => {
   const expected = ['orchestrator', ...departments.map(officeFor)].sort();
   const main = office.rooms.find((r) => r.id === 'orchestrator')!;
-  assert.deepEqual([main.x, main.y + 26], [0, 0]);
+  const dev = office.rooms.find(room => room.id === 'dev')!;
+  const qa = office.rooms.find(room => room.id === 'qa')!;
+  assert.ok(main.x < dev.x && dev.x === qa.x && dev.y < qa.y);
+  assert.ok(qa.x < office.gallery.x && office.gallery.x < office.lounge.x);
   assert.deepEqual([...roomIds].sort(), expected);
   assert.deepEqual(office.rooms.map((room) => room.id).sort(), expected);
   for (const room of office.rooms) {
     assert.ok(Math.abs(room.x) + 76 <= office.width / 2, room.id);
     assert.ok(room.y - 22 >= -office.height / 2 && room.y + 80 <= office.height / 2, room.id);
-    if (['art', 'design', 'audio'].includes(room.id)) assert.ok(room.x < 0);
-    if (['dev', 'qa'].includes(room.id)) assert.ok(room.x > 0 && room.y < 0);
+    if (['art', 'design', 'audio', 'marketing', 'copy'].includes(room.id)) {
+      assert.ok(room.x > office.gallery.x && room.x < office.cafe.x);
+    }
   }
 });
 
@@ -77,7 +81,7 @@ test('no map pixel targets multiple teams', () => {
     for (let x = -width / 2; x <= width / 2; x++) {
       let hit: OfficeId | undefined;
       for (const room of rooms) {
-        if (!insideRoom(x - room.x, y - room.y)) continue;
+        if (!insideRoom(x - room.x, y - room.y, room.id)) continue;
         if (hit) assert.fail(hit + ' and ' + room.id + ' overlap at ' + x + ', ' + y);
         hit = room.id;
       }
@@ -114,7 +118,7 @@ for (const department of departments) {
           if (selected) assert.ok(people.some((p) => p.id === selected), context);
           const seats = new Set<string>();
           for (const { id, x, y } of people) {
-            assert.ok(insideRoom(x, y) && insideRoom(x, y - 23), `${context}: ${id} at (${x}, ${y})`);
+            assert.ok(insideRoom(x, y, officeFor(department)) && insideRoom(x, y - 23, officeFor(department)), `${context}: ${id} at (${x}, ${y})`);
             seats.add(x + ',' + y);
           }
           assert.equal(seats.size, people.length, context);

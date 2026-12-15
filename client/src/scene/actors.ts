@@ -1,7 +1,7 @@
 import type { EmployeeStatus } from '@shared/types';
 import type { RoomId } from '@shared/roles';
 import { framesFor, type Look } from '../pixel/characters';
-import type { Pt } from './map';
+import { departmentRoom, stations, type Pt } from './map';
 
 export interface EmployeeView {
   id: string;
@@ -47,6 +47,19 @@ export type Person = EmployeeView & Motion;
 function position(person: EmployeeView, index: number, count: number, t: number): Motion {
   // Stagger breaks so a busy department stays legible. Moving sprites use the clear front aisle.
   const working = person.status === 'working';
+  const room = departmentRoom(person.room);
+  if (room === 'orchestrator') return { x: 18, y: 23, direction: 'down', step: 0 };
+  if (room === 'dev' || room === 'qa') {
+    const desks = stations[room];
+    if (index < desks.length) {
+      const desk = count === 1 && room === 'dev' ? 0 : desks[index];
+      const phase = (t + index * 3) % 12;
+      const walk = working ? 0 : Math.max(0, Math.min(1, phase - 6, 10 - phase));
+      return { x: desk - 3 + Math.round(14 * walk), y: 40 + Math.round(14 * walk),
+        direction: walk === 0 ? 'up' : 'down', step: walk > 0 && walk < 1 ? 1 + Math.floor(t * 7) % 2 : 0 };
+    }
+    return { x: (index - desks.length) * 26 - 78, y: 72, direction: 'down', step: 0 };
+  }
   if (count > 5) {
     const back = index < 5;
     const x = back ? (index - 2) * 20 : (index - 5 - (count - 6) / 2) * 19;

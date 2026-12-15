@@ -19,6 +19,7 @@ const paper = '#fff9da';
 const shadow = (col('#362042') & 0xffffff) | 0x56000000;
 
 type Furnishing = RoomId | 'lounge' | 'cafe' | 'arcade' | 'garden' | 'aquarium' | 'turntable' | 'doormat'
+  | 'front-counter' | 'front-chair' | 'workbench' | 'testbench' | 'printer' | 'parcel' | 'fern' | 'snacks'
   | 'games-table' | 'paint-cart' | 'bench' | 'cooler' | 'book-trolley' | 'cafe-active' | 'turntable-active';
 function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   const layer = new PixelBuffer(floor.w, floor.h);
@@ -314,6 +315,62 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
   }
 
   switch (id) {
+    case 'printer': {
+      // Floor-standing copier, output tray, feeder and a tilted control panel.
+      box(0, 0, 0, 26, 20, 18, steel);
+      for (const z of [1, 8]) {
+        box(1, 19, z, 24, 2, 6, ivory);
+        face(9, 21, z + 4, 9, 2, coal[3]);
+      }
+      box(0, 0, 17, 26, 18, 8, coal);
+      box(0, 12, 17, 22, 12, 1, steel);
+      top(3, 14, 19, 16, 11, paper);
+      for (let i = 0; i < 4; i++) top(5, 16 + i * 2, 19, 9, 0, blue[2]);
+      box(20, 15, 17, 6, 5, 8, ivory);
+      face(21, 20, 22, 4, 3, teal[1]);
+      face(22, 20, 19, 2, 1, wine[1]);
+      box(-1, -1, 25, 28, 21, 3, ivory);
+      box(3, 2, 28, 19, 10, 4, steel);
+      top(6, 4, 32, 13, 6, paper);
+      break;
+    }
+    case 'parcel': {
+      for (const [a,b,z] of [[0,0,0],[1,1,13],[20,3,0]]) {
+        box(a,b,z,17,14,13,wood);
+        top(a+7,b,z+13,4,14,birch[0]);
+        face(a+7,b+14,z+8,5,5,birch[1]);
+        face(a+2,b+14,z+3,7,4,paper);
+        for (let i=0;i<3;i++) face(a+3+i*2,b+14,z+4,1,2,ink);
+      }
+      break;
+    }
+    case 'fern': {
+      box(0,0,0,38,10,8,darkWood);
+      box(-1,-1,8,40,12,2,birch);
+      top(1,1,10,36,8,ink);
+      for (let a=4;a<38;a+=6) blossom(a,5,10);
+      break;
+    }
+    case 'snacks': {
+      box(0,0,0,28,16,39,wine);
+      face(2,16,30,25,7,brass[0]);
+      face(2,16,9,18,20,ink);
+      for (let row=0;row<3;row++) {
+        for (let i=0;i<4;i++) {
+          face(4+i*4,16,10+row*6,3,4,[blue,teal,pink,brass][(i+row)%4][1]);
+          face(4+i*4,16,12+row*6,2,1,paper);
+        }
+        face(3,16,9+row*6,16,1,steel[1]);
+      }
+      face(22,16,21,5,7,coal[3]);
+      face(23,16,25,3,2,teal[0]);
+      face(4,16,3,19,4,ink);
+      motif(14,16,30,['..rr..','.rrrr.','rrrrrr','rwwrrr','.rrrr.','..rr..'],{r:wine[1],w:paper});
+      break;
+    }
+    case 'front-chair':
+      chair(30, 12, wine, false, true);
+      break;
     case 'games-table': {
       // A team board-game prototype with a checkerboard, pawns and dice.
       table(1, 1, 33, 23, birch);
@@ -560,6 +617,9 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       box(5, 47, 6, 16, 16, 2, birch);
       stack(10, 50, 8, '#ffac89');
       chair(34, 6, wine);
+      break;
+    }
+    case 'front-counter': {
       // Walnut counter with a pale stone cap, open guest book and brass bell.
       box(21, 21, 0, 40, 15, 16, darkWood);
       for (let a = 23; a < 60; a += 3) face(a, 36, 2, 1, 12, wood[2]);
@@ -762,8 +822,9 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       break;
     }
 
+    case 'workbench':
     case 'dev': {
-      mirror(() => {
+      if (id === 'dev') mirror(() => {
         box(33, 5, 0, 21, 14, 30, coal);
         face(35, 19, 2, 18, 27, ink);
         for (let j = 0; j < 5; j++) {
@@ -834,8 +895,9 @@ function decorate(floor: PixelBuffer, id: Furnishing, phase: number) {
       chair(34, 36, wine, true);
       break;
     }
+    case 'testbench':
     case 'qa': {
-      mirror(() => arcade(violet, 'game'));
+      if (id === 'qa') mirror(() => arcade(violet, 'game'));
       table(20, 9, 39, 21, birch);
       box(24, 10, 13, 23, 12, 18, ivory);
       face(25, 22, 14, 22, 16, steel[2]);

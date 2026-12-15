@@ -142,6 +142,10 @@ export class OfficeScene {
     this.initialZoom = initialZoom;
     this.center = center;
     this.fit = fit;
+    // Start narrow viewports at the entrance. Reset still frames the whole floor.
+    if (!this.floor && initialZoom > 1) {
+      this.camera.x = Math.min(558 * this.scale, (office.width * this.scale - this.w) / 2 + 12);
+    }
     this.floor ??= foundation();
     this.bound();
     this.invalidate();
@@ -201,7 +205,7 @@ export class OfficeScene {
     }
     for (const room of this.layout.rooms) {
       const x = mx - room.x, y = my - room.y;
-      if (!insideRoom(x, y)) continue;
+      if (!insideRoom(x, y, room.id)) continue;
       const team = this.people.get(room.id) ?? [];
       const person = team.findLast((p) => Math.abs(x - p.x) <= 9 && y - p.y <= 4 && y - p.y >= (p.id === 'orchestrator' ? -30 : -23));
       return { room: room.id, person };
@@ -351,10 +355,12 @@ export class OfficeScene {
       const x = origin.x + room.x * scale;
       const y = origin.y + room.y * scale;
       overlays.push({ id: room.id, x, y: y - signs.rise * scale, active });
-      if (x + 90 * scale < 0 || x - 90 * scale > this.w || y + 99 * scale < 0 || y - 50 * scale > this.h) continue;
+      if (x + 160 * scale < 0 || x - 160 * scale > this.w || y + 99 * scale < 0 || y - 50 * scale > this.h) continue;
       c.setTransform(scale * dpr, 0, 0, scale * dpr, Math.round(x * dpr), Math.round(y * dpr));
-      this.art.get(room.id)!.paint(c, t, active);
+      const interior = this.art.get(room.id)!;
+      interior.paint(c, t, active);
       this.drawTeam(room, t, hover);
+      if (room.id === 'orchestrator') interior.counter(c);
     }
     this.onOverlays(overlays, this.zoom, signs);
     const gallery = this.layout.gallery;

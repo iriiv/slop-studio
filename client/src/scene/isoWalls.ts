@@ -8,14 +8,15 @@ const PINK = '#ff7095';
 const BLUE = '#508aba';
 const SLATE = '#514969';
 
-// Wall coordinates run left to right in screen space. Each pair of columns shares one riser.
+// The long back wall meets two short diagonal returns.
+export function wallRise(x: number) { return Math.max(0, Math.abs(x) - 548) >> 1; }
 type Paint = (x: number, y: number, width: number, height: number, color: string) => void;
 
 function panel(ctx: CanvasRenderingContext2D, left: number, top = 33): Paint {
   return (x, y, width, height, color) => {
     ctx.fillStyle = color;
     for (let u = left + x; u < left + x + width; u++) {
-      ctx.fillRect(u, (Math.abs(u) >> 1) - top + y, 1, height);
+      ctx.fillRect(u, wallRise(u) - top + y, 1, height);
     }
   };
 }
@@ -448,9 +449,43 @@ function gauges(p: Paint, t: number) {
   }
 }
 
-// The exterior shares a single corner and horizon, regardless of which team is below.
+function launchSign(ctx: CanvasRenderingContext2D) {
+  const p: Paint = (x,y,w,h,color) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(x-615, y-74, w, h);
+  };
+  frame(p, 114, 68, '#302740', BRASS);
+  for (let x=4; x<111; x+=5) p(x,3,1,62,'#39304b');
+  p(3,3,108,1,GOLD);
+  p(3,64,108,1,GOLD);
+  motif(p,29,6,[
+    '.................1',
+    '..............1111',
+    '...........111111.',
+    '........111111111.',
+    '......1111111111..',
+    '.......111111111..',
+    '.........111111...',
+    '.....33.1111111...',
+    '...333.111..11....',
+    '.3332.111...11....',
+    '...2.111.3..1.....',
+    '..32111.33........',
+    '.33222.33.........',
+    '33212333..........',
+    '.32233............',
+    '3223..............',
+    '33................',
+  ],[INK,PAPER,'#ffb631','#ff604b'],3);
+  for (const [x,y] of [[22,29],[37,13],[89,46],[75,55],[92,17]]) {
+    p(x-3,y,7,1,GOLD); p(x,y-4,1,9,GOLD); p(x-1,y-1,3,3,PAPER);
+  }
+}
 export function drawExterior(ctx: CanvasRenderingContext2D) {
   const at = (x: number, top = 44) => panel(ctx, x, top);
+  windowView(at(-644), 37, 'park', 0);
+  windowView(at(-493), 49, 'park', 0);
+  launchSign(ctx);
   windowView(at(-406), 60, 'park', 0);
   poster(at(-335, 40), 'sail');
   poster(at(-307, 46), 'flower');
@@ -465,6 +500,9 @@ export function drawExterior(ctx: CanvasRenderingContext2D) {
   windowView(at(226), 66, 'park', 0);
   lifeMeter(at(303, 42), 0);
   noticeboard(at(364), 'testing');
+  windowView(at(440), 84, 'sunset', 0);
+  record(at(540), GOLD);
+  windowView(at(578), 63, 'sunset', 0);
   // Little brass wall lights between the frames and trails of hanging ivy.
   for (const x of [-342, -254, -91, 89, 219, 358]) {
     const p = at(x - 3, 39);
