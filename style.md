@@ -71,7 +71,7 @@ Use a flex column through every wrapper between the panel body and the growing c
 
 - Let the prompt and suggestions use their natural height. The editor takes the remaining space. Keep the tool row and textarea inside one focus boundary.
 - Use one vertical scroll owner. For a flush workspace, give the growing pane `flex: 1 1 0`, `min-height: 0` and `overflow: auto`. Let ordinary lists grow in the panel body.
-- Use the full workspace for gallery media and large editors. Center an empty state in the available area. Explain what will appear and give the next useful action. Preserve the aspect ratio of preview media.
+- Open the gallery from the right at full height and about half the viewport width. Let media and empty states fill the available drawer height. Center the empty state and explain the next action. Preserve the aspect ratio of preview media.
 - Start with 4px for tight icon spacing, 8px between controls, 12–16px between groups and 16–24px for panel padding. Avoid spacer blocks that reserve height for absent content.
 
 ## Type and color

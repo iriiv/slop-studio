@@ -53,6 +53,10 @@ export async function refreshAdvice(projectId: string): Promise<void> {
   }
 }
 
+export function useAssistantEnabled(project: Project | undefined) {
+  return useApp(s => Boolean(project && project.assistant !== 'local' && s.state?.settings.codexEnabled));
+}
+
 /** Подтягивает совет Оркестратора, когда меняется то, от чего он зависит. */
 export function useAdvice(projectId: string | undefined): Advice | undefined {
   const signature = useApp((s) => {

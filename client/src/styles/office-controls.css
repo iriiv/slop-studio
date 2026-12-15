@@ -1,4 +1,13 @@
 /* Keep the map visible through the floating controls and the menu icons. */
+.hud:not(:has(> .hud__team)) > .hud__menu { margin-inline-start: auto; }
+.hud__project svg {
+  color: #281e43;
+  --icon-a: #fff2d6;
+  --icon-b: #ffcb62;
+  filter: drop-shadow(0 -1px #fff3da) drop-shadow(0 1px #fff3da);
+}
+.hud .hud__project:hover svg { color: #281e43; --icon-b: #fff1b7; translate: 0 -1px; }
+
 .hud .studio-drawer header button {
   width: var(--button-height);
   height: var(--button-height);

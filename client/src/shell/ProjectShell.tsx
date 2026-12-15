@@ -5,7 +5,7 @@ import { ProjectChecklist } from './ProjectChecklist';
 import type { Project } from '@shared/types';
 import { api, P } from '../lib/api';
 import type { IconName } from '../pixel/icons';
-import { act, pendingReviews, useApp } from '../lib/store';
+import { act, pendingReviews, useApp, useAssistantEnabled } from '../lib/store';
 import { BuildSetup } from './PlanningDesk';
 import { OfficeView } from '../office/OfficeView';
 import { Icon } from '../ui/PixelArt';
@@ -187,7 +187,7 @@ function ProjectTitle({ project }: { project: Project }) {
   if (draft === null) return (
     <button type="button" className="hud__project" onClick={() => setDraft(project.name)}
       title={'Rename ' + project.name} aria-label={'Rename project ' + project.name}>
-      <span>{project.name}</span><Icon name="pencil" />
+      <span>{project.name}</span><Icon name="pencil" px={1.5} />
     </button>
   );
 
@@ -216,6 +216,7 @@ function ProjectTitle({ project }: { project: Project }) {
 }
 
 function Hud({ project, active, go }: { project: Project; active: string; go: (path: string) => void }) {
+  const assistant = useAssistantEnabled(project);
   const drawer = useRef<HTMLDialogElement>(null);
   const [references, setReferences] = useState(false);
   const reviews = useApp(s => pendingReviews(s.state!, project.id));
@@ -261,10 +262,13 @@ function Hud({ project, active, go }: { project: Project; active: string; go: (p
           {MENU.map(({ group, items }) => (
             <section key={group}>
               <h3>{group}</h3>
-              {items.filter(([path]) => !intake || !['team', 'team?profiles=1', 'tasks', 'artwork', 'docs', 'build'].includes(path)).map(([path, icon, label]) => (
+              {items.filter(([path]) => {
+                if (path === 'roadmap?chat=1') return assistant;
+                return !intake || !['team', 'team?profiles=1', 'tasks', 'artwork', 'docs', 'build'].includes(path);
+              }).map(([path, icon, label]) => (
                 <button key={path} type="button" aria-current={active === path ? 'page' : undefined}
                   onClick={() => { drawer.current?.close(); if (path === 'references') setReferences(true); else go(path); }}>
-                  <Icon name={icon} />
+                  <Icon name={path === 'interview' && interviewing ? 'resume' : icon} />
                   {label}
                   {Boolean(badges[path]) && <b>{badges[path]}</b>}
                 </button>

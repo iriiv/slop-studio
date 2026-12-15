@@ -1,7 +1,6 @@
 .gallery.studio-drawer {
   --gallery-inset: clamp(14px, 2vw, 26px);
-  width: 100%;
-  border-left: 0;
+  width: min(100%, clamp(580px, 50vw, 920px));
   font: 16px/1.4 var(--font-ui);
 }
 .gallery header > svg { color: #d8caff; --icon-a: #fec759; --icon-b: #8bdcc4; }

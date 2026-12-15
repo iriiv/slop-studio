@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router';
 import { areaById, type Area } from '@shared/areas';
 import { engineNames, type Project, type InterviewRound } from '@shared/types';
 import { P, api } from '../lib/api';
-import { act, interviewOf, useApp } from '../lib/store';
+import { act, interviewOf, useApp, useAssistantEnabled } from '../lib/store';
 import { Button } from '../ui/kit';
 import { Icon } from '../ui/PixelArt';
 import { Window, WindowBack, useBeforeShortcut } from '../ui/Window';
@@ -31,7 +31,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
   const back = useContext(WindowBack) ?? onClose;
   const iv = interviewOf(state, project.id);
   const codex = useApp(s => s.integrations?.find(tool => tool.id === 'codex'));
-  const connected = project.assistant !== 'local' && state.settings.codexEnabled && codex?.state === 'ok';
+  const assistant = useAssistantEnabled(project);
+  const connected = assistant && codex?.state === 'ok';
   const active = iv.status === 'active';
   const done = iv.status === 'done';
   const base = P(project.id) + '/interview';
@@ -107,9 +108,9 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         </Button>
       </nav>
     ) : done ? <>
-      <Button size="sm" icon="folder" onClick={() => go('export')}>Export ZIP</Button>
+      <Button size="sm" variant={assistant ? 'default' : 'carpet'} icon="folder" onClick={() => go('export')}>Export ZIP</Button>
       <span className="spacer" />
-      <Button size="sm" variant="carpet" icon="play" onClick={() => go('build')}>Build with Codex</Button>
+      {assistant && <Button size="sm" variant="carpet" icon="play" onClick={() => go('build')}>Build with Codex</Button>}
     </> : <Button variant="carpet" icon="chat" disabled={busy} onClick={start}>Start interview</Button>}>
     <section className="assistant-desk">
       {!done && !active && <>
@@ -137,8 +138,8 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
               <span className="spacer" />
               {(value.option || value.text.trim() || value.delegated) && <Button variant="ghost" disabled={busy}
                 onClick={() => updateAnswer({ text: '', option: '', delegated: false })}>Clear</Button>}
-              <Button variant="ghost" disabled={busy} title={project.assistant === 'local' ? 'Enable Codex in project settings to chat' : 'Sending a message uses Codex tokens'}
-                onClick={() => proceed(() => go('roadmap?chat=1&interview=1'))}>Ask assistant</Button>
+              {assistant && <Button variant="ghost" disabled={busy} title="Sending a message uses Codex tokens"
+                onClick={() => proceed(() => go('roadmap?chat=1&interview=1'))}>Ask assistant</Button>}
             </div>
           } onChange={updateAnswer} />
         </fieldset>
@@ -152,10 +153,12 @@ export function InterviewWindow({ project, onClose }: { project: Project; onClos
         <div className="row">
           <Button size="sm" disabled={busy} onClick={start}>Edit answers</Button>
           <Button size="sm" onClick={() => go('files')}>View files</Button>
-          <Button size="sm" onClick={() => go('roadmap?chat=1')}>Ask assistant</Button>
+          {assistant && <Button size="sm" onClick={() => go('roadmap?chat=1')}>Ask assistant</Button>}
         </div>
-        <h3>Ready to build?</h3>
-        <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose your engine and review the tasks. Roblox development and QA require an open Studio place.</p>
+        {assistant && <>
+          <h3>Ready to build?</h3>
+          <p>{connected ? 'Codex is connected.' : 'Connect Codex in Build setup to start development.'} Choose your engine and review the tasks. Roblox development and QA require an open Studio place.</p>
+        </>}
         <Button size="sm" onClick={onClose}>Meet your team</Button>
       </>}
     </section>

@@ -6,7 +6,7 @@ import { modelRoute, type ModelRoute } from '@shared/models';
 import { areaById } from '@shared/areas';
 import type { Project } from '@shared/types';
 import { api, downloadProject, P } from '../lib/api';
-import { act, toast, useApp } from '../lib/store';
+import { act, toast, useApp, useAssistantEnabled } from '../lib/store';
 import { Button, Loading, MarkdownView } from '../ui/kit';
 import { ModelBadge } from '../ui/ModelBadge';
 import { GalleryLink } from './References';
@@ -215,8 +215,9 @@ export function RoadmapWindow({ project, onClose }: ProjectWindow) {
     go(links[index]);
   };
 
+  const assistant = useAssistantEnabled(project);
   if (pathname.endsWith('/export') || params.get('export') === '1') return <ExportWindow project={project} onClose={onClose} />;
-  if (params.get('chat') === '1') return (
+  if (assistant && params.get('chat') === '1') return (
     <Window title={params.has('interview') ? 'Assistant · Interview' : 'Ask assistant'} icon="chat" onClose={onClose} size="chat" flush>
       <Orchestrator project={project} interview={params.has('interview')} />
     </Window>
@@ -224,10 +225,10 @@ export function RoadmapWindow({ project, onClose }: ProjectWindow) {
   return (
     <Window title="Game roadmap" icon="checklist" onClose={onClose}
       footer={<>
-        <Button size="sm" icon="chat" onClick={() => go('roadmap?chat=1')}>Assistant</Button>
+        {assistant && <Button size="sm" icon="chat" onClick={() => go('roadmap?chat=1')}>Assistant</Button>}
         <Button size="sm" icon="upload" onClick={() => go('export')}>Export & handoff</Button>
         <span className="spacer" />
-        <Button variant="carpet" size="sm" icon="arrowRight" onClick={next} disabled={busy}>
+        <Button variant="carpet" size="sm" icon={!index && interview?.status === 'active' ? 'resume' : 'arrowRight'} onClick={next} disabled={busy}>
           {!index && interview?.status === 'active' ? 'Resume interview' : actions[index]}
         </Button>
       </>}>

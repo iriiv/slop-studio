@@ -8,7 +8,7 @@ import { roleById, type RoomId } from '@shared/roles';
 import { modelRoute, roleRoute } from '@shared/models';
 import type { Employee, Project } from '@shared/types';
 import { P, api } from '../lib/api';
-import { act, employeesOf, latestLog, pendingReviews, tasksOf, useAdvice, useApp } from '../lib/store';
+import { act, employeesOf, latestLog, pendingReviews, tasksOf, useAdvice, useApp, useAssistantEnabled } from '../lib/store';
 import { EMPLOYEE_STATUS_LABEL, TASK_STATUS_LABEL, clampText } from '../lib/format';
 import { lookFor, orchestratorLook } from '../pixel/looks';
 import { AgentPower } from '../ui/AgentPower';
@@ -47,7 +47,11 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const navigate = useNavigate();
   const interview = state?.interviews[projectId]?.status;
   const intake = project?.workspace === 'plan' && !project.starterTeamAdded && interview !== 'done';
-  const action = intake ? interview === 'active' ? 'Resume interview' : 'Start at Reception' : 'Ask assistant';
+  const assistant = useAssistantEnabled(project);
+  const reception = intake || !assistant;
+  const action = !reception ? 'Ask assistant' : interview === 'active' ? 'Resume interview'
+    : interview === 'done' ? 'View game plan' : 'Start at Reception';
+  const actionIcon = !reception ? 'chat' : interview === 'done' ? 'checklist' : 'resume';
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<OfficeScene | null>(null);
   const [radio, setRadio] = useState<'off' | 'mini' | 'open'>('off');
@@ -59,7 +63,7 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
   const tooltip = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(100);
   const openRoom = useEffectEvent((room: RoomId, person?: string) => {
-    if (!intake && person === 'orchestrator') navigate('/p/' + projectId + '/roadmap?chat=1');
+    if (!reception && person === 'orchestrator') navigate('/p/' + projectId + '/roadmap?chat=1');
     else onOpenRoom(room);
   });
   const { win, dept } = useParams();
@@ -140,10 +144,10 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
     return {
       employees: list,
       pendingReviews: state ? pendingReviews(state, projectId) : 0,
-      orchestrator: { look: orchestratorLook(roleById('orchestrator')), intake, hasAdvice: intake || Boolean(advice && (advice.hires.length || advice.alerts.length)) },
+      orchestrator: { look: orchestratorLook(roleById('orchestrator')), intake: reception, hasAdvice: intake || Boolean(assistant && advice && (advice.hires.length || advice.alerts.length)) },
       lines,
     };
-  }, [employees, state, projectId, advice, intake, signals]);
+  }, [employees, state, projectId, advice, intake, reception, assistant, signals]);
 
   useEffect(() => {
     sceneRef.current?.sync(snapshot);
@@ -224,8 +228,8 @@ export function OfficeView({ projectId, onOpenRoom }: { projectId: string; onOpe
         {project && !intake && !selected && !blocked ? (
           <AgentPower key={projectId} floating project={project} team={employees} advice={advice} />
         ) : <span />}
-        <button type="button" className="map-chat" aria-label={action} onClick={() => intake ? onOpenRoom('orchestrator') : navigate('/p/' + projectId + '/roadmap?chat=1')}>
-          <Icon name={intake ? "bell" : "chat"} px={2} /><span>{action}</span><Icon name="arrowRight" px={2} />
+        <button type="button" className="map-chat" aria-label={action} onClick={() => reception ? onOpenRoom('orchestrator') : navigate('/p/' + projectId + '/roadmap?chat=1')}>
+          <Icon name={actionIcon} px={2} /><span>{action}</span><Icon name="arrowRight" px={2} />
         </button>
         <div className="radio-dock">
           {radio !== 'off' && <Radio onPlayback={onPlayback} mini={radio === 'mini'}

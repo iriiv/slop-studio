@@ -103,7 +103,7 @@ export function ReceptionWindow({ project, onClose }: { project: Project; onClos
               <strong>{stage.title}.</strong> <span className="soft">{stage.hint}</span>
             </p>
             <div className="row">
-              <Button variant={project.stage === 'pitch' || project.stage === 'interview' ? 'carpet' : 'default'} icon="chat" onClick={openInterview} disabled={!name.trim()}>
+              <Button variant={project.stage === 'pitch' || project.stage === 'interview' ? 'carpet' : 'default'} icon={interview?.status === 'active' ? 'resume' : 'checklist'} onClick={openInterview} disabled={!name.trim()}>
                 {dirty ? 'Save and open interview' : interviewAction}
               </Button>
             </div>

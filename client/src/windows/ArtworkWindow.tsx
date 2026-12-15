@@ -106,24 +106,26 @@ export function ArtworkWindow({ project, onClose }: { project: Project; onClose:
         </section>
         <section className="store-prompt">
           <h2>Image prompt</h2>
-          <p className="fine">Ask your assistant to draft a prompt. Copy it to your image generator, then upload the result here.</p>
+          <p className="fine">{codexEnabled ? 'Ask your assistant to draft a prompt.' : 'Write a prompt for your artwork.'} Copy it to your image generator, then upload the result here.</p>
           <label className="field">Art direction
             <span className="px px--sunken"><textarea className="input" value={direction} maxLength={3000}
               onChange={e => update({ direction: e.target.value })} rows={2} disabled={busy}
               placeholder="Describe the scene, style or mood you want…" /></span>
           </label>
+          {codexEnabled && <>
           <div className="row">
             <Button size="sm" variant="carpet" disabled={!canAsk || busy} onClick={draft}>{drafting ? 'Drafting…' : 'Draft with Codex'}</Button>
-            {codexEnabled && <ModelBadge route={modelRoute(state.settings, project, 'art')} />}
-            {!codexEnabled ? <Link to={url + 'settings'}>Enable Codex</Link> : <span className="fine soft">Uses tokens</span>}
+            <ModelBadge route={modelRoute(state.settings, project, 'art')} />
+            <span className="fine soft">Uses tokens</span>
           </div>
           <p className="fine soft">{!codexProjectContext
             ? 'Only your art direction and format will be sent. Include the game idea above.'
             : hasBrief ? 'Uses your brief, interview, team and reference notes. Images stay local.'
               : <>Write your own direction above or <Link to={url + 'interview'}>start the interview</Link> first.</>}</p>
+          </>}
           <label className="field">{format.name} prompt
             <span className="px px--sunken"><textarea className="input" rows={4} disabled={busy} value={prompt}
-              onChange={e => update({ prompts: { ...prompts, [format.id]: e.target.value } })} placeholder="Write your prompt or generate one from your brief…" /></span>
+              onChange={e => update({ prompts: { ...prompts, [format.id]: e.target.value } })} placeholder={codexEnabled ? 'Write your prompt or generate one from your brief…' : 'Write your prompt…'} /></span>
           </label>
           <div className="row">
             <Button size="sm" disabled={!prompt.trim()} onClick={() => void act(() => navigator.clipboard.writeText(prompt), 'Prompt copied')}>Copy prompt</Button>

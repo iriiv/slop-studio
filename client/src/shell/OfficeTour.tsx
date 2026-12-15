@@ -18,7 +18,7 @@ const steps = [
   { targets: [shortcut('Reception')], title: 'Save your plan',
     text: 'Save plan keeps your answers locally. Export ZIP gives you the files without AI. Build with Codex opens setup for development.' },
   { targets: ['.hud__team', '.room-label--dev'], title: 'Meet your team',
-    text: 'Click a department to hire specialists. Select a person to see their role and tasks. Ask assistant helps you plan.' },
+    text: 'Click a department to hire specialists. Select a person to see their role and tasks.' },
   { targets: ['.power--map', '.hud__team'], title: 'Set the pace',
     text: 'Agent Power controls team size and parallel work. Token Max uses Smart models and spends tokens faster.' },
   { targets: [shortcut('Documents')], title: 'Check the plan',
