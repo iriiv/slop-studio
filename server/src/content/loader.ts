@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { CONTENT_DIR } from '../config';
+import { studioSupported, unavailable } from '../integrations/roblox';
 import { parseFrontmatter } from '../lib/frontmatter';
 import { AREAS, type Area } from '../../../shared/areas';
 import { roleById } from '../../../shared/roles';
@@ -89,7 +90,7 @@ function loadTemplates(dir: string, rel = ''): DocTemplate[] {
   return out;
 }
 
-function loadSkills(): SkillDoc[] {
+export function loadSkills(platform = process.platform): SkillDoc[] {
   const dir = path.join(CONTENT_DIR, 'skills');
   return fs
     .readdirSync(dir)
@@ -97,12 +98,19 @@ function loadSkills(): SkillDoc[] {
     .sort()
     .map((name) => {
       const { data, body } = parseFrontmatter(fs.readFileSync(path.join(dir, name), 'utf8'));
+      const roblox = data.integration === 'studio' || data.integration === 'robloxMcp';
+      const mac = platform === 'darwin';
+      const guide = body
+        .replace('{{studioLocation}}', mac ? '`/Applications` or `~/Applications` on your Mac' : '`%LOCALAPPDATA%\\Roblox\\Versions` on Windows')
+        .replace('{{studioCommand}}', mac
+          ? 'codex mcp add Roblox_Studio -- /Applications/RobloxStudio.app/Contents/MacOS/StudioMCP'
+          : 'codex mcp add Roblox_Studio -- cmd.exe /c "%LOCALAPPDATA%\\Roblox\\mcp.bat"');
       return {
         id: data.id ?? name.replace(/\.md$/, ''),
         title: data.title ?? name,
         summary: data.summary ?? '',
         integration: (data.integration as IntegrationId | undefined) ?? null,
-        body,
+        body: roblox && !studioSupported(platform) ? unavailable : guide,
       };
     });
 }

@@ -16,6 +16,8 @@ const detected: Record<IntegrationId, string> = {
 
 export function ToolStatus({ item, off, checking }: { item?: IntegrationStatus; off?: boolean; checking?: boolean }) {
   const label = off ? 'Off' : !item ? (checking ? 'Checking…' : 'Unavailable')
+    : item.unsupported ? 'Unsupported'
+    : item.id === 'studio' && item.running !== undefined ? (item.running ? 'Running' : 'Closed')
     : item.state === 'ok' ? detected[item.id]
     : item.id === 'robloxMcp' ? 'Check setup'
     : item.state === 'missing' ? 'Not found' : item.id === 'codex' ? 'Sign in' : 'Check setup';
@@ -38,9 +40,10 @@ function EngineSummary({ engine, integrations, checking }: {
   const mcp = integrations?.find(i => i.id === (godot ? 'godotMcp' : 'robloxMcp'));
   const ready = studio?.state === 'ok' && (godot || mcp?.state === 'ok');
   const state = ready ? 'ok' : studio || mcp ? 'warn' : 'off';
-  const studioStatus = !studio ? 'status unavailable' : studio.state === 'ok' ? 'installed'
+  const studioStatus = !studio ? 'status unavailable' : studio.unsupported ? 'unsupported'
+    : studio.running !== undefined ? (studio.running ? 'running' : 'closed') : studio.state === 'ok' ? 'installed'
     : studio.state === 'missing' ? 'not found' : 'needs setup';
-  const mcpStatus = !mcp ? 'status unavailable' : mcp.state === 'ok' ? 'connected' : 'needs setup';
+  const mcpStatus = !mcp ? 'status unavailable' : mcp.unsupported ? 'unsupported' : mcp.state === 'ok' ? 'connected' : 'needs setup';
   const status = !studio && !mcp && checking ? 'Checking ' + name + ' and MCP…'
     : name + ' ' + studioStatus + '. ' + (godot ? 'Optional MCP ' : 'MCP ') + mcpStatus + '.';
   return (

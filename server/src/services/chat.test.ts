@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import type { Project } from '../../../shared/types';
-import { studioCount } from '../integrations/checks';
+import { parseStudioList } from '../integrations/liveStudio';
 import { defaultState, store } from '../state/store';
 import { codexConfigArgs } from './codexRuntime';
 import { askOrchestrator, chatPrompt, chatSchema, readReply } from './chat';
@@ -104,8 +104,10 @@ test('a second chat waits for the first, including after a failed response', asy
 });
 
 test('Studio MCP distinguishes active instances from an empty or invalid response', () => {
-  assert.equal(studioCount({ content: [{ type: 'text', text: '{"studios":[{"id":"first"},{"id":"second"}]}' }] }), 2);
-  assert.equal(studioCount({ structuredContent: { studios: [] } }), 0);
-  assert.equal(studioCount({ content: [{ type: 'text', text: 'unexpected' }] }), null);
-  assert.equal(studioCount({ isError: true, studios: [] }), null);
+  const studios = [{ id: 'first', name: 'A', mode: 'Edit' }, { id: 'second', name: 'B', mode: 'Play' }];
+  assert.deepEqual(parseStudioList({ content: [{ type: 'text', text: JSON.stringify({ studios }) }] }), studios);
+  assert.deepEqual(parseStudioList({ structuredContent: { studios: [] } }), []);
+  assert.equal(parseStudioList({ content: [{ type: 'text', text: 'unexpected' }] }), null);
+  assert.equal(parseStudioList({ isError: true, structuredContent: { studios } }), null);
+  assert.equal(parseStudioList({ structuredContent: { studios: [{ id: 'incomplete' }] } }), null);
 });

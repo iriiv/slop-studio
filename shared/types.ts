@@ -215,6 +215,7 @@ export type IntegrationId = 'codex' | 'studio' | 'robloxMcp' | 'godot' | 'godotM
 export type IntegrationState = 'ok' | 'warn' | 'missing';
 
 export interface IntegrationStatus {
+  unsupported?: boolean;
   running?: boolean;
   id: IntegrationId;
   title: string;

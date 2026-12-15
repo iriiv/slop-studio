@@ -51,8 +51,8 @@ export function BuildSetup({ project, onClose }: { project: Project; onClose: ()
       <h3>1. Game engine</h3>
       {project.engine === 'none' ? <EnginePicker engine={engine} choose={choose} /> : <strong>{engineNames[engine]}</strong>}
       {engine === 'roblox' ? <>
-        <p>Open one place in Roblox Studio in Edit mode. Development writes scripts through MCP. Both development and QA launch Play and collect screenshots for your review.</p>
-        <Link to={base + 'server'}>Roblox MCP · {mcp?.state === 'ok' ? 'Connected' : 'Check setup'}</Link>
+        <p>{mcp?.unsupported ? mcp.detail : 'Open one place in Roblox Studio in Edit mode. Development writes scripts through MCP. Both development and QA launch Play and collect screenshots for your review.'}</p>
+        <Link to={base + 'server'}>Roblox MCP · {mcp?.unsupported ? 'Unsupported' : mcp?.state === 'ok' ? 'Connected' : 'Check setup'}</Link>
       </> : engine === 'godot' ? <>
         <p>The editor can stay closed while building. Review the script, import godot/project.godot in Godot 4 and press F5 to play.</p>
         <Link to={base + 'server'}>Godot 4 {integrations?.find(i => i.id === 'godot')?.state === 'ok' ? 'installed' : 'setup'} / MCP {integrations?.find(i => i.id === 'godotMcp')?.state === 'ok' ? 'connected' : 'optional'}</Link>

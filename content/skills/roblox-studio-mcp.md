@@ -14,30 +14,16 @@ Install or update [Roblox Studio](https://create.roblox.com/docs/studio/setup), 
 
 Expand **Quick connect** and turn on **Codex CLI**. If it doesn't appear, check that Codex CLI is installed and restart Studio.
 
-As an alternative on Windows, register the server once in PowerShell.
+If Quick connect is unavailable, you can register the default installation once in a terminal. Use only one registration method.
 
-```powershell
-codex mcp add Roblox_Studio -- cmd.exe /c "%LOCALAPPDATA%\Roblox\mcp.bat"
-```
-
-You can also add this entry to `%USERPROFILE%\.codex\config.toml` if you manage your settings by hand. Use only one setup method.
-
-```toml
-[mcp_servers.Roblox_Studio]
-command = "cmd.exe"
-args = ["/c", '%LOCALAPPDATA%\Roblox\mcp.bat']
+```text
+{{studioCommand}}
 ```
 
 ## 3. Check the connection
 
-Restart Codex and run the following command.
+Restart Codex and run `codex mcp list`. Look for the Roblox Studio entry. In Slop Studio, open **Tools** and choose **Check again**.
 
-```powershell
-codex mcp list
-```
-
-Look for the Roblox Studio entry. Open **Tools** in Slop Studio and choose **Check again**. On Windows, **Connected** means the built-in MCP server reported an open Studio session. A registered server alone is not enough.
-
-Open the place you plan to test. If several places are open, tell Codex which one to use before asking for changes.
+**Connected** means the built-in server reported an open Studio session. Before building, keep one place open in **Edit** mode. Stop a running playtest first.
 
 See the [Roblox Studio MCP guide](https://create.roblox.com/docs/studio/mcp) and [Codex MCP settings](https://developers.openai.com/codex/mcp/) for more options.

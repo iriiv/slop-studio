@@ -66,10 +66,11 @@ export function ProjectPicker({ assistant, select, engine, choose }: {
         </> :
         <>
           <div className="row" aria-live="polite">
-            {check('Roblox Studio', !!studio?.running || mcp?.state === 'ok', studio?.running || mcp?.state === 'ok' ? 'Running' : studio?.state === 'missing' ? 'Not installed' : studio?.running === false ? 'Closed' : 'Unknown')}
-            {check('Studio MCP', mcp?.state === 'ok', mcp?.state === 'ok' ? 'Connected' : 'Check setup')}
+            {check('Roblox Studio', !!studio?.running, studio?.unsupported ? 'Unsupported' : studio?.running ? 'Running'
+              : studio?.state === 'missing' ? 'Not found' : studio?.running === false ? 'Closed' : 'Unknown')}
+            {check('Studio MCP', mcp?.state === 'ok', mcp?.unsupported ? 'Unsupported' : mcp?.state === 'ok' ? 'Connected' : 'Check setup')}
           </div>
-          <p>Plan now, connect later. To build, select Codex, open a place in Studio and connect Roblox MCP to Codex.</p>
+          <p>{studio?.unsupported ? studio.detail : 'Plan now, connect later. To build, select Codex, open a place in Studio and connect Roblox MCP to Codex.'}</p>
         </>}
       {(engine !== 'none' || assistant === 'codex') && <Button variant="ghost" disabled={busy} onClick={refresh}>Refresh status</Button>}
     </section>

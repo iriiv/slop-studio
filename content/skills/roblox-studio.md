@@ -6,6 +6,6 @@ summary: Install the editor and open your first place.
 ---
 1. Follow the [Roblox Studio installation guide](https://create.roblox.com/docs/studio/setup).
 2. Launch Studio and sign in. Open an existing place or create one from a template.
-3. Return to Slop Studio and choose **Check again**. The local check looks for Studio in the default Windows installation folder.
+3. In Slop Studio, open **Tools** and choose **Check again**. The installation check looks in {{studioLocation}}. **Running** means Slop Studio found the editor process.
 
-To connect the editor, open the **Roblox Studio MCP** guide. Slop Studio can check for an open session without editing your place.
+The **MCP server** row checks the connection separately. If Studio is running but MCP needs setup, open the MCP guide. Checking the connection leaves your place unchanged.

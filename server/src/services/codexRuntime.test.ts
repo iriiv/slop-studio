@@ -85,7 +85,9 @@ esac
     assert.equal(codexExecutable(), file);
     const status = await checkIntegrations(true);
     assert.equal(status.find(i => i.id === 'codex')?.state, 'ok');
-    assert.match(status.find(i => i.id === 'robloxMcp')!.detail, /Register/);
+    const mcp = status.find(i => i.id === 'robloxMcp')!;
+    if (['win32', 'darwin'].includes(process.platform)) assert.match(mcp.detail, /Register/);
+    else assert.equal(mcp.unsupported, true);
 
     await t.test('thread lookup accepts an alias of the game folder and rejects other games', async () => {
       const { listThreads, readThread } = await import('./codexBridge');
