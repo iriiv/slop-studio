@@ -4,6 +4,7 @@ import { drawFurniture } from './isoFurniture';
 import { drawExterior, wallDisplay } from './isoWalls';
 import { slab, wallPlane, type Plane } from './wallPlane';
 import { halfSide, office, project, section, type OfficeId } from './map';
+import { planPanel } from './planBoard';
 
 type Ctx = CanvasRenderingContext2D;
 
@@ -180,6 +181,18 @@ function partition(c: Ctx, u: number, v: number, length: number, axis: 1 | -1, h
   }
 }
 
+function planPartition(c: Ctx) {
+  const { u, v, width, railHeight } = planPanel;
+  const { x, y } = project(u, v);
+  const p = wallPlane(c, x, y, -1);
+  // Bridge the glass runs with the same rails. The end post of the right
+  // pane extends four columns towards the panel, leaving the face unobstructed.
+  slab(p, 0, 1 - railHeight, width + 4, 3, 3, aluminum);
+  slab(p, 0, -4, width + 4, 5, 3, aluminum);
+  partition(c, u, v + 1, 122 - (v + 1), -1, railHeight);
+  partition(c, u, 24, v - width - 4 - 24, -1, railHeight);
+}
+
 function frontRoomCorner(c: Ctx, u: number, v: number) {
   partition(c, u, v, 142, -1, 26, true);
   partition(c, u, v, 86, 1, 32, true);
@@ -251,7 +264,7 @@ export function foundation(interiors?: ReadonlyMap<OfficeId, Interior>) {
   place('palm', -155, 44);
   partition(c, -134, -274, 114, -1, 38);
   partition(c, -134, -118, 94, -1, 23);
-  partition(c, -134, 24, 98, -1, 46);
+  planPartition(c);
   partition(c, -134, 162, 116, -1, 46);
 
   // Gallery storage, a review table and the long shared benches.
@@ -266,7 +279,7 @@ export function foundation(interiors?: ReadonlyMap<OfficeId, Interior>) {
   partition(c, -106, -136, 88, 1);
   partition(c, 18, -136, 88, 1);
   display('gauges', 37, -136);
-  place('printer', -120, 45, true);
+  place('printer', -120, 39, true);
   place('cooler', 88, 43);
   place('fern', 62, 108);
   pot(-103, -47, false);
